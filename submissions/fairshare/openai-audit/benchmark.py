@@ -18,6 +18,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 
 from confidential_audit_support import ORG, deployment
+from cryptography.hazmat.primitives.ciphers.aead import AESGCMSIV
 from inferentienet.confidential_audit.demo import export, verify_report
 from inferentienet.openai_audit.audit import MandatorySink
 from inferentienet.openai_audit.gateway import Gateway, serve
@@ -30,6 +31,23 @@ def percentiles(milliseconds):
     return {
         label: round(samples[math.ceil(quantile * len(samples)) - 1], 3)
         for label, quantile in (("p50", 0.50), ("p95", 0.95), ("p99", 0.99))
+    }
+
+
+def encryption_sample():
+    """Measure the primitive separately, without removing encryption from any gateway request."""
+    cipher = AESGCMSIV(AESGCMSIV.generate_key(bit_length=256))
+    content = b"synthetic-audit" * 256
+    measurements = []
+    for _ in range(500):
+        nonce = secrets.token_bytes(12)
+        started = time.perf_counter_ns()
+        cipher.encrypt(nonce, content, b"synthetic-audit-aad")
+        measurements.append((time.perf_counter_ns() - started) / 1000)
+    return {
+        "bytes": len(content),
+        "samples": len(measurements),
+        "median_us": round(median(measurements), 3),
     }
 
 
@@ -76,6 +94,16 @@ def run(directory, count, concurrency):
         )
         measurements = {"request": [], "result": [], "receipt": []}
         put = audit.vault.put
+        chain_finalizations = []
+        finalize = d.network.finalize
+
+        def timed_finalize(*args, **kwargs):
+            started = time.perf_counter()
+            result = finalize(*args, **kwargs)
+            chain_finalizations.append((time.perf_counter() - started) * 1000)
+            return result
+
+        d.network.finalize = timed_finalize
 
         def instrumented(kind, content, **kwargs):
             start = time.perf_counter()
@@ -154,6 +182,8 @@ def run(directory, count, concurrency):
             "ttft_ms_buffered": percentiles([item[0] for item in timings]),
             "end_to_end_ms": percentiles([item[1] for item in timings]),
             "vault_stage_ms_encryption_and_durable_io": ingest,
+            "aes_256_gcm_siv_in_memory": encryption_sample(),
+            "chain_finalization_ms_per_block": percentiles(chain_finalizations),
             "audit_pipeline_to_certified_proofs_s": round(finalized, 4),
             "audit_pipeline_timings": audit.pipeline.timings,
             "independent_proof_and_chain_replay_s": round(replayed, 4),
