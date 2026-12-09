@@ -180,7 +180,7 @@ def test_detail_pages_keep_their_own_recorded_timestamp(portal):
             recorded = datetime.fromtimestamp(seconds, timezone.utc) + timedelta(milliseconds=milliseconds)
             assert rendered.values == [recorded.isoformat(timespec="milliseconds").replace("+00:00", "Z")]
             assert "Vastgelegd demomoment" in html
-            assert "NetCompute" in html
+            assert "NEDcompute" in html
 
 
 def test_recorded_sources_are_frozen_together_with_discovery(portal):
