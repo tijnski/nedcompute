@@ -52,14 +52,16 @@ Four closed transaction shapes exist (`ledger.py`), each checked with a strict f
 
 | Transaction | Fields |
 |---|---|
-| `source` | organisation stream, epoch, revision, source commitment, digest of the verification policy, registrar's hybrid attestation |
+| `source` | organisation stream, epoch, revision, source commitment, the governed policy root the interval was normalized under, digest of the verification policy, registrar's hybrid attestation |
 | `batch` | stream, epoch, governed circuit identifier, proof, new accumulator commitment, batch commitment, gap bit |
 | `disclose` | stream, epoch, opening of the cumulative accumulator |
 | `govern` | proposal, action, subject, value (circuit registry entry or policy document) |
 
 No prompt, output, personal identifier, employee account, job or attempt identifier, blob location, access token, commitment opening or individual receipt fingerprint enters a transaction. Individual record commitments are not on the ledger either: only a blinded root over a batch.
 
-Decision on public input versus ledger state: the proof's public statement is seven field elements. `domain`, `policy_root`, `source_root` and `prev_acc` are *not supplied by the submission*: the ledger takes them from authenticated state. `new_acc`, `batch_commitment` and the gap bit come from the transaction and are bound by the proof. The circuit identifier selects a governed key; a submission cannot bring its own.
+Decision on public input versus ledger state: the proof's public statement is seven field elements. `domain`, `policy_root`, `source_root` and `prev_acc` are *not supplied by the proof submission*: the ledger takes them from authenticated state. `new_acc`, `batch_commitment` and the gap bit come from the transaction and are bound by the proof. The circuit identifier selects a governed key; a submission cannot bring its own.
+
+The policy root is the one the registrar named in its signed source attestation, and the ledger accepts that name only if it is the current governed tariff, or the one it replaced while a governed grace window is open (default one hour). So a prover cannot pick a convenient tariff, and a tariff change by three organisations does not strand intervals that were already normalized. After a change the pipeline stops accepting new work until the registrar is reloaded with the new tariff (`audit_policy_out_of_date`).
 
 ### Audiences
 
@@ -79,7 +81,7 @@ Counts and totals are hidden in commitments. They become public only through `di
 - **Small cohorts.** A batch of one stays committed. The organisation's own auditor can open it privately during retention.
 - **Subtraction.** Only cumulative checkpoints exist, and consecutive checkpoints must differ by a full cohort, so two reports cannot be subtracted to isolate fewer attempts.
 - **Timing.** The cursor and counts are hidden, and each interval has a blinding, so an empty interval is indistinguishable from a full one. A deployment that wants to hide activity timing closes intervals on a fixed cadence, including empty ones.
-- **Unusual usage.** Not solved by a threshold. A cohort of five with one extreme job still hints at it. Deployments should combine reporting periods for small teams.
+- **Unusual usage.** Not solved by a threshold. The cohort rule counts attempts only: a cohort of five with one extreme job still hints at it, and a disclosed category count of one or a single adjustment amount describes one event. Deployments should combine reporting periods for small teams.
 
 No statistical noise is added to billing quantities.
 
@@ -124,7 +126,7 @@ The audit is wired into the execution lifecycle, not into a success handler:
 - `accept_receipt`, `reject_outgoing` and `note_outcome` write the terminal outbox event in the same transaction as the runtime's own state change.
 - Delivery is at-least-once; registration is idempotent. Registration fixes the sequence number first, stores the opening with an idempotency key, then publishes the journal row, so a crash at any point resumes with the same sequence number and the same blinding.
 - The pipeline (`pipeline.py`) advances through separate durable states: registered → interval closed → source attested → proved → transition finalized. A lost ledger acknowledgement is reconciled against ledger state instead of resubmitted. Financial settlement is a further, separate state that this profile never reaches.
-- Proving is asynchronous and outside every admission lock. The queue is bounded: when unproven events exceed the limit, when the evidence vault is unhealthy, when the pipeline stops refreshing its health gate, or when the runtime generation is past its limit, new work is refused.
+- Proving is asynchronous and outside every admission lock. `Pipeline.run` is the scheduler loop a deployment runs; the demonstration and most tests step it explicitly. The queue is bounded: when unproven events exceed the limit, when the evidence vault is unhealthy, when the governed tariff changed, when the pipeline stops refreshing its health gate, or when the runtime generation is past its limit, new work is refused.
 
 Existing invariants are untouched: receiver admission stays authoritative, the critical reserve stays inside capacity, credit conservation is unchanged, an ambiguous execution keeps its hold and is never retried elsewhere, and no refund or adjustment path exists without an authorization verifier.
 
@@ -136,7 +138,9 @@ Details and evidence are in [RETENTION.md](RETENTION.md). The decisions:
 - Fresh random data key per object, wrapped under an hourly epoch key that is destroyed when its epoch ends, so an old backup cannot revive expired content.
 - Expiry is enforced on every read and key release, independent of cleanup.
 - A proof backlog is not a retention exception. An opening that expires before its proof is deleted. The interval is then re-attested with a declared gap: the proof advances the cursor past the lost events, counts them as `gap_records`, and sets the public gap bit. Nothing is fabricated and nothing is kept.
-- Earlier erasure revokes access at once and cancels pending witness use, including a finished proof that was not yet submitted.
+- Earlier erasure revokes access at once, blanks the identifiers in the journal, and cancels pending witness use, including a finished proof that was not yet submitted. An attempt erased while still in flight keeps its sequence position and is later declared as an unproven event.
+- An adjustment copies identifiers of the attempt it corrects and therefore inherits that attempt's clock. Content digests are salted, and the salt exists only inside the encrypted content, so a digest that outlives the content cannot confirm a guessed prompt.
+- Physical deletion, unlike refusal on read, happens when the pipeline's scheduler loop runs. A missed bound is reported, not hidden.
 
 **Open gate.** The pre-existing native runtime ledger and its audit replicas hold full receipt envelopes and forbid row deletion. They can only be purged as a whole runtime generation. The pipeline refuses new work once a generation is older than its limit, but rotation and teardown are an operator action that is not automated here.
 
