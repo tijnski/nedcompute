@@ -12,7 +12,7 @@ All paths below are relative to `/Users/tijnhoorneman/Sites/nedcompute-chat`.
 | Component | Location or listener |
 |---|---|
 | Network launch agent | `gui/501/com.nedcompute.chat.network` on the Mac mini |
-| Backend source | `backend/current` → `releases/53d55ff8abce` |
+| Backend source | `backend/current` → `backend/releases/53d55ff8abce` |
 | Copied Python installation | `backend/runtime/python`: Python 3.15.2, OpenSSL 3.5.10 |
 | Backend virtual environment | `backend/venv`; interpreter `backend/venv/bin/python` |
 | Prebuilt prover | `backend/bin/zkaudit`, supplied through `ONEGOV_ZKAUDIT_BIN` |
@@ -30,7 +30,9 @@ Both mini launch agents run as presenter UID 501; their plists are under
 and `--public-portal`. It rotates the API credential, installs it locally with
 private permissions, and restarts only the Chat UI after API readiness.
 The mini-hosted setup has no MacBook runtime or SSH-forwarding dependency.
-The old MacBook network agent is unloaded with `bootout`; its plist is retained.
+The old MacBook network agent is unloaded with `bootout` and persistently disabled
+with `launchctl disable`; its plist is retained for rollback. Keep it disabled:
+starting the old remote supervisor would overwrite the mini's current API key.
 
 ## Start and diagnose
 

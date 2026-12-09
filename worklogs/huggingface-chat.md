@@ -1,10 +1,12 @@
 # Hugging Face Chat UI integration — 2026-12-09
 
+**Current deployment:** the complete demo now runs on the Mac mini, with NEDcompute at the main hostname and chat at `/chat`. The portfolio is backed up. See the final section for the verified cutover. The initial two-host setup below is historical.
+
 ## Scope and implementation
 
 User instruction: integrate the Hugging Face open-source chat interface at `/chat` for the OneGov hackathon demo. This explicitly authorizes deployment of this route. Work used isolated worktrees and did not merge unrelated workstreams or change repository visibility.
 
-Implementation revision: `b373c1c` on `hackathon/huggingface-chat` (base `ea40bf061bc3f16018aa5c9b6638541469622967`). It includes private API-key handoff/supervision commit `5893569` and the reviewed runtime package. Later changes in this branch document deployment only.
+Initial implementation revision: `b373c1c` on `hackathon/huggingface-chat` (base `ea40bf061bc3f16018aa5c9b6638541469622967`). It includes private API-key handoff/supervision commit `5893569` and the reviewed runtime package. The initial deployment notes were committed at `9aa15e6`; subsequent functional changes are described in the final section.
 
 Upstream: Hugging Face Chat UI `4c3e8dbcc6af77dea2f6703c0140349f194f4e61`, version 0.20.0, Apache-2.0. Build metadata records `/chat`, Node v25.8.2, and patch SHA-256 `071d251a3a15a8aa01ef589943ce9b40584985dcc03665baf620a1800ca42931`.
 
@@ -36,3 +38,36 @@ Keep the MacBook awake and connected while presenting. Automatic service supervi
 Mongo stores separate plaintext chat history. Its 30-day TTL does not encrypt that store and is asynchronously enforced; backups and other collections need separate lifecycle policies. Public chat uses a shared service grant with pseudonymous browser/session attribution, not individual human authentication.
 
 The complete existing multi-profile `qualify.sh` suite was not rerun for this UI deployment. Evidence above is scoped to the changed integration, key handoff, actual build, public browser flow, and corresponding audited synthetic requests.
+
+## Portfolio replacement and complete mini deployment — 2026-12-09
+
+The user authorized backing up the portfolio and replacing the main site with NEDcompute. The code running on the mini is source revision `53d55ff8abcea5514242b28e6ec868dcdf13d390`; later commits in this branch update deployment documentation only.
+
+### Preserved portfolio
+
+Backup directory: `/Users/tijnhoorneman/Sites/backups/tijnhoorneman-portfolio-20261209-220242` on the Mac mini. All 69 source files were read back from `portfolio.tar.gz` and matched their SHA-256 manifest. The archive is 5,945,328 bytes, SHA-256 `1ff2166bc6d0d38eba734e05c687a47621bc89d7e9ff693bac8665ff49de2c77`. The backup also contains the pre-switch Caddyfile, web-service plist, and source-release pointer. The original portfolio release remains in place. The backup is outside the public file-serving paths and has private permissions.
+
+### Runtime and routing changes
+
+- Copied the existing relocatable arm64 CPython 3.15.2 installation into a dedicated mini backend directory. Actual mini execution verified bundled OpenSSL 3.5.10 and the required `X25519MLKEM768`/`SSLSocket.group` capabilities.
+- Created a fresh mini virtual environment and installed the exact ten-package runtime closure in `ops/requirements-runtime.txt`.
+- Built the pinned Go prover on the MacBook for darwin/arm64 with `CGO_ENABLED=0`, copied its executable, and selected it through `ONEGOV_ZKAUDIT_BIN`. No global Python/OpenSSL/Go installation was changed on the mini.
+- Archived the exact Git revision into `backend/releases/53d55ff8abce`. Source archive SHA-256: `e39d8d45b7ede857f7deea7dcc41d4b5640159e8090c49c72cfbb808530fcdc3`.
+- Added local supervisor mode with private atomic API-key publication and scoped UI restart. Added `--public-portal` to leave private inference administration unmounted while the private audited API continues serving Chat UI.
+- Ran an isolated mini preflight on ports 18194/18195. One chat request completed; a subsequent status read showed one registered/proven event, zero gaps/unproven/open events, and replicated validator evidence. The preflight process was then stopped gracefully.
+- Unloaded and persistently disabled the old MacBook network launch agent. Its plist remains available for rollback, but must stay disabled to avoid an obsolete remote supervisor overwriting the mini's key.
+- Started the mini-local `com.nedcompute.chat.network` service on loopback API8185/portal8184. Chat UI and its existing Mongo database continue on the mini. The API listener is now owned by a Python process on the mini, not an SSH forward.
+- Added NEDcompute branding and prominent chat navigation to the existing portal. Validated and installed the Caddy allowlist for portal pages/data, the fixed-choice synthetic job submission, and `/chat`. The submitted public Origin is checked before its deliberate loopback translation. `www` redirects to the canonical hostname.
+
+### Final observed acceptance
+
+- Public `/`, `/chat/`, `/demo`, `/verkenner`, and `/api/config` returned HTTP 200. Root HTML displayed NEDcompute and its chat CTA. Public config did not advertise private inference administration.
+- `/gateway`, `/api/gateway/v1/status`, and `/v1/models` returned HTTP 404 through the public host.
+- `https://www.tijnhoorneman.com/chat` returned HTTP 308 to `https://tijnhoorneman.com/chat`.
+- Browser homepage navigation loaded a current runtime snapshot with four gateways and the live demo/explorer links.
+- A browser-submitted public synthetic job (`j-0001`) completed all nine displayed stages: routing, market reservation, execution, verified hybrid receipt, settlement, encrypted audit registration, proof, and audit-ledger finalization. The UI showed four validator copies and a verified Groth16 proof; the inference was explicitly labeled simulated.
+- A new chat message after migration returned successfully, and its conversation survived reload. The earlier conversation history also remained present.
+- The mini's authenticated API status after the chat showed one completed/registered/proven request, zero unproven/gap/open events, and replicated validator evidence. This API counter is separate from the interactive portal job above.
+- The old MacBook agent was verified absent from loaded services and listed as `disabled` in launchd's persistent overrides.
+
+The full demo is now independent of the MacBook runtime. Mock inference, the development trusted setup, ephemeral ledger resets, and the separate plaintext Mongo history store remain explicit limitations. This verification covers the deployed flows and changed integration; it is not a rerun of the full multi-profile qualification suite or a production-readiness claim.
