@@ -277,3 +277,84 @@ def unseal(blob):
 
 
 SCHEMA_ID = RECORD_SCHEMA
+
+
+def jsonable(record):
+    """A decoded record with bytes as lowercase hex, as the Go reference prints it."""
+    return {name: value.hex() if type(value) is bytes else value for name, value in record.items()}
+
+
+def vectors():
+    """Deterministic agreement vectors for the Go reference: valid records and invalid encodings."""
+    base = {
+        "network": "onegov-vector", "origin": "gemeenten", "requester": None,
+        "job": "11111111-2222-4333-8444-555555555555", "attempt": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+        "kind": 0, "first_attempt": 1, "executor": "uitvoering", "site": "uvo-rc1", "model": "nl-middel-32b",
+        "classification": 2, "tier": 1, "task": "chat", "relation": 1, "policy_version": "0.2",
+        "tariff_version": "audit-tariff-fictional-1", "outcome": 1, "source": 1, "in_tokens": 14,
+        "out_tokens": 12, "units": 9, "charge": 2, "adj_credit": 0, "adj_debit": 0, "ref_seq": None,
+        "evidence_kind": 0, "receipt": b'{"synthetic":"receipt"}', "receipt_key": "ab" * 48,
+        "accepted_at": 1_796_000_000, "first_persisted_at": 1_796_000_000, "deadline": 1_798_592_000,
+        "content_manifest": None, "content_purpose": None, "content_blinding": None,
+    }  # fmt: skip
+    unknown = {
+        **base, "outcome": 6, "source": 0, "in_tokens": None, "out_tokens": None, "units": None,
+        "charge": None,
+        "executor": None, "site": None, "model": None, "relation": 0, "evidence_kind": 1, "receipt": None,
+        "receipt_key": None, "accepted_at": None, "first_attempt": 0,
+    }  # fmt: skip
+    adjustment = {**unknown, "kind": 1, "outcome": 0, "adj_credit": 3, "ref_seq": 0, "evidence_kind": 2}
+    content = {
+        **base, "requester": "team-7", "content_manifest": bytes(range(32)),
+        "content_purpose": "quality_review",
+        "content_blinding": bytes(range(32, 64)), "source": 2, "outcome": 2,
+    }  # fmt: skip
+    valid = []
+    for record in (base, unknown, adjustment, content):
+        raw = encode(record)
+        hi, lo = fh.limbs(evidence_digest(raw))
+        valid.append(
+            {"hex": raw.hex(), "record": jsonable(record), "evidence_hi": str(hi), "evidence_lo": str(lo)}
+        )
+    raw = encode(base)
+    flag = len(MAGIC) + 2 + len(base["network"]) + 2 + len(base["origin"])  # presence byte of "requester"
+    mutated = {
+        "truncated": raw[:-1],
+        "trailing": raw + b"\x00",
+        "magic": b"OGAR\x02" + raw[len(MAGIC) :],
+        "empty": b"",
+        "presence": raw[:flag] + b"\x02" + raw[flag + 1 :],
+        "text": raw.replace(b"onegov-vector", b"onegov vector"),
+        "non_ascii": raw.replace(b"onegov-vector", b"onegov\xc3\xa9ector"),
+        "huge_receipt": encode({**base, "receipt": b"x"}).replace(
+            struct.pack(">I", 1) + b"x", struct.pack(">I", MAX_RECEIPT + 1) + b"x"
+        ),
+    }
+    invalid = []
+    for data in mutated.values():
+        try:
+            decode(data)
+        except RecordError as error:
+            invalid.append({"hex": data.hex(), "error": str(error)})
+    # Structurally well-formed bytes that break a semantic rule. They cannot be produced by
+    # ``encode``, so the fields are serialized without validation.
+    semantic = (
+        {**base, "outcome": 7},
+        {**base, "tier": 3},
+        {**base, "units": None},
+        {**base, "source": 0},
+        {**base, "kind": 1},
+        {**base, "adj_credit": 1},
+        {**adjustment, "first_attempt": 1},
+        {**unknown, "charge": 5},
+        {**base, "receipt": None},
+        {**base, "content_purpose": "review"},
+        {**base, "deadline": 1},
+    )
+    for record in semantic:
+        data = MAGIC + b"".join(_encode(kind, record[name]) for name, kind in SCHEMA)
+        try:
+            decode(data)
+        except RecordError as error:
+            invalid.append({"hex": data.hex(), "error": str(error)})
+    return {"schema": SCHEMA_ID, "valid": valid, "invalid": invalid}

@@ -120,4 +120,6 @@ Sequence uniqueness alone does not stop two distinct receipts from representing 
 
 ## 8. Agreement
 
+The canonical private record has two implementations, [`records.py`](../../../tooling/inferentienet/confidential_audit/records.py) and [`record/record.go`](record/record.go). [`vectors/record-v1.json`](vectors/record-v1.json) holds valid records and invalid encodings; both must decode the valid ones identically and reject the invalid ones with the same code (`test_python_and_go_agree_on_the_canonical_record_serialization`, `TestSharedVectors`).
+
 `zkaudit vectors` emits compression, tagged-hash and full-batch vectors for both fields. They are checked in under [`vectors/`](vectors/). `test_python_go_and_circuit_commitments_agree` regenerates them with the pinned prover, compares them byte for byte and recomputes every value in Python. The Go tests solve the same batches in the circuit and prove them with Groth16 on both curves.

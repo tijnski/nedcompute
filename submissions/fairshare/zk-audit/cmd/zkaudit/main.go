@@ -38,6 +38,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/tijnski/onegov3-inferentie-netwerk/submissions/fairshare/zk-audit/circuit"
+	"github.com/tijnski/onegov3-inferentie-netwerk/submissions/fairshare/zk-audit/record"
 )
 
 const (
@@ -459,6 +460,9 @@ func handle(dir string, circuits map[string]*loaded, op, id string, body json.Ra
 		started := time.Now()
 		err := verify(&req)
 		return result(map[string]any{"verify_ms": ms(time.Since(started))}, err)
+	case "record":
+		out, err := decodeRecord(body)
+		return result(out, err)
 	case "load", "prove":
 		if dir == "" {
 			return result(nil, fail("prover_not_configured"))
@@ -489,6 +493,27 @@ func handle(dir string, circuits map[string]*loaded, op, id string, body json.Ra
 		return result(map[string]any{"result": response, "peak_rss_bytes": peakRSS()}, nil)
 	}
 	return result(nil, fail("unsupported_operation"))
+}
+
+// decodeRecord parses one canonical private audit record. It is the second
+// implementation of the serialization; the prover itself never needs it.
+func decodeRecord(body []byte) (map[string]any, error) {
+	var req struct {
+		Hex string `json:"hex"`
+	}
+	if err := strictJSON(body, &req); err != nil {
+		return nil, err
+	}
+	raw, err := hex.DecodeString(req.Hex)
+	if err != nil {
+		return nil, fail("invalid_request")
+	}
+	decoded, err := record.Decode(raw)
+	if err != nil {
+		return nil, err
+	}
+	hi, lo := record.EvidenceLimbs(raw)
+	return map[string]any{"record": decoded, "evidence_hi": hi, "evidence_lo": lo}, nil
 }
 
 func peakRSS() int64 {
@@ -543,7 +568,7 @@ func params(curve string) (map[string]any, error) {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: zkaudit <params|vectors|setup|prove|verify|serve|bench> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: zkaudit <params|vectors|setup|prove|verify|record|serve|bench> [flags]")
 	os.Exit(2)
 }
 
@@ -605,6 +630,13 @@ func main() {
 			exit(nil, err)
 		}
 		exit(map[string]any{"ok": true}, verify(&req))
+	case "record":
+		data, err := readAll(os.Stdin)
+		if err != nil {
+			exit(nil, err)
+		}
+		out, err := decodeRecord(data)
+		exit(out, err)
 	case "serve":
 		serve(*dir)
 	case "bench":

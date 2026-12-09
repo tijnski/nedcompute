@@ -635,6 +635,31 @@ def test_canonical_record_serialization_round_trips_and_rejects_invalid_encoding
     assert (hi << 128 | lo).to_bytes(32, "big") == bytes(range(32))
 
 
+def test_python_and_go_agree_on_the_canonical_record_serialization():
+    zk = toolchain()
+    committed = json.loads((fh.ARTIFACTS / "vectors" / "record-v1.json").read_text())
+    # The checked-in vectors are what the Python reference produces today.
+    assert committed == json.loads(dump(records.vectors()))
+    assert len(committed["valid"]) >= 4 and len({item["error"] for item in committed["invalid"]}) >= 12
+    with prover.Worker(zk.binary) as worker:
+        for item in committed["valid"]:
+            raw = bytes.fromhex(item["hex"])
+            ours = records.decode(raw)
+            theirs = worker.call("record", {"hex": item["hex"]})
+            assert theirs["record"] == records.jsonable(ours) == item["record"]
+            hi, lo = fh.limbs(records.evidence_digest(raw))
+            assert (theirs["evidence_hi"], theirs["evidence_lo"]) == (str(hi), str(lo))
+            assert (item["evidence_hi"], item["evidence_lo"]) == (str(hi), str(lo))
+        # Both implementations reject the same bytes with the same stable code.
+        for item in committed["invalid"]:
+            with pytest.raises(records.RecordError, match=f"^{item['error']}$"):
+                records.decode(bytes.fromhex(item["hex"]))
+            with pytest.raises(prover.ProverError, match=f"^{item['error']}$"):
+                worker.call("record", {"hex": item["hex"]})
+        with pytest.raises(prover.ProverError, match="^invalid_request$"):
+            worker.call("record", {"hex": "zz"})
+
+
 def test_prover_boundary_rejects_noncanonical_and_unknown_input():
     zk = toolchain()
     field = fh.field(CURVE)

@@ -154,4 +154,3 @@ Details and evidence are in [RETENTION.md](RETENTION.md). The decisions:
 - Storage deletion claims cover the managed local vault only. No claim about SSD overwrite, unmanaged backups or copies an auditor made.
 - The proof system has classical security only.
 - Consensus is four validator processes on one host with a single sequencer, a static roster and no view change.
-- The canonical private record encoding has one implementation (Python). Cross-language agreement covers the circuit projection, packing and every commitment.

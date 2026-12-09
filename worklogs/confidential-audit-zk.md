@@ -49,7 +49,7 @@ Edits to existing files. Each is additive and inert unless the audit profile is 
 
 ## Remaining mocks and unknowns
 
-Mock inference with token estimates; no provider-reported or measured usage was exercised end to end. Development trusted setup. Single host for gateways, validators, registrar and prover. No real identities; the record's requester field is empty. No external review. No legal assessment. PLONK/KZG not measured. The canonical private record encoding has a single implementation.
+Mock inference with token estimates; no provider-reported or measured usage was exercised end to end. Development trusted setup. Single host for gateways, validators, registrar and prover. No real identities; the record's requester field is empty. No external review. No legal assessment. PLONK/KZG not measured.
 
 ## Observed results
 
