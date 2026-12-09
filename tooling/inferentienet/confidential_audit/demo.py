@@ -136,7 +136,9 @@ def demonstrate(directory, binary, artifact_dir, *, curve="bls12-381", rows=64, 
         special = chat(urls[ORG], token(ORG, "bijzonder"), "bijzonder", "classificeren")
         refused = chat(urls[ORG], token(ORG, "bijzonder"), "bijzonder", "analyse")
         retry = chat(urls[ORG], token(ORG, "bijzonder"), "bijzonder", "classificeren", job=refused[0])
-        require(all(item[2] == 200 for item in (public, confidential, special, retry)), "demo_job_failed")
+        internal = chat(urls[ORG], token(ORG, "intern"), "intern", "samenvatten")
+        completed = (public, confidential, special, retry, internal)
+        require(all(item[2] == 200 for item in completed), "demo_job_failed")
         require(refused[3].get("state") == "rejected", "demo_expected_refusal")
         # A durable intent whose gateway never reported a terminal state.
         abandoned = (str(uuid.uuid4()), str(uuid.uuid4()))

@@ -22,9 +22,21 @@ Invariant ownership:
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import re
 from copy import deepcopy
 
-from ..onchain_market.protocol import MarketRejected, digest, fields, ident, integer, require, verify
+from ..onchain_market.protocol import (
+    MarketRejected,
+    canonical,
+    digest,
+    fields,
+    ident,
+    integer,
+    require,
+    verify,
+)
 from ..post_quantum.signing import HybridPublicKey, verify_signature
 from . import fieldhash as fh
 from . import prover
@@ -38,6 +50,14 @@ MAX_OPEN_PROPOSALS = 16
 PROPOSAL_TTL_MS = 7 * 24 * 3600 * 1000
 POLICY_GRACE_MS = 3_600_000
 MAX_VK_TEXT = 4096
+PROPOSALS_PER_ORGANISATION = 4
+MAX_POLICY_SOURCE = 4096
+MAX_REVISION = 2**31 - 1
+# Soft limit on the canonical state, well below the quorum log's hard 65,536 bytes, so that
+# no accepted transaction can leave the ledger unable to accept a corrective one.
+STATE_LIMIT = 56_000
+HEX64 = re.compile(r"[0-9a-f]{64}\Z")
+LABEL = re.compile(r"[a-z0-9-]{1,32}\Z")
 CIRCUIT_FIELDS = "curve scheme rows tariff_rows vk vk_sha256 cs_sha256 setup active_from_ms"
 MAX_DECIMAL = 78
 
@@ -65,8 +85,43 @@ def check_circuit(spec):
         "invalid_circuit",
     )
     for name in ("vk_sha256", "cs_sha256"):
-        require(type(spec[name]) is str and len(spec[name]) == 64, "invalid_circuit")
+        require(type(spec[name]) is str and HEX64.fullmatch(spec[name]), "invalid_circuit")
+    # The declared key digest is the digest of the key bytes in this entry, checked here.
+    # The constraint-system digest is setup provenance; the ledger cannot recompute it.
+    try:
+        key = base64.b64decode(spec["vk"], validate=True)
+    except ValueError:
+        raise MarketRejected("invalid_circuit") from None
+    require(hashlib.sha256(key).hexdigest() == spec["vk_sha256"], "invalid_circuit")
     return spec
+
+
+def circuit_name(name, spec):
+    """A circuit identifier is its shape, optionally followed by ``+<setup label>``.
+
+    The label lets a new setup for the same shape, for example a ceremony replacing a
+    development setup, be registered next to the key it supersedes.
+    """
+    base = fh.circuit_id(spec["curve"], spec["rows"], spec["tariff_rows"])
+    return type(name) is str and (
+        name == base or (name.startswith(base + "+") and bool(LABEL.fullmatch(name[len(base) + 1 :])))
+    )
+
+
+def check_policy(policy):
+    """A governed policy document has exactly the committed parts plus a bounded provenance note."""
+    fields(policy, "version relations rows source")
+    require(type(policy["rows"]) is list and 0 < len(policy["rows"]) <= 256, "invalid_policy")
+    try:
+        require(len(canonical(policy["source"])) <= MAX_POLICY_SOURCE, "invalid_policy")
+    except ValueError:
+        raise MarketRejected("invalid_policy") from None
+    return policy
+
+
+def active_capacities(circuits):
+    """Tariff capacities of the keys that can still admit proofs."""
+    return {(spec["curve"], spec["tariff_rows"]) for spec in circuits.values() if spec["status"] == "active"}
 
 
 def policy_roots(policy, capacities):
@@ -84,9 +139,7 @@ def initial_state(genesis):
     chain = digest(genesis)
     circuits = {}
     for name, spec in genesis["circuits"].items():
-        require(
-            fh.circuit_id(spec["curve"], spec["rows"], spec["tariff_rows"]) == name, "circuit_id_mismatch"
-        )
+        require(circuit_name(name, spec), "circuit_id_mismatch")
         circuits[name] = {**check_circuit(spec), "status": "active"}
     require(circuits, "circuit_required")
     for record in genesis["actors"].values():
@@ -108,18 +161,19 @@ def initial_state(genesis):
             "disclosure": None,
             "disclosures": 0,
         }
-    capacities = {(spec["curve"], spec["tariff_rows"]) for spec in circuits.values()}
+    require(len(circuits) <= MAX_CIRCUITS, "too_many_circuits")
     return {
         "profile": PROFILE,
         "actors": deepcopy(genesis["actors"]),
         "nonces": {},
         "circuits": circuits,
-        "policy": deepcopy(genesis["policy"]),
-        "policy_roots": policy_roots(genesis["policy"], capacities),
+        "policy": deepcopy(check_policy(genesis["policy"])),
+        "policy_roots": policy_roots(genesis["policy"], active_capacities(circuits)),
         # Roots of the tariff that was replaced last, still valid for intervals normalized under it.
         "policy_previous": None,
         "policy_grace_ms": integer(genesis.get("policy_grace_ms", POLICY_GRACE_MS), 0, 30 * 24 * 3600 * 1000),
         "policy_changes": 0,
+        "proposal_ttl_ms": integer(genesis.get("proposal_ttl_ms", PROPOSAL_TTL_MS), 1, 30 * 24 * 3600 * 1000),
         "min_cohort": integer(genesis.get("min_cohort", MIN_COHORT), 1, 1_000_000),
         "streams": streams,
         "approvals": {},
@@ -168,7 +222,7 @@ def register_source(state, chain, actor, data, now):
     epoch = integer(data["epoch"])
     require(epoch == stream["epoch"], "wrong_epoch")
     previous = stream["source"]
-    revision = integer(data["revision"], 0, 255)
+    revision = integer(data["revision"], 0, MAX_REVISION)
     require(revision == (previous["revision"] + 1 if previous else 0), "wrong_source_revision")
     root = element(stream["curve"], data["root"])
     policy = str(element(stream["curve"], data["policy"]))
@@ -279,13 +333,31 @@ def decimal(text, bits):
     return int(text)
 
 
+def cohort_allows(totals, previous, minimum):
+    """The disclosure rule, on the difference with the previous disclosure.
+
+    The new attempts must form a full cohort. The categories that carry values of
+    individual events, billable completions and adjustments, must each cover a full
+    cohort or nothing at all. Splits inside a cohort, such as usage per measurement
+    source or a single outcome count, can still describe fewer events.
+    """
+
+    def new(name):
+        return int(totals[fh.T[name]]) - int(previous[fh.T[name]])
+
+    return new("attempts") >= minimum and all(
+        new(name) == 0 or new(name) >= minimum for name in ("billable", "adjustments")
+    )
+
+
 def disclose(state, actor, data):
     """Publish approved institution-level totals by opening the current accumulator.
 
     Disclosure is cumulative only and always of the latest finalized epoch. The
     cohort rule applies to the difference with the previous disclosure, so two
-    reports cannot be subtracted to isolate fewer than ``min_cohort`` attempts.
-    Per-batch totals are never published here. All values are decimal strings.
+    reports cannot be subtracted to isolate fewer than ``min_cohort`` attempts,
+    billable completions or adjustments. Per-batch totals are never published
+    here. All values are decimal strings.
     """
     fields(data, "stream epoch opening")
     stream = scoped(state, actor, "auditor", data)
@@ -305,9 +377,8 @@ def disclose(state, actor, data):
     require(str(fh.field(curve).acc(int(stream["domain"]), value)) == stream["acc"], "opening_mismatch")
     last = stream["disclosure"]
     require(last is None or epoch > last["epoch"], "disclosure_not_newer")
-    attempts = value["totals"][fh.T["attempts"]]
-    cohort = attempts - (int(last["totals"][fh.T["attempts"]]) if last else 0)
-    require(cohort >= state["min_cohort"], "disclosure_below_cohort_minimum")
+    previous = last["totals"] if last else ["0"] * len(fh.TOTALS)
+    require(cohort_allows(value["totals"], previous, state["min_cohort"]), "disclosure_below_cohort_minimum")
     stream["disclosure"] = {
         "epoch": epoch,
         "events": opening["next_seq"],
@@ -327,14 +398,21 @@ def govern(state, actor, data, now):
         action in ("register_circuit", "disable_circuit", "retire_circuit", "set_policy"), "invalid_action"
     )
     if proposal not in state["approvals"]:
-        require(len(state["approvals"]) < MAX_OPEN_PROPOSALS, "too_many_open_proposals")
+        # Proposals are capped in total and per organisation, so no single governor can
+        # occupy every slot and block an emergency decision of the others.
+        opened = sum(record["by"] == actor["org"] for record in state["approvals"].values())
+        require(
+            len(state["approvals"]) < MAX_OPEN_PROPOSALS and opened < PROPOSALS_PER_ORGANISATION,
+            "too_many_open_proposals",
+        )
     record = state["approvals"].setdefault(
         proposal,
         {
             "action": action,
             "body": digest([data["subject"], data["value"]]),
             "voters": [],
-            "expires_ms": now + PROPOSAL_TTL_MS,
+            "by": actor["org"],
+            "expires_ms": now + state["proposal_ttl_ms"],
         },
     )
     require(
@@ -349,9 +427,10 @@ def govern(state, actor, data, now):
     del state["approvals"][proposal]
     if action == "set_policy":
         require(data["subject"] == "policy", "invalid_subject")
-        capacities = {(spec["curve"], spec["tariff_rows"]) for spec in state["circuits"].values()}
         replaced = state["policy_roots"]
-        state["policy_roots"] = policy_roots(data["value"], capacities)
+        state["policy_roots"] = policy_roots(
+            check_policy(data["value"]), active_capacities(state["circuits"])
+        )
         state["policy_previous"] = {"roots": replaced, "until_ms": now + state["policy_grace_ms"]}
         state["policy"] = data["value"]
         state["policy_changes"] += 1
@@ -359,16 +438,10 @@ def govern(state, actor, data, now):
     name = data["subject"]
     if action == "register_circuit":
         spec = check_circuit(data["value"])
-        require(
-            type(name) is str
-            and name not in state["circuits"]
-            and fh.circuit_id(spec["curve"], spec["rows"], spec["tariff_rows"]) == name,
-            "circuit_id_mismatch",
-        )
+        require(circuit_name(name, spec) and name not in state["circuits"], "circuit_id_mismatch")
         require(len(state["circuits"]) < MAX_CIRCUITS, "too_many_circuits")
         state["circuits"][name] = {**spec, "status": "active"}
-        capacities = {(item["curve"], item["tariff_rows"]) for item in state["circuits"].values()}
-        state["policy_roots"] = policy_roots(state["policy"], capacities)
+        state["policy_roots"] = policy_roots(state["policy"], active_capacities(state["circuits"]))
         return
     spec = state["circuits"].get(name) if type(name) is str else None
     require(spec is not None and data["value"] is None, "unknown_circuit")
@@ -393,6 +466,7 @@ def apply(state, world, chain, signed, now):
     kind, data = body["kind"], body["payload"]
     # A strict allowlist: nothing but these four record shapes can be replicated.
     require(type(kind) is str and type(data) is dict, "unsupported_transaction")
+    before = len(canonical(state))
     if kind == "source":
         register_source(state, chain, actor, data, now)
     elif kind == "batch":
@@ -404,6 +478,13 @@ def apply(state, world, chain, signed, now):
     else:
         raise MarketRejected("unsupported_transaction")
     state["nonces"][name] = nonce
+    try:
+        after = len(canonical(state))
+    except ValueError:
+        raise MarketRejected("ledger_state_limit") from None
+    # A transaction may not grow the state past the soft limit. One that shrinks it, or
+    # leaves it as it was, is always admissible, so the ledger can be corrected.
+    require(after <= max(before, STATE_LIMIT), "ledger_state_limit")
 
 
 def envelopes(world, genesis, records):
@@ -415,6 +496,7 @@ def envelopes(world, genesis, records):
     chain, state, found = digest(genesis), initial_state(genesis), []
     for record in records:
         block = record["block"]
+        expire(state, block["header"]["time_ms"])
         for tx in block["transactions"]:
             data = tx["payload"]
             if tx["kind"] == "batch":
@@ -429,7 +511,6 @@ def envelopes(world, genesis, records):
                         "epoch": data["epoch"],
                         "circuit": data["circuit"],
                         "vk_sha256": spec["vk_sha256"],
-                        "key_status": spec["status"],
                         "curve": stream["curve"],
                         "source_revision": stream["source"]["revision"],
                         "verification": stream["source"]["verification"],
@@ -458,3 +539,5 @@ def verify_envelope(envelope, circuits):
         prover.verify(envelope["curve"], spec["vk"], envelope["proof"], public)
     except prover.ProverError as error:
         raise MarketRejected(str(error)) from None
+    # The key's present status labels the historical evidence: active, disabled or retired.
+    return spec["status"]

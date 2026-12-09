@@ -294,6 +294,12 @@ def test_ledger_rejects_unauthorized_altered_and_malformed_submissions(tmp_path)
             send(proof=statement["proof"][:-8])
         with rejected("malformed_proof"):
             send(proof="not base64 !!")
+        # A proof of this relation declares zero commitments. A crafted count is refused before
+        # the decoder can allocate anything for it.
+        crafted = bytearray(base64.b64decode(statement["proof"]))
+        crafted[192:196] = b"\xff\xff\xff\xff"
+        with rejected("malformed_proof"):
+            send(proof=base64.b64encode(bytes(crafted)).decode())
         with rejected("invalid_field_element"):
             send(new_acc=str(fh.field(CURVE).modulus))
         with rejected("invalid_field_element"):
@@ -433,7 +439,7 @@ def test_disabled_key_stops_new_admissions_but_not_archival_checks_and_state_sta
         assert chat(d, ORG, "intern").status == 200
         assert audit.pipeline.drain()["error"] is None
         (accepted,) = ledger.envelopes(d.world, d.genesis, history(d))[0]
-        assert accepted["key_status"] == "active"
+        assert ledger.verify_envelope(accepted, d.network.state()["circuits"]) == "active"
 
         assert chat(d, ORG, "intern").status == 200
         audit, interval, witness, statement = prepared_interval(d)
@@ -448,7 +454,7 @@ def test_disabled_key_stops_new_admissions_but_not_archival_checks_and_state_sta
             client.send(f"prover-{ORG}", "batch", statement)
         assert audit.pipeline.tick()["error"] == "circuit_not_active"
         # Historical evidence stays verifiable, from the retained key.
-        ledger.verify_envelope(accepted, state["circuits"])
+        assert ledger.verify_envelope(accepted, state["circuits"]) == "disabled"
         assert verify_report(d.world, export(d.world, d.network), digest(d.genesis))["proofs_verified"] == 1
 
         # Open proposals are capped, so governance cannot grow state past the chain's limit.
@@ -907,6 +913,101 @@ def test_small_cohorts_stay_protected_and_reports_cannot_be_subtracted(tmp_path)
         with rejected("disclosure_below_cohort_minimum"):
             client.send(f"auditor-{ORG}", "disclose", {"stream": ORG, "epoch": 2, "opening": opening()})
         assert d.network.state()["streams"][ORG]["disclosure"] == disclosed
+
+
+def test_cohort_rule_also_covers_billable_completions_and_adjustments(tmp_path):
+    zero = [0] * len(fh.TOTALS)
+
+    def window(**values):
+        totals = list(zero)
+        for name, value in values.items():
+            totals[fh.T[name]] = value
+        return totals
+
+    assert ledger.cohort_allows(window(attempts=5, billable=5), zero, 5)
+    assert ledger.cohort_allows(window(attempts=5, billable=0), zero, 5)
+    # Five attempts of which one is billable would publish that one job's usage and charge.
+    assert not ledger.cohort_allows(window(attempts=5, billable=1), zero, 5)
+    assert not ledger.cohort_allows(window(attempts=9, billable=5, adjustments=1), zero, 5)
+    assert not ledger.cohort_allows(window(attempts=4, billable=4), zero, 5)
+    earlier = window(attempts=5, billable=5)
+    assert not ledger.cohort_allows(window(attempts=10, billable=6), earlier, 5)
+    assert ledger.cohort_allows(window(attempts=10, billable=10, adjustments=5), earlier, 5)
+
+    with deployment(tmp_path, min_cohort=3) as d:
+        audit = d.audits[ORG]
+        client = audit.pipeline.ledger
+        assert chat(d, ORG, "intern").status == chat(d, ORG, "intern").status == 200
+        assert chat(d, ORG, "bijzonder", "analyse").response["state"] == "rejected"
+        assert audit.pipeline.drain()["error"] is None
+        value = audit.registrar.opening()
+        opening = {
+            "next_seq": str(value["next_seq"]),
+            "batches": str(value["batches"]),
+            "totals": [str(item) for item in value["totals"]],
+            "blinding": str(value["blinding"]),
+        }
+        # Three attempts, but only two billable completions: their usage stays protected.
+        assert audit.pipeline.disclose() is None
+        with rejected("disclosure_below_cohort_minimum"):
+            client.send(f"auditor-{ORG}", "disclose", {"stream": ORG, "epoch": 0, "opening": opening})
+        assert chat(d, ORG, "intern").status == 200
+        assert audit.pipeline.drain()["error"] is None and audit.pipeline.disclose() == 1
+
+
+def test_governance_inputs_are_bounded_and_replay_matches_validators_after_a_proposal_lapses(tmp_path):
+    with deployment(tmp_path, genesis_options={"proposal_ttl_ms": 300}) as d:
+        audit = d.audits[ORG]
+        client = audit.pipeline.ledger
+        governors = [f"governor-{org}" for org in d.world.network.organisations]
+        circuit = d.manifest["circuit_id"]
+        spec = d.genesis["circuits"][circuit]
+
+        # A registry entry's key digest is checked against the key bytes it carries.
+        with rejected("invalid_circuit"):
+            ledger.check_circuit({**spec, "vk_sha256": "0" * 64})
+        with rejected("invalid_circuit"):
+            ledger.check_circuit({**spec, "cs_sha256": "not-a-digest"})
+        assert ledger.check_circuit(spec) == spec
+        # A new setup for the same circuit shape is registered under a labelled identifier.
+        assert ledger.circuit_name(circuit, spec) and ledger.circuit_name(circuit + "+ceremony-2027", spec)
+        assert not ledger.circuit_name(circuit + "+Not Valid", spec)
+        assert not ledger.circuit_name(fh.circuit_id(CURVE, ROWS * 2, spec["tariff_rows"]), spec)
+        assert fh.circuit_id(CURVE, ROWS, spec["tariff_rows"], "ceremony-2027") == circuit + "+ceremony-2027"
+
+        # A policy document cannot smuggle unbounded content into replicated state.
+        bloated = json.loads(dump(policy_document(d.world)))
+        bloated["source"]["note"] = "x" * 8000
+        vote = {"proposal": "bloat", "action": "set_policy", "subject": "policy", "value": bloated}
+        for governor in governors[:2]:
+            client.send(governor, "govern", vote)
+        with rejected("invalid_policy"):
+            client.send(governors[2], "govern", vote)
+        extra = {**json.loads(dump(policy_document(d.world))), "comment": "x"}
+        vote = {"proposal": "extra", "action": "set_policy", "subject": "policy", "value": extra}
+        for governor in governors[:2]:
+            client.send(governor, "govern", vote)
+        with rejected("invalid_fields"):
+            client.send(governors[2], "govern", vote)
+        # One organisation cannot occupy every proposal slot.
+        retire = {"action": "retire_circuit", "subject": circuit, "value": None}
+        for index in range(ledger.PROPOSALS_PER_ORGANISATION):
+            client.send(governors[3], "govern", {**retire, "proposal": f"mine-{index}"})
+        with rejected("too_many_open_proposals"):
+            client.send(governors[3], "govern", {**retire, "proposal": "mine-too-many"})
+        assert len(d.network.state()["approvals"]) == 6
+
+        # The proposals lapse. Validators drop them at the next block, and the independent
+        # replay reaches exactly the same state.
+        time.sleep(0.4)
+        assert chat(d, ORG, "intern").status == 200
+        assert audit.pipeline.drain()["error"] is None
+        state = d.network.state()
+        assert state["approvals"] == {} and state["policy_changes"] == 0
+        report = export(d.world, d.network)
+        assert verify_report(d.world, report, digest(d.genesis))["proofs_verified"] == 1
+        _, replayed = ledger.envelopes(d.world, report["genesis"], report["chain"])
+        assert replayed == state
 
 
 # --- 12. the legacy market path refuses sealed classes; legacy behaviour is unchanged -------

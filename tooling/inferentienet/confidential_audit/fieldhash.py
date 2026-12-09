@@ -327,5 +327,7 @@ def zero_opening():
     return {"next_seq": 0, "batches": 0, "totals": [0] * len(TOTALS), "blinding": 0}
 
 
-def circuit_id(curve, rows, tariff_rows):
-    return f"{PROFILE}.{curve}.groth16.n{rows}.t{tariff_rows}"
+def circuit_id(curve, rows, tariff_rows, label=None):
+    """The circuit's shape, optionally followed by ``+<setup label>``."""
+    base = f"{PROFILE}.{curve}.groth16.n{rows}.t{tariff_rows}"
+    return base if label is None else f"{base}+{label}"

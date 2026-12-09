@@ -27,8 +27,10 @@ registered as an attempt with unknown outcome and unknown usage.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
+import secrets
 import sqlite3
 import time
 from contextlib import closing, contextmanager
@@ -47,6 +49,7 @@ from .profile import (
     codes,
     stream_domain,
 )
+from .vault import Unavailable
 
 OUTCOME = {name: index for index, name in enumerate(fh.OUTCOMES)}
 SOURCE = {name: index for index, name in enumerate(fh.SOURCES)}
@@ -141,6 +144,10 @@ class Registrar:
             identity = compact({"org": org, "chain": chain, "curve": curve, "schema": RECORD_SCHEMA})
             db.execute("INSERT OR IGNORE INTO meta VALUES ('identity', ?)", (identity,))
             db.execute("INSERT OR IGNORE INTO meta VALUES ('next_seq', '0')")
+            # Job linkage is kept as a keyed tag, never as the job identifier itself.
+            db.execute("INSERT OR IGNORE INTO meta VALUES ('job_key', ?)", (secrets.token_hex(32),))
+            key = db.execute("SELECT value FROM meta WHERE name='job_key'").fetchone()[0]
+            self.job_key = bytes.fromhex(key)
             db.execute("INSERT OR IGNORE INTO opening VALUES (1, ?)", (compact(fh.zero_opening()),))
             require(
                 db.execute("SELECT value FROM meta WHERE name='identity'").fetchone()[0] == identity,
@@ -151,8 +158,13 @@ class Registrar:
     def tx(self):
         with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
             db.execute("PRAGMA synchronous=FULL")
+            # Deleted rows are overwritten in the file, not only unlinked from the index.
+            db.execute("PRAGMA secure_delete=ON")
             db.execute("BEGIN IMMEDIATE")
             yield db
+
+    def job_tag(self, job):
+        return hmac.new(self.job_key, job.encode(), hashlib.sha256).hexdigest()
 
     @staticmethod
     def count(db, name, by=1):
@@ -179,7 +191,8 @@ class Registrar:
             )
             executor = claim["executor"]
             key = db.execute(
-                "SELECT ed, pq, active_from, revoked_at FROM key_records WHERE org=? AND key_id=?",
+                "SELECT ed, pq, active_from, revoked_at, retired_at FROM key_records "
+                "WHERE org=? AND key_id=?",
                 (executor, envelope["key_id"]),
             ).fetchone()
             require(key is not None, "unknown_receipt_key")
@@ -198,7 +211,10 @@ class Registrar:
             # Freshness and key epoch are judged at the authenticated acceptance time.
             require(signed["issued_at"] <= accepted + 5 and accepted < signed["expires_at"], "stale_receipt")
             require(
-                key[2] <= accepted and (key[3] is None or accepted < key[3]), "receipt_key_epoch_mismatch"
+                key[2] <= accepted
+                and (key[3] is None or accepted < key[3])
+                and (key[4] is None or accepted <= key[4]),
+                "receipt_key_epoch_mismatch",
             )
             require(claim["policy"] == self.world.policy.version, "policy_version_mismatch")
             indexed = db.execute(
@@ -254,13 +270,16 @@ class Registrar:
             )
         usage = dict.fromkeys(("in_tokens", "out_tokens", "units", "charge"))
         source = SOURCE.get((metering or {}).get("source", "unknown"), 0) if site is not None else 0
+        tokens = (metering or {}).get("in"), (metering or {}).get("out")
+        if source and not all(type(v) is int and 0 <= v < 1 << fh.BITS_TOKENS for v in tokens):
+            # Counters outside the committed range cannot be accounted. The attempt keeps its
+            # outcome and its receipt; its usage is unknown, which is not zero.
+            source = 0
         if source:
             entry = self.tariff.get(
                 (self.codes["sites"][site], self.codes["models"][model], fh.TIERS.index(tier))
             )
             require(entry is not None, "tariff_entry_missing")
-            tokens = metering["in"], metering["out"]
-            require(all(type(v) is int and 0 <= v < 1 << fh.BITS_TOKENS for v in tokens), "invalid_metering")
             units = fh.accounting_units(entry, *tokens)
             usage = {"in_tokens": tokens[0], "out_tokens": tokens[1], "units": units, "charge": None}
             if outcome in (OUTCOME["completed"], OUTCOME["partial"]):
@@ -321,8 +340,17 @@ class Registrar:
             deadline = body["at"] + self.retention_s
             with self.tx() as db:
                 if deadline <= now:
-                    # The retention clock started at intent and has already run out.
-                    self.count(db, "expired_before_registration")
+                    # The retention clock started at intent and has already run out. Nothing is
+                    # stored, but the work keeps a sequence position and is later declared as an
+                    # unproven event. The short-lived row only absorbs a repeated delivery.
+                    fresh = db.execute(
+                        "INSERT OR IGNORE INTO attempts VALUES (?,'','','[]',NULL,?,?,'registered',NULL)",
+                        (body["attempt"], body["at"], deadline),
+                    ).rowcount
+                    if fresh:
+                        seq = int(db.execute("SELECT value FROM meta WHERE name='next_seq'").fetchone()[0])
+                        db.execute("UPDATE meta SET value=? WHERE name='next_seq'", (str(seq + 1),))
+                        self.count(db, "expired_before_registration")
                     return "expired"
                 content = compact(body["content"]) if body["content"] else None
                 changed = db.execute(
@@ -341,13 +369,20 @@ class Registrar:
                 (attempt,),
             ).fetchone()
             if row is None:
-                # No open intent: unknown, or already expired and purged. Stale evidence
+                # No open intent: unknown, erased, or already expired and purged. Stale evidence
                 # cannot be registered again once its deduplication mapping is gone.
                 self.count(db, "stale_rejected")
-                return "stale"
-            if row[7] == "registered":
+            elif row[7] == "registered":
                 self.count(db, "duplicate_deliveries")
                 return "duplicate"
+        if row is None:
+            # Content staged for an attempt that no longer exists must not linger.
+            staged = [
+                value for key, value in (body.get("content") or {}).items() if key in ("request", "result")
+            ]
+            if staged:
+                self.vault.request_erasure(item_ids=staged, reason="stale_attempt")
+            return "stale"
         try:
             if kind == "receipt":
                 wire, key_id, claim = self.verify_receipt(attempt, body)
@@ -366,6 +401,9 @@ class Registrar:
                     OUTCOME[body["state"]],
                     {"site": body.get("site"), "model": body.get("model")},
                 )
+            # Everything that can refuse the event is checked before a sequence number exists,
+            # so a refused event never pins the stream.
+            records.validate(self.normalize(row, outcome, first=False, **extra))
             return self._register(row, outcome, extra)
         except (AuditError, records.RecordError, fh.FieldError) as error:
             with self.tx() as db:
@@ -385,7 +423,8 @@ class Registrar:
                 first = bool(db.execute("SELECT 1 FROM meta WHERE name=?", (f"first:{seq}",)).fetchone())
             else:
                 seq = int(db.execute("SELECT value FROM meta WHERE name='next_seq'").fetchone()[0])
-                first = db.execute("INSERT OR IGNORE INTO jobs VALUES (?,?)", (job, deadline)).rowcount == 1
+                tagged = db.execute("INSERT OR IGNORE INTO jobs VALUES (?,?)", (self.job_tag(job), deadline))
+                first = tagged.rowcount == 1
                 db.execute("UPDATE meta SET value=? WHERE name='next_seq'", (str(seq + 1),))
                 db.execute("UPDATE attempts SET state='registering', seq=? WHERE attempt=?", (seq, attempt))
                 if first:
@@ -412,21 +451,21 @@ class Registrar:
         # Step 3: publish the journal row. Without a retained opening the event stays a
         # registered sequence number that a later interval must declare as a gap.
         with self.tx() as db:
-            db.execute(
-                "INSERT OR REPLACE INTO journal VALUES (?,?,?,?,?,?,?)",
-                (
-                    seq,
-                    attempt,
-                    leaf,
-                    identifier,
-                    group,
-                    min(deadline, item.deadline) if leaf else deadline,
-                    now,
-                ),
-            )
-            db.execute("UPDATE attempts SET state='registered' WHERE attempt=?", (attempt,))
-            db.execute("DELETE FROM meta WHERE name=?", (f"first:{seq}",))
-            self.count(db, "registered" if leaf else "registered_without_opening")
+            alive = db.execute("SELECT 1 FROM attempts WHERE attempt=?", (attempt,)).fetchone()
+            if alive:
+                db.execute(
+                    "INSERT OR REPLACE INTO journal VALUES (?,?,?,?,?,?,?)",
+                    (seq, attempt, leaf, identifier, group,
+                     min(deadline, item.deadline) if leaf else deadline, now),
+                )  # fmt: skip
+                db.execute("UPDATE attempts SET state='registered' WHERE attempt=?", (attempt,))
+                db.execute("DELETE FROM meta WHERE name=?", (f"first:{seq}",))
+                self.count(db, "registered" if leaf else "registered_without_opening")
+        if not alive:
+            # An erasure was acknowledged while this registration was in progress. Erasure wins:
+            # the opening that was just stored is revoked and the blanked journal row stays.
+            self.vault.request_erasure(group=group)
+            return "erased"
         return "registered"
 
     def sweep_abandoned(self):
@@ -451,8 +490,10 @@ class Registrar:
             self.authorize_adjustment(ref_seq, credit, debit, authorization) is True,
             "adjustment_not_authorized",
         )
+        limit = 1 << fh.BITS_AMOUNT
         require(
-            type(credit) is int and type(debit) is int and credit >= 0 and debit >= 0, "invalid_adjustment"
+            type(credit) is int and type(debit) is int and 0 <= credit < limit and 0 <= debit < limit,
+            "invalid_adjustment",
         )
         require((credit == 0) != (debit == 0), "invalid_adjustment")
         now = self.clock()
@@ -462,9 +503,7 @@ class Registrar:
                 "FROM journal j JOIN attempts a USING(attempt) WHERE j.seq=?",
                 (ref_seq,),
             ).fetchone()
-            require(target is not None and target[5] > now, "adjustment_target_unavailable")
-            seq = int(db.execute("SELECT value FROM meta WHERE name='next_seq'").fetchone()[0])
-            db.execute("UPDATE meta SET value=? WHERE name='next_seq'", (str(seq + 1),))
+        require(target is not None and target[5] > now, "adjustment_target_unavailable")
         classification, tier, task = json.loads(target[3])
         # An adjustment copies identifiers of the attempt it corrects, so it inherits that
         # attempt's first persistence and deadline. It never starts a clock of its own.
@@ -482,30 +521,48 @@ class Registrar:
             "content_manifest": None, "content_purpose": None, "content_blinding": None,
         }  # fmt: skip
         blinding = self.field.random()
+        projection = records.circuit_record(record, self.codes, self.curve, self.domain, blinding)
+        fh.check_record(self.policy, projection)
+        # The opening is stored first. The sequence number and the journal row then appear in
+        # one transaction, so no interval can ever see the number without its record.
         item = self.vault.put(
             "record", records.seal(record, blinding), group=target[2], aad={"stream": self.org},
             first_persisted_at=first_persisted, source_deadline=deadline,
-            idempotency_key=idempotency("adjust", str(seq)),
+            idempotency_key=idempotency("adjust", secrets.token_hex(16)),
         )  # fmt: skip
-        projection = records.circuit_record(record, self.codes, self.curve, self.domain, blinding)
-        fh.check_record(self.policy, projection)
-        with self.tx() as db:
-            db.execute(
-                "INSERT INTO journal VALUES (?,?,?,?,?,?,?)",
-                (seq, target[0], str(self.field.leaf(self.domain, projection, seq)), item.item_id, target[2],
-                 item.deadline, now),
-            )  # fmt: skip
-            self.count(db, "adjustments")
+        require(item.state == "retained", "adjustment_target_unavailable")
+        try:
+            with self.tx() as db:
+                still = db.execute("SELECT 1 FROM attempts WHERE attempt=?", (target[0],)).fetchone()
+                require(still is not None, "adjustment_target_unavailable")
+                seq = int(db.execute("SELECT value FROM meta WHERE name='next_seq'").fetchone()[0])
+                db.execute("UPDATE meta SET value=? WHERE name='next_seq'", (str(seq + 1),))
+                db.execute(
+                    "INSERT INTO journal VALUES (?,?,?,?,?,?,?)",
+                    (seq, target[0], str(self.field.leaf(self.domain, projection, seq)), item.item_id,
+                     target[2], item.deadline, now),
+                )  # fmt: skip
+                self.count(db, "adjustments")
+        except BaseException:
+            self.vault.request_erasure(item_ids=[item.item_id], reason="adjustment_not_recorded")
+            raise
         return seq
 
     # --- intervals ---------------------------------------------------------------
     def usable(self, item, now):
+        """True while an opening exists and outlives the proving margin.
+
+        Only a definite "gone" counts as unusable. A storage error is not evidence that a
+        record expired, so it stops the step instead of writing the record off as a gap.
+        """
         if item is None:
             return False
         try:
             info = self.vault.info(item)
-        except ValueError:
+        except Unavailable:
             return False
+        except ValueError:
+            raise AuditError("evidence_vault_unavailable") from None
         return info.state == "retained" and info.deadline > now + self.proof_margin_s
 
     def current(self):
@@ -521,7 +578,11 @@ class Registrar:
         return (row[0], row[1] + 1) if row else (0, 0)
 
     def _compose(self, db, first_seq, now):
-        """Select the next ordered interval: a declared gap prefix, then usable records."""
+        """Select the next ordered interval: a declared gap prefix, then usable records.
+
+        The gap covers exactly the leading run of events whose opening is gone. A usable
+        record is never written off because a later one became unavailable.
+        """
         upper = int(db.execute("SELECT value FROM meta WHERE name='next_seq'").fetchone()[0])
         # A sequence number that is still being registered ends the interval before it.
         pending = db.execute("SELECT MIN(seq) FROM attempts WHERE state='registering'").fetchone()[0]
@@ -539,19 +600,24 @@ class Registrar:
         def usable(seq):
             return seq in found and found[seq][1] is not None and self.usable(found[seq][2], now)
 
-        window = list(range(first_seq, upper))
-        # Within the next capacity window, everything up to the last unusable event
-        # becomes a declared gap. The records after it must be contiguous and usable.
-        gap = max((index + 1 for index, seq in enumerate(window[: self.rows]) if not usable(seq)), default=0)
-        chosen = []
-        for seq in window[gap : gap + self.rows]:
-            if not usable(seq):
+        gap, chosen = 0, []
+        for seq in range(first_seq, upper):
+            if usable(seq):
+                if len(chosen) == self.rows:
+                    break
+                chosen.append(found[seq])
+            elif chosen:
                 break
-            chosen.append(found[seq])
+            else:
+                gap += 1
         return gap, chosen
 
-    def close(self, *, force=False):
-        """Close the next source interval when it is full, old enough, or forced."""
+    def close(self, *, force=False, auto=True):
+        """Close the next source interval when it is full, old enough, or forced.
+
+        With ``auto`` off, only ``force`` closes an interval. A fixed cadence uses that, so
+        the time of a source attestation says nothing about when, or whether, work arrived.
+        """
         now = self.clock()
         last = self.current()
         if last is not None and last["state"] != FINAL:
@@ -561,7 +627,7 @@ class Registrar:
             gap, chosen = self._compose(db, first_seq, now)
         oldest = min((row[4] for row in chosen), default=None)
         due = oldest is not None and now - oldest >= self.max_batch_delay_s
-        if not (force or gap or len(chosen) == self.rows or due):
+        if not (force or (auto and (gap or len(chosen) == self.rows or due))):
             return None
         return self._write_interval(epoch, 0, first_seq, gap, chosen, now)
 
@@ -575,8 +641,10 @@ class Registrar:
         with self.tx() as db:
             gap, chosen = self._compose(db, interval["first_seq"], now)
             self.count(db, "intervals_reclosed")
-        if interval["blinding_item"]:
-            self.vault.request_erasure(item_ids=[interval["blinding_item"]], reason="superseded")
+        # Openings of the superseded interval are revoked: its blinding and any batch totals.
+        superseded = [item for item in (interval["blinding_item"], interval["batch_item"]) if item]
+        if superseded:
+            self.vault.request_erasure(item_ids=superseded, reason="superseded")
         return self._write_interval(epoch, interval["revision"] + 1, interval["first_seq"], gap, chosen, now)
 
     def _write_interval(self, epoch, revision, first_seq, gap, chosen, now):
@@ -627,8 +695,10 @@ class Registrar:
         try:
             raw = self.vault.get(interval["blinding_item"], purpose="proving")
             entries = [self.vault.get(row[2], purpose="proving") for row in rows]
-        except ValueError:
+        except (Unavailable, TypeError):
             raise WitnessUnavailable("witness_unavailable") from None
+        except ValueError:
+            raise AuditError("evidence_vault_unavailable") from None
         projected = []
         for row, blob in zip(rows, entries, strict=True):
             record, blinding = records.unseal(blob)
@@ -686,16 +756,17 @@ class Registrar:
 
         The event keeps its place in the sequence. An attempt that was still in flight
         gets a sequence number without an opening, so it is declared as an unproven
-        event later instead of vanishing from the accounting.
+        event later instead of vanishing from the accounting. Erasure is sticky: a
+        registration or a result that arrives afterwards cannot bring anything back.
         """
         now = self.clock()
         with self.tx() as db:
             row = db.execute(
-                "SELECT grp, job, state, seq, deadline FROM attempts WHERE attempt=?", (attempt,)
+                "SELECT grp, state, seq, deadline, content FROM attempts WHERE attempt=?", (attempt,)
             ).fetchone()
             if row is None:
                 return 0
-            group, job, state, seq, deadline = row
+            group, state, seq, deadline, content = row
             if state != "registered":
                 if seq is None:
                     seq = int(db.execute("SELECT value FROM meta WHERE name='next_seq'").fetchone()[0])
@@ -710,10 +781,20 @@ class Registrar:
                 "UPDATE journal SET leaf=NULL, item=NULL, attempt='', grp='' WHERE attempt=?", (attempt,)
             )
             db.execute("DELETE FROM attempts WHERE attempt=?", (attempt,))
-            if not db.execute("SELECT 1 FROM attempts WHERE job=?", (job,)).fetchone():
-                db.execute("DELETE FROM jobs WHERE job=?", (job,))
             self.count(db, "erasure_requests")
-        return self.vault.request_erasure(group=group)
+        # The in-flight marker of the runtime is removed too, so a result that arrives later
+        # is not staged for this attempt.
+        try:
+            with self.registry._transaction() as db:
+                db.execute("PRAGMA secure_delete=ON")
+                db.execute("DELETE FROM audit_open WHERE origin=? AND attempt=?", (self.org, attempt))
+        except sqlite3.OperationalError:
+            pass
+        revoked = self.vault.request_erasure(group=group)
+        staged = [value for key, value in json.loads(content or "{}").items() if key in ("request", "result")]
+        if staged:
+            revoked += self.vault.request_erasure(item_ids=staged, reason="erasure_requested")
+        return revoked
 
     def purge(self):
         """Remove every expired private mapping: deduplication, job linkage and journal rows."""

@@ -137,7 +137,8 @@ def install(
     started = generation_start(directory, clock())
     client = LedgerClient(network, keys)
     result, intakes = {}, []
-    policy = network.genesis["policy"]
+    # The tariff in force is the governed one, which may have replaced the genesis tariff.
+    policy = client.state()["policy"]
     for org in orgs or list(world.network.organisations):
         home = directory / org
         home.mkdir(mode=0o700, exist_ok=True)
@@ -175,7 +176,7 @@ def install(
             generation_started_at=started,
             **{
                 key: options[key]
-                for key in ("max_unproven", "gate_ttl_s", "generation_limit_s")
+                for key in ("max_unproven", "gate_ttl_s", "generation_limit_s", "cadence_s")
                 if key in options
             },
         )

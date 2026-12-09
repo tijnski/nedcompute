@@ -395,7 +395,7 @@ func (f *Field) Build(in *BatchIn, rows, tariff int) (*Built, error) {
 			return nil, fmt.Errorf("record_%d_invalid_adjustment", i)
 		case !adj && (r.Outcome == OutcomeNone || r.AdjCredit+r.AdjDebit+r.RefPlus1 != 0):
 			return nil, fmt.Errorf("record_%d_invalid_attempt", i)
-		case !known && r.InTokens+r.OutTokens+r.Units != 0:
+		case !known && (r.InTokens != 0 || r.OutTokens != 0 || r.Units != 0):
 			return nil, fmt.Errorf("record_%d_unknown_usage_has_value", i)
 		case billable == 0 && r.Charge != 0:
 			return nil, fmt.Errorf("record_%d_charge_without_billable_event", i)

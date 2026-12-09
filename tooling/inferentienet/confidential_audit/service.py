@@ -311,8 +311,9 @@ class AuditService:
                     content = self.content(attempt, purpose)
                     return (200, content) if content else GONE
                 if method == "POST" and parts[2:] == ["erase"] and role == "erasure_officer":
-                    revoked = self.registrar.erase(attempt)
-                    return 200, {"access_revoked_items": revoked, "state": "erasure_requested"}
+                    # The answer is the same whether or not the attempt existed.
+                    self.registrar.erase(attempt)
+                    return 200, {"state": "erasure_requested"}
         except ValueError:
             # Expired, erased and purged material all answer the same way.
             return GONE

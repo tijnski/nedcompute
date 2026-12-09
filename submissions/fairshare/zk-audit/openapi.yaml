@@ -140,7 +140,8 @@ paths:
       description: >-
         Role erasure_officer. Access is revoked in the same call; physical
         deletion follows at the next sweep. A pending proof that would use the
-        record is cancelled and the interval is re-attested with a declared gap.
+        record is cancelled and the erased event is declared as unproven. The
+        answer is the same whether or not the attempt existed.
       parameters:
         - $ref: "#/components/parameters/Attempt"
       responses:
@@ -150,9 +151,9 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [access_revoked_items, state]
+                required: [state]
+                additionalProperties: false
                 properties:
-                  access_revoked_items: {type: integer, minimum: 0}
                   state: {type: string, enum: [erasure_requested]}
         "403":
           $ref: "#/components/responses/Refused"

@@ -147,24 +147,39 @@ def test_proof_backlog_is_no_retention_exception_and_yields_a_visible_incomplete
         assert audit.registrar.status()["gap_events"] == 3
 
 
+def gap_flags(d):
+    return [item["public"]["gap_flag"] for item in ledger.envelopes(d.world, d.genesis, history(d))[0]]
+
+
 def test_earlier_erasure_revokes_access_at_once_and_cancels_pending_witness_use(tmp_path):
     with deployment(tmp_path) as d:
         audit = d.audits[ORG]
         first, second, third = (chat(d, ORG, "intern") for _ in range(3))
         audit.pipeline.deliver()
         status, body = lookup(audit, second.attempt, "erasure_officer", "/erase", {})
-        assert status == 200 and body["access_revoked_items"] >= 1
+        # The answer does not reveal whether the attempt existed.
+        assert (status, body) == (200, {"state": "erasure_requested"})
+        assert lookup(audit, str(uuid.uuid4()), "erasure_officer", "/erase", {}) == (status, body)
         assert lookup(audit, second.attempt)[0] == 410  # effective immediately, before any purge
+        assert audit.registrar.erase(second.attempt) == 0  # idempotent
         assert audit.pipeline.drain()["error"] is None
-        # The erased event and everything before it in the interval are declared unproven.
+        # Only the erased event is declared unproven. Its neighbours are proven as usual.
         observed = totals(audit)
-        assert (observed["gap_records"], observed["attempts"]) == (2, 1)
-        status, detail = lookup(audit, first.attempt)
-        assert status == 200 and detail["events"][0]["status"]["declared_as_gap"] is True
-        assert lookup(audit, third.attempt)[1]["events"][0]["status"]["proof_verified"] is True
-        assert audit.vault.health()["states"]["retained"] >= 2 and audit.pipeline.last_purge["complete"]
+        assert (observed["gap_records"], observed["attempts"]) == (1, 2)
+        assert gap_flags(d) == ["0", "1"]
+        for job in (first, third):
+            status, detail = lookup(audit, job.attempt)
+            assert status == 200 and detail["events"][0]["status"]["proof_verified"] is True
+            assert detail["events"][0]["status"]["declared_as_gap"] is False
+        with audit.registrar.tx() as db:
+            # Identifiers and locators of the erased attempt are gone from the journal at once.
+            assert db.execute("SELECT attempt, grp, leaf, item FROM journal WHERE seq=1").fetchall() == [
+                ("", "", None, None)
+            ]
+        assert audit.pipeline.last_purge["complete"]
 
-        # Erasure after the source was attested: the interval is re-attested with a declared gap.
+        # Erasure after the source was attested: the interval is re-attested without the record,
+        # and the erased event is declared in the next one.
         fourth, fifth = chat(d, ORG, "intern"), chat(d, ORG, "intern")
         audit.pipeline.deliver()
         audit.registrar.close(force=True)
@@ -173,8 +188,10 @@ def test_earlier_erasure_revokes_access_at_once_and_cancels_pending_witness_use(
         assert audit.registrar.erase(fifth.attempt) >= 1
         assert audit.pipeline.drain()["error"] is None
         envelopes, _ = ledger.envelopes(d.world, d.genesis, history(d))
-        assert envelopes[-1]["source_revision"] == 1 and envelopes[-1]["public"]["source_root"] != attested
-        assert envelopes[-1]["public"]["gap_flag"] == "1" and totals(audit)["gap_records"] == 4
+        assert [item["source_revision"] for item in envelopes[-2:]] == [1, 0]
+        assert envelopes[-2]["public"]["source_root"] != attested
+        assert gap_flags(d) == ["0", "1", "0", "1"] and totals(audit)["gap_records"] == 2
+        assert lookup(audit, fourth.attempt)[1]["events"][0]["status"]["proof_verified"] is True
 
         # Erasure after proving but before submission: the finished proof is discarded.
         sixth = chat(d, ORG, "intern")
@@ -182,12 +199,15 @@ def test_earlier_erasure_revokes_access_at_once_and_cancels_pending_witness_use(
         audit.registrar.close(force=True)
         for _ in range(2):
             audit.pipeline.step()
-        assert audit.registrar.current()["state"] == "proved"
+        pending = audit.registrar.current()
+        assert pending["state"] == "proved" and pending["batch_item"]
         audit.registrar.erase(sixth.attempt)
         assert audit.pipeline.drain()["error"] is None
-        envelopes, _ = ledger.envelopes(d.world, d.genesis, history(d))
-        assert [item["public"]["gap_flag"] for item in envelopes] == ["1", "1", "1"]
-        assert totals(audit)["attempts"] == 1 and lookup(audit, fourth.attempt)[0] == 200
+        assert gap_flags(d) == ["0", "1", "0", "1", "1"]
+        assert totals(audit)["attempts"] == 3 and totals(audit)["gap_records"] == 3
+        # The batch totals of the discarded proof, which covered the erased record, are revoked.
+        with pytest.raises(ValueError):
+            audit.vault.get(pending["batch_item"], purpose="test_scan")
 
         # Erasure of an attempt that is still in flight: it is not registered with its details,
         # but it does not vanish from the accounting either. It becomes a declared unproven event.
@@ -196,16 +216,206 @@ def test_earlier_erasure_revokes_access_at_once_and_cancels_pending_witness_use(
             ORG, *flying, d.runtime[ORG].key_id, workload=("intern", "batch", "samenvatten")
         )
         audit.pipeline.deliver()
-        before = totals(audit)["gap_records"]
         assert audit.registrar.erase(flying[1]) == 0  # nothing was stored yet, so nothing to revoke
+        assert audit.pipeline.sink.backlog(ORG)["in_flight"] == 0  # the runtime marker is gone too
         d.clock.advance(601)
         assert audit.pipeline.drain()["error"] is None
-        assert totals(audit)["gap_records"] == before + 1 and totals(audit)["attempts"] == 1
+        assert totals(audit)["gap_records"] == 4 and totals(audit)["attempts"] == 3
         with audit.registrar.tx() as db:
             assert (
                 db.execute("SELECT COUNT(*) FROM attempts WHERE attempt=?", (flying[1],)).fetchone()[0] == 0
             )
-            assert db.execute("SELECT COUNT(*) FROM jobs WHERE job=?", (flying[0],)).fetchone()[0] == 0
+            # Job linkage is a keyed tag. The job identifier itself is stored nowhere in the journal.
+            assert not [row for row in db.execute("SELECT job FROM jobs") if row[0] in (flying[0], first.job)]
+
+
+def test_erasure_is_sticky_against_a_registration_or_a_result_that_arrives_afterwards(tmp_path, monkeypatch):
+    content = {ORG: lambda workload: {"purpose": "synthetic_quality_review", "retention_s": 3600}}
+    with deployment(tmp_path, content=content) as d:
+        audit = d.audits[ORG]
+        sink = audit.pipeline.sink
+
+        # (a) The erasure is acknowledged while the registration of that attempt is under way.
+        job = chat(d, ORG, "intern")
+        real = audit.registrar.normalize
+        calls = []
+
+        def erase_midway(row, outcome, **options):
+            calls.append(options["first"])
+            if len(calls) == 2:  # the first call is the dry run before a sequence number exists
+                assert audit.registrar.erase(job.attempt) >= 0
+            return real(row, outcome, **options)
+
+        monkeypatch.setattr(audit.registrar, "normalize", erase_midway)
+        delivered = audit.pipeline.deliver()
+        monkeypatch.setattr(audit.registrar, "normalize", real)
+        assert delivered.get("erased") == 1 and len(calls) == 2
+        assert lookup(audit, job.attempt)[0] == 410
+        with audit.registrar.tx() as db:
+            assert db.execute("SELECT attempt, leaf, item FROM journal").fetchall() == [("", None, None)]
+        assert audit.vault.health()["states"]["retained"] == 0
+        assert audit.registrar.erase(job.attempt) == 0
+        assert audit.pipeline.drain()["error"] is None
+        assert (totals(audit)["attempts"], totals(audit)["gap_records"]) == (0, 1)
+
+        # (b) An attempt is erased while in flight, and its result arrives afterwards.
+        flying = (str(uuid.uuid4()), str(uuid.uuid4()))
+        parsed = ("intern", "interactief", "chat", [{"role": "user", "content": "synthetic prompt"}])
+        staged = sink.stage_request(ORG, parsed)
+        d.state.registry.start_outgoing(
+            ORG, *flying, d.runtime[ORG].key_id, workload=parsed[:3], audit=staged
+        )
+        audit.pipeline.deliver()
+        retained = lambda group: [item.kind for item in audit.vault.items(group) if item.state == "retained"]  # noqa: E731
+        assert retained(staged["group"]) == ["content"]  # the staged prompt
+        assert audit.registrar.erase(flying[1]) == 1
+        binding = {"origin": ORG, "attempt": flying[1]}
+        result = {
+            "execution_mode": "mock",
+            "choices": [{"message": {"content": "PRIVATE MODEL OUTPUT"}}],
+            "usage": {"usage_source": "estimated", "input_tokens_estimate": 4, "max_output_tokens": 64},
+        }
+        late = sink.stage_result(binding, result)
+        assert late["content"] is None  # nothing is stored for an erased attempt
+        assert retained(staged["group"]) == []
+
+        # (c) The result was staged just before the erasure, and its receipt is delivered after.
+        racing = chat(d, ORG, "intern")
+        events = sink.drain(ORG)
+        intent = next(body for _, kind, body in events if kind == "intent")
+        receipt = next(body for _, kind, body in events if kind == "receipt")
+        assert receipt["content"]["result"] and audit.registrar.apply("intent", intent) == "noted"
+        audit.registrar.erase(racing.attempt)
+        assert audit.registrar.apply("receipt", receipt) == "stale"
+        sink.acknowledge([identifier for identifier, _, _ in events])
+        assert retained(intent["group"]) == []
+        with pytest.raises(ValueError):
+            audit.vault.get(receipt["content"]["result"], purpose="test_scan")
+
+
+def test_adjustment_cannot_be_written_off_and_bad_usage_counters_do_not_stall_the_stream(
+    tmp_path, monkeypatch
+):
+    approve = lambda ref, credit, debit, authorization: True  # noqa: E731
+    with deployment(tmp_path, authorize_adjustment=approve) as d:
+        audit = d.audits[ORG]
+        assert chat(d, ORG, "intern").status == 200
+        assert audit.pipeline.drain()["error"] is None
+
+        # A pipeline pass runs in the middle of an adjustment. The adjustment's sequence number
+        # and its record appear together, so no interval can see one without the other.
+        real = audit.vault.put
+
+        def interleaved(kind, data, **options):
+            item = real(kind, data, **options)
+            if kind == "record":
+                monkeypatch.setattr(audit.vault, "put", real)
+                assert audit.pipeline.tick(close=True)["error"] is None
+            return item
+
+        monkeypatch.setattr(audit.vault, "put", interleaved)
+        assert audit.registrar.adjust(ref_seq=0, credit=2, authorization="ok") == 1
+        assert audit.pipeline.drain()["error"] is None
+        observed = totals(audit)
+        assert (observed["adjustments"], observed["adjustment_credit"], observed["gap_records"]) == (1, 2, 0)
+        with pytest.raises(AuditError, match="^invalid_adjustment$"):
+            audit.registrar.adjust(ref_seq=0, credit=1 << 60, authorization="ok")
+        assert audit.registrar.status()["registered_events"] == 2  # no sequence number was burnt
+
+        # The executor reports a usage counter outside the committed range. The attempt keeps
+        # its outcome and receipt, its usage is unknown, and nothing behind it is held up.
+        from inferentienet.confidential_audit import outbox
+
+        real_metering = outbox.metering
+        monkeypatch.setattr(
+            outbox, "metering", lambda data: {"source": "provider_reported", "in": 1 << 32, "out": 5}
+        )
+        odd = chat(d, ORG, "intern")
+        monkeypatch.setattr(outbox, "metering", real_metering)
+        later = chat(d, ORG, "intern")
+        assert audit.pipeline.drain()["error"] is None
+        assert audit.registrar.status()["unproven_events"] == 0
+        record = lookup(audit, odd.attempt)[1]["events"][0]["record"]
+        assert (record["outcome"], record["evidence"]["kind"]) == ("completed", "executor_hybrid_receipt")
+        assert record["usage"] == {
+            "measurement_source": "unknown", "input_tokens": None, "output_tokens": None,
+            "units_milli_rwu": None,
+        }  # fmt: skip
+        assert lookup(audit, later.attempt)[1]["events"][0]["status"]["proof_verified"] is True
+        assert real_metering({"usage": {"usage_source": "provider_reported", "prompt_tokens": -1,
+                                        "completion_tokens": 2}}) == {"source": "unknown"}  # fmt: skip
+
+
+def test_storage_errors_never_become_gaps_and_the_scheduler_survives_a_failing_pass(tmp_path, monkeypatch):
+    from inferentienet.confidential_audit.vault import VaultError
+
+    with deployment(tmp_path, max_batch_delay_s=0) as d:
+        audit = d.audits[ORG]
+        for _ in range(3):
+            assert chat(d, ORG, "intern").status == 200
+
+        # The vault's index fails for one pass. That is not evidence that a record expired.
+        real_info = audit.vault.info
+
+        def failing(item):
+            raise VaultError("metadata_failure")
+
+        monkeypatch.setattr(audit.vault, "info", failing)
+        assert audit.pipeline.tick(close=True)["error"] == "evidence_vault_unavailable"
+        monkeypatch.setattr(audit.vault, "info", real_info)
+        assert audit.registrar.current() is None and transactions(d) == []
+        assert audit.pipeline.drain()["error"] is None
+        assert (totals(audit)["attempts"], totals(audit)["gap_records"]) == (3, 0)
+
+        # A witness that keeps looking unavailable is reported after one re-attestation per pass.
+        assert chat(d, ORG, "intern").status == 200
+        monkeypatch.setattr(audit.registrar, "available", lambda interval: False)
+        result = audit.pipeline.tick(close=True)
+        assert result["error"] == "witness_unstable" and result["stages"].count("reclosed") == 2
+        assert len(transactions(d, "source")) == 3  # the first epoch, then two revisions at most
+        monkeypatch.undo()
+        assert audit.pipeline.drain()["error"] is None and totals(audit)["attempts"] == 4
+
+        # One pass of the scheduler fails in an unexpected way. The loop reports it and goes on.
+        real_retain = audit.pipeline.retain
+        failures = iter([RuntimeError("synthetic"), VaultError("storage_failure")])
+
+        def flaky():
+            for failure in failures:
+                raise failure
+            return real_retain()
+
+        monkeypatch.setattr(audit.pipeline, "retain", flaky)
+        stop = threading.Event()
+        worker = threading.Thread(target=audit.pipeline.run, args=(stop,), kwargs={"interval_s": 0.02})
+        worker.start()
+        try:
+            assert chat(d, ORG, "intern").status == 200
+            deadline = time.monotonic() + 30
+            view = audit.pipeline.ledger
+            while view.state()["streams"][ORG]["epoch"] < 3 and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert worker.is_alive() and view.state()["streams"][ORG]["epoch"] == 3
+        finally:
+            stop.set()
+            worker.join()
+        assert not list(failures) and totals(audit)["attempts"] == 5
+
+
+def test_fixed_cadence_closes_empty_and_full_intervals_alike(tmp_path):
+    with deployment(tmp_path, cadence_s=3600, max_batch_delay_s=0) as d:
+        audit = d.audits[ORG]
+        assert chat(d, ORG, "intern").status == 200
+        # Activity does not close an interval, however old or full the batch is.
+        assert audit.pipeline.tick()["stages"] == [] and transactions(d) == []
+        for _ in range(3):  # three cadence boundaries: one interval with a record, two empty
+            audit.pipeline.next_close = 0
+            assert audit.pipeline.tick()["error"] is None
+        assert stream(d)["epoch"] == 3 and totals(audit)["attempts"] == 1
+        shapes = [(tx["kind"], sorted(tx["payload"])) for tx in transactions(d)]
+        assert shapes[0:2] == shapes[2:4] == shapes[4:6] and gap_flags(d) == ["0", "0", "0"]
+        sizes = {len(tx["payload"]["proof"]) for tx in transactions(d, "batch")}
+        assert len(sizes) == 1  # an empty interval is indistinguishable from one with work
 
 
 # --- 9. restart and partial failure at every boundary ---------------------------------------

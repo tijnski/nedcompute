@@ -145,7 +145,11 @@ class Worker:
         with self.lock:
             if self.process is None or self.process.poll() is not None:
                 self._stop()
-                self._start()
+                try:
+                    self._start()
+                except OSError:
+                    self._stop()
+                    raise ProverError("prover_unavailable") from None
             self.counter += 1
             request = {"id": self.counter, "op": operation, "circuit": circuit, "body": body or {}}
             raw = json.dumps(request, separators=(",", ":")).encode() + b"\n"
@@ -204,4 +208,11 @@ def verify(curve, vk, proof, public):
         if type(value) is not int or not 0 <= value < modulus:
             raise ProverError("invalid_public_input")
     body = {"curve": curve, "vk": vk, "proof": proof, "public": [str(value) for value in public]}
-    _shared_verifier().call("verify", body)
+    try:
+        _shared_verifier().call("verify", body)
+    except ProverError as error:
+        if str(error) not in ("prover_unavailable", "prover_timeout"):
+            raise
+        # A verifier process that died is replaced once. Validators must not disagree about a
+        # valid proof because one of them lost its helper process.
+        _shared_verifier().call("verify", body)

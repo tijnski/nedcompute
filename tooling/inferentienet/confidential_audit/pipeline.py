@@ -21,15 +21,19 @@ before its proof is deleted and the interval is re-attested with a declared gap.
 from __future__ import annotations
 
 import json
+import sqlite3
 import threading
 import time
 
 from ..onchain_market.protocol import MarketRejected, digest, transaction
 from . import fieldhash as fh
 from .journal import FINAL, AuditError, WitnessUnavailable, idempotency
+from .ledger import cohort_allows
 from .outbox import compact
 from .profile import MAX_RETENTION_S, PROFILE
 from .prover import ProverError
+from .records import RecordError
+from .vault import VaultError
 
 RECOVERABLE = {"validator_unavailable", "validator_timeout", "quorum_unavailable", "verifier_unavailable"}
 
@@ -76,6 +80,7 @@ class Pipeline:
         generation_started_at=None,
         generation_limit_s=MAX_RETENTION_S,
         staged_grace_s=900,
+        cadence_s=None,
     ):
         self.org, self.registrar, self.sink, self.vault = org, registrar, sink, vault
         self.ledger, self.worker, self.signer, self.circuit = ledger, worker, signer, circuit
@@ -87,6 +92,11 @@ class Pipeline:
         self.gate_ttl_s, self.staged_grace_s = gate_ttl_s, staged_grace_s
         self.generation_started_at = generation_started_at
         self.generation_limit_s = generation_limit_s
+        # With a cadence, an interval is closed every ``cadence_s`` seconds whether or not it
+        # holds anything, and never earlier. Without one, intervals close on activity, which
+        # lets observers of the ledger see when work arrived.
+        self.cadence_s = cadence_s
+        self.next_close = time.monotonic() + cadence_s if cadence_s is not None else None
         self.gate = (None, "audit_pipeline_not_started")
         self.last_purge = None
         self.last_report = None
@@ -313,7 +323,8 @@ class Pipeline:
         """Advance the current interval by one stage. Returns the stage reached, or None."""
         interval = self.registrar.current()
         if interval is None or interval["state"] == FINAL:
-            return "closed" if self.registrar.close(force=close) is not None else None
+            closed = self.registrar.close(force=close, auto=self.cadence_s is None)
+            return "closed" if closed is not None else None
         state = interval["state"]
         if state == "closed":
             return self.attest(interval)
@@ -325,13 +336,19 @@ class Pipeline:
 
     def tick(self, *, close=False, budget=16):
         """One bounded pass over every stage. Safe to repeat and to interrupt."""
-        delivered = self.deliver()
-        self.registrar.sweep_abandoned()
-        self.retain()
-        stages = []
+        delivered, stages, recloses = {}, [], 0
         try:
+            delivered = self.deliver()
+            self.registrar.sweep_abandoned()
+            self.retain()
             governed = self.ledger.state()["policy_roots"].get(self.policy_key)
             self.policy_current = governed == str(self.policy_root)
+            # After a tariff change, everything registered so far is closed at once, so it can
+            # still be attested under the tariff it was normalized with, inside the grace window.
+            if self.cadence_s is not None and time.monotonic() >= self.next_close:
+                self.next_close = time.monotonic() + self.cadence_s
+                close = True
+            close = close or (not self.policy_current and self.registrar.status()["unproven_events"] > 0)
             self.last_error = None
             for _ in range(budget):
                 stage = self.step(close=close)
@@ -343,9 +360,16 @@ class Pipeline:
                     # The ledger refused the statement. Do not spin: report and retry next tick.
                     self.last_error = self.registrar.current()["error"]
                     break
-        except (AuditError, ProverError, MarketRejected) as error:
+                recloses += stage == "reclosed"
+                if recloses > 1:
+                    # One re-attestation per pass. A witness that keeps changing is reported,
+                    # not answered with a stream of on-chain revisions.
+                    self.last_error = "witness_unstable"
+                    break
+        except (ValueError, sqlite3.Error, OSError) as error:
             # Stable codes only. The next tick resumes from durable state.
-            self.last_error = str(error)
+            known = (AuditError, ProverError, MarketRejected, VaultError, fh.FieldError, RecordError)
+            self.last_error = str(error) if isinstance(error, known) else type(error).__name__
         self.refresh_gate()
         return {"delivered": delivered, "stages": stages, "error": self.last_error}
 
@@ -353,10 +377,14 @@ class Pipeline:
         """Drive the pipeline until ``stop`` is set. This is the scheduler a deployment runs.
 
         Expiry on read never depends on it, but physical deletion, proving and the health
-        gate do: when this loop stops, the gateway starts refusing work after ``gate_ttl_s``.
+        gate do. The loop survives any failure of a single pass and reports it; if it stops
+        refreshing the gate, the gateway starts refusing work after ``gate_ttl_s``.
         """
         while not stop.is_set():
-            self.tick()
+            try:
+                self.tick()
+            except Exception as error:  # noqa: BLE001 - the scheduler must outlive one bad pass
+                self.last_error = "pipeline_pass_failed:" + type(error).__name__
             stop.wait(interval_s)
 
     def pending(self):
@@ -387,8 +415,8 @@ class Pipeline:
         if stream["epoch"] == 0 or stream["source"] is not None or opening["batches"] != stream["epoch"]:
             return None
         last = stream["disclosure"]
-        attempts = opening["totals"][fh.T["attempts"]]
-        if attempts - (int(last["totals"][fh.T["attempts"]]) if last else 0) < state["min_cohort"]:
+        previous = [int(value) for value in last["totals"]] if last else [0] * len(fh.TOTALS)
+        if not cohort_allows(opening["totals"], previous, state["min_cohort"]):
             # Small cohorts stay protected: the totals remain committed, not published.
             return None
         epoch = stream["epoch"] - 1

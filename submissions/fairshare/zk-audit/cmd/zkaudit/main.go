@@ -18,6 +18,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"runtime/debug"
 	"strconv"
@@ -49,6 +50,15 @@ const (
 		"process and not retained by the tool. This is not a ceremony and gives no soundness against " +
 		"the party that ran it."
 )
+
+// proofLayout is the serialized Groth16 proof of this relation: two G1 points and one G2
+// point, a four-byte commitment count that must be zero, and the commitment proof point.
+var proofLayout = map[string]struct{ size, count int }{
+	"bn254":     {164, 128},
+	"bls12-381": {244, 192},
+}
+
+var setupLabel = regexp.MustCompile(`\A[a-z0-9-]{1,32}\z`)
 
 type manifest struct {
 	CircuitID     string            `json:"circuit_id"`
@@ -120,7 +130,7 @@ func compile(field *circuit.Field, rows, tariff int) (constraint.ConstraintSyste
 	return frontend.Compile(field.Curve.ScalarField(), r1cs.NewBuilder, circuit.New(rows, tariff))
 }
 
-func setup(curve string, rows, tariff int, out string) (*manifest, error) {
+func setup(curve string, rows, tariff int, out, label string) (*manifest, error) {
 	field, err := circuit.FieldFor(curve)
 	if err != nil {
 		return nil, err
@@ -151,6 +161,13 @@ func setup(curve string, rows, tariff int, out string) (*manifest, error) {
 		return nil, fail("serialize_failed")
 	}
 	id := circuitID(curve, rows, tariff)
+	if label != "" {
+		// A new setup for the same circuit shape gets its own governed identifier.
+		if !setupLabel.MatchString(label) {
+			return nil, fail("invalid_setup_label")
+		}
+		id += "+" + label
+	}
 	dir := filepath.Join(out, id)
 	if err = os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fail("artifact_directory_unavailable")
@@ -298,6 +315,14 @@ func verify(req *verifyRequest) error {
 	}
 	proofBytes, err := base64.StdEncoding.Strict().DecodeString(req.Proof)
 	if err != nil || len(proofBytes) == 0 || len(proofBytes) > maxProof {
+		return fail("malformed_proof")
+	}
+	// This relation uses no Groth16 commitment extension, so a proof has one exact length
+	// and declares zero commitments. Checking that first means the decoder never allocates
+	// on a length chosen by the sender.
+	layout, known := proofLayout[req.Curve]
+	if !known || len(proofBytes) != layout.size ||
+		!bytes.Equal(proofBytes[layout.count:layout.count+4], []byte{0, 0, 0, 0}) {
 		return fail("malformed_proof")
 	}
 	proof := groth16.NewProof(field.Curve)
@@ -587,6 +612,7 @@ func main() {
 	samples := flags.Int("samples", 5, "benchmark samples")
 	active := flags.String("active", "", "comma-separated active row counts for the benchmark (default: full)")
 	parallel := flags.Int("parallel", 1, "concurrent provers in the benchmark")
+	label := flags.String("label", "", "setup label appended to the circuit identifier")
 	_ = flags.Parse(os.Args[2:])
 
 	switch os.Args[1] {
@@ -600,7 +626,7 @@ func main() {
 		if *dir == "" {
 			exit(nil, fail("artifact_directory_required"))
 		}
-		m, err := setup(*curve, *rows, *tariff, *dir)
+		m, err := setup(*curve, *rows, *tariff, *dir, *label)
 		exit(m, err)
 	case "prove":
 		data, err := readAll(os.Stdin)

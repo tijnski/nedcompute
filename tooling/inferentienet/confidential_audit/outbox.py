@@ -30,6 +30,7 @@ from .profile import MAX_RETENTION_S, SEALED_CLASSES
 
 MAX_OUTBOX = 1024
 SALT = 32
+MAX_TOKENS = 1 << 32
 
 
 def compact(value):
@@ -47,14 +48,16 @@ def metering(data):
         source = usage["usage_source"]
         if source == "estimated" and data["execution_mode"] == "mock":
             content = data["choices"][0]["message"]["content"].encode("utf-8")
-            return {
-                "source": "mock_token_estimate",
-                "in": int(usage["input_tokens_estimate"]),
-                "out": min(len(content) // 4, int(usage["max_output_tokens"])),
-            }
+            tokens = (
+                int(usage["input_tokens_estimate"]),
+                min(len(content) // 4, int(usage["max_output_tokens"])),
+            )
+            if all(0 <= value < MAX_TOKENS for value in tokens):
+                return {"source": "mock_token_estimate", "in": tokens[0], "out": tokens[1]}
         if source == "provider_reported":
             tokens = usage["prompt_tokens"], usage["completion_tokens"]
-            if all(type(value) is int and value >= 0 for value in tokens):
+            # A counter outside the committed range is not accounted as a number at all.
+            if all(type(value) is int and 0 <= value < MAX_TOKENS for value in tokens):
                 return {"source": "provider_reported", "in": tokens[0], "out": tokens[1]}
     except (KeyError, TypeError, ValueError, IndexError, AttributeError):
         pass
@@ -229,6 +232,7 @@ class AuditSink:
     def acknowledge(self, identifiers):
         """Remove applied retry payloads. They hold job references and must not linger."""
         with self.registry._transaction() as db:
+            db.execute("PRAGMA secure_delete=ON")
             db.executemany("DELETE FROM audit_outbox WHERE id=?", [(value,) for value in identifiers])
 
     def backlog(self, origin):
