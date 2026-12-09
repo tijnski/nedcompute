@@ -2,7 +2,7 @@
 
 **Scope:** standalone hackathon security prototype; synthetic data only. This is not a production security certification, not a change to the default gateways, and not a claim that GreenPT or the government network is quantum secure.
 
-The independent implementation lives in tooling/inferentienet/post_quantum/. Agent 5's trust layer is not modified. The interface was aligned with Agent 5's distributed-trust revision c09a243038777c97bc7afbf9d6c8f5d36fe99477.
+The independent implementation lives in tooling/inferentienet/post_quantum/. Agent 5's trust layer is not modified. The initial interface was aligned with Agent 5's distributed-trust revision c09a243038777c97bc7afbf9d6c8f5d36fe99477; the extended audit qualification uses 5a05ee5f571ea25aee6c952432419fc8cf1a5388.
 
 ## Reproduce
 
@@ -23,10 +23,11 @@ To exercise the actual Agent 5 compatibility test before integration, use an iso
 
     git fetch origin hackathon/distributed-trust
     agent5=$(mktemp -d)
-    git archive c09a243038777c97bc7afbf9d6c8f5d36fe99477 submissions/fairshare/trust | tar -x -C "$agent5"
+    git archive 5a05ee5f571ea25aee6c952432419fc8cf1a5388 submissions/fairshare/trust | tar -x -C "$agent5"
     PYTHONPATH="$agent5:$PWD/tooling:$PWD" .venv-agent6/bin/python -m pytest -q -rs tooling/tests/test_post_quantum*.py
+    PYTHONPATH="$agent5:$PWD/tooling:$PWD" .venv-agent6/bin/python -m inferentienet.post_quantum.audit_demo
 
-After the branches are integrated the extraction is unnecessary. The compatibility case skips if the real Agent 5 module is absent; the remaining tests use explicit synthetic data and a ledger test double. No test sends data to GreenPT, uses actual government keys, or measures GPU usage.
+After the branches are integrated the extraction is unnecessary. The actual Agent 5 compatibility and migration cases skip if the real Agent 5 module is absent; the migration demo requires the latest semantic audit module and fails explicitly if absent; the remaining tests use explicit synthetic data and a ledger test double. No test sends data to GreenPT, uses actual government keys, or measures GPU usage.
 
 ## Architecture and wire contract
 
@@ -48,7 +49,7 @@ After the branches are integrated the extraction is unnecessary. The compatibili
 | completed receipt | Agent5Context.completed_claim / sign / accept | Exact Agent 5 named fields; integer cost_eur_micros, explicit source/null; attempt ID binding |
 | checkpoint | Agent5Context.bridge_from_ledger / sign / accept | Uses actual legacy checkpoint and exact local entries; refuses mismatched local root |
 | TrustStore, payer confirmation/dispute and settlement | Integrator-owned future hook | No dual envelope is converted into a legacy envelope; no combined transactional settlement claim |
-| CheckpointQuorum / AuditNode | Integrator-owned future hook | Individual hybrid attestation is implemented; 3-of-4 hybrid quorum and persisted last-vote policy are not implemented |
+| CheckpointQuorum / AuditNode | Separate AuditRoster / AuditNode in audit_quorum.py | Hybrid 3-of-4 quorum and persisted last-vote policy verified against Agent 5 replicas; production runtime integration pending |
 
 The adapter rejects unknown receipt states, mismatched executor/provider, invalid source/amount metadata, and network/ledger context substitution. It never reads prompt/answer fields. Agent 5's existing business checks (active origin membership, global attempt uniqueness, payer countersignature, disputes and settlement) still must be applied by the combined trust worker. A duplicate exact receipt is rejected by the hybrid replay gate; the integrator should map it to an existing idempotent result rather than another settlement. A signature is a claim of the executor's identity and message integrity, **not** proof of correct model execution or correct metering.
 
@@ -58,7 +59,17 @@ The integration must validate both signatures and business rules and append the 
 
 Agent 5 uses SHA-256 CT-style Merkle roots over exact canonical ledger event bytes. The new profile onegov-merkle-sha384-v2 has explicit versioned empty/leaf/node prefixes and the same largest-power-of-two tree split. Its digest is 48 bytes. Compute the old and new roots on the **same immutable prefix** and bind both root profiles, sizes, roots and ledger/network IDs in a signed migration checkpoint. The adapter takes Agent 5's actual checkpoint_for(entries) for the old root and independently computes the new one. On receipt of a checkpoint it compares the signed payload with a fresh local prefix snapshot. No existing root, event, inclusion or consistency proof changes.
 
-The new profile supports root computation and bridging; it does not yet provide compact v2 inclusion/consistency proofs, replicated vote persistence or a cross-organisation hybrid quorum. Retain all v1 checkpoint certificates and proof code. For production validate the v1 prefix and independently retained certificate before authorising a v2 bridge; implement and review v2 proofs/quorum and publish an explicit cutover policy. If the historical prefix is not locally held, do not claim independent validation.
+The new profile supports compact v2 inclusion and consistency proofs, a fixed-roster hybrid 3-of-4 quorum and persistent last-vote protection. The new verifier requires an explicit root profile and rejects legacy-width hashes, malformed/truncated/surplus paths, wrong indices and inconsistent roots. The original v2 root bytes are unchanged. Retain all v1 checkpoint certificates and proof code. The local migration demo validates an actual Agent 5 3-of-4 legacy certificate and separately runs Agent 5's registrar-bound semantic replay before creating a trusted hybrid anchor. In production validate the independently retained v1 certificate and prefix before authorising the bridge, review the new proof and quorum code, and publish an explicit cutover policy. If the historical prefix is not locally held, do not claim independent validation.
+
+## Hybrid audit quorum (extension)
+
+Four independent configured audit IDs must have distinct Ed25519 and ML-DSA-65 public keys, including distinct component keys. AuditRoster binds both signature and vote profiles, network and ledger ID, epoch, key IDs and trusted dual-root anchor into a SHA-384 roster identifier. The pinned roster is immutable; membership/key changes require a separate governance-approved migration, not automatic fallback or state reset.
+
+Each AuditNode requires a replica and a separate owner-only SQLite vote store. It computes the dual-root checkpoint over a single local snapshot. In one vote-state transaction it verifies the signed prior vote and its matching prefix, both legacy/v2 anchor and previous root, and the v2 consistency proof. Conflicting histories, truncated logs, corrupted votes and backwards signing clocks fail closed. Repeated identical still-current votes return the exact previously persisted bytes; refresh after expiry is permitted for the same or an extending prefix only. Concurrent calls serialize. One durable store per node/roster/key is an operational trust assumption; deleting, cloning or rolling back privileged storage can defeat the last-vote safeguard. Replication and vote persistence are not a distributed transaction.
+
+Each vote authenticates the exact dual-root checkpoint, roster ID, distinct vote profile, deterministic checkpoint message ID and sequence equal to tree size, plus validity interval. A live certificate requires three or four unique configured current votes with both signatures and a valid SHA-384 prefix proof from the trusted anchor. The legacy root is independently recomputed by the voting replicas; the external prefix proof verifies v2 only. The verifier is stateless: consumers must retain a previously trusted checkpoint and separately verify forward progress if they require non-regression across certificates. Historical crypto verification alone does not establish trusted signing time. There is no automatic new epoch acceptance or quorum-key revocation distribution.
+
+The demo exercises three local logical replicas with a fourth offline, not independent government infrastructure or BFT consensus. Agent 5 semantic replay is demonstrated separately on legacy events; the hybrid vote does **not** attest a semantic replay profile or independently validate hybrid settlement. No claim is made about model execution, legal compliance or real metering. See audit_demo.py and evidence/post_quantum/audit_v2/.
 
 ## TLS demo
 
