@@ -530,3 +530,27 @@ def test_real_fairshare_http_attribution_and_policy(world):
             srv.shutdown()
             srv.server_close()
             g.runtime.close()
+
+
+def test_runtime_remaining_headroom_rejects_sub_ulp_work(admission_api):
+    """Independent hardcap guard must not rely on rounded used + requested."""
+    block = BlockingMock()
+    rt = ReceiverRuntime(
+        org="uitvoering",
+        admission=admission_api,
+        policy=policy_for(admission_api, local_reserved_work_units=0, critical_reserved_work_units=0),
+        capacity=100,
+        concurrency=1,
+    )
+    try:
+        full = submit(rt, req("full-capacity", work=100, origin="uitvoering", tier="kritiek"), block)
+        assert block.started.wait(1) and outstanding(rt) == 100
+        assert 100 + 1e-20 == 100
+        extra = submit(rt, req("tiny", work=1e-20, origin="uitvoering", tier="kritiek"), block)
+        assert extra.state == "rejected" and extra.reserved_at is None
+        assert outstanding(rt) == 100 and block.calls == 1
+        block.release.set()
+        assert rt.wait(full).state == "completed"
+    finally:
+        block.release.set()
+        rt.close()
