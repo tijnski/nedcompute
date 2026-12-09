@@ -1,0 +1,197 @@
+"""Loopback read-only snapshot viewer; no third-party runtime dependencies."""
+import argparse
+import datetime as dt
+import json
+import math
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.error import URLError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, ProxyHandler, build_opener
+
+ROOT = Path(__file__).resolve().parent
+CONTRACTS = ROOT.parent / "contracts"
+SCHEMA = json.loads((CONTRACTS / "snapshot.schema.json").read_text())
+FIXTURE = CONTRACTS / "fixtures" / "snapshot.mock.json"
+MAX_BYTES = 8 * 1024 * 1024
+
+
+class InvalidSnapshot(ValueError):
+    pass
+
+
+def validate(value, schema=SCHEMA, path="$"):
+    """Validate the keyword subset actually used by frozen snapshot v0.1.0.
+
+    Fail closed if the shared schema adds an unsupported keyword.
+    """
+    supported = {"$schema", "$id", "title", "type", "additionalProperties",
+                 "properties", "required", "const", "enum", "format", "items",
+                 "minimum", "exclusiveMinimum", "minLength"}
+    if set(schema) - supported:
+        raise InvalidSnapshot("Onbekende schemaregel; dashboardupdate nodig")
+    def fail():
+        raise InvalidSnapshot(f"Onbekend/ongeldig verplicht veld: {path}")
+    if "const" in schema and value != schema["const"]:
+        fail()
+    if "enum" in schema and value not in schema["enum"]:
+        fail()
+    types = schema.get("type")
+    if types:
+        types = types if isinstance(types, list) else [types]
+        matches = {
+            "object": isinstance(value, dict), "array": isinstance(value, list),
+            "string": isinstance(value, str), "null": value is None,
+            "boolean": type(value) is bool,
+            "integer": type(value) is int,
+            "number": type(value) is int or (type(value) is float and math.isfinite(value)),
+        }
+        if not any(matches.get(t, False) for t in types):
+            fail()
+    if isinstance(value, dict):
+        props = schema.get("properties", {})
+        for key in schema.get("required", []):
+            if key not in value:
+                raise InvalidSnapshot(f"Onbekend/ontbrekend verplicht veld: {path}.{key}")
+        if schema.get("additionalProperties") is False and set(value) - set(props):
+            # Do not expose unexpected field names or values to the browser.
+            raise InvalidSnapshot(f"Onverwachte velden in {path}")
+        for key, rule in props.items():
+            if key in value:
+                validate(value[key], rule, f"{path}.{key}")
+    if isinstance(value, list) and "items" in schema:
+        for index, item in enumerate(value):
+            validate(item, schema["items"], f"{path}[{index}]")
+    if isinstance(value, str):
+        if len(value) < schema.get("minLength", 0):
+            fail()
+        if schema.get("format") == "date-time":
+            try:
+                # The shared contract requires UTC ISO 8601 with Z.
+                if not value.endswith("Z") or "T" not in value:
+                    fail()
+                dt.datetime.fromisoformat(value[:-1] + "+00:00")
+            except ValueError:
+                fail()
+    if type(value) in (int, float):
+        if "minimum" in schema and value < schema["minimum"]:
+            fail()
+        if "exclusiveMinimum" in schema and value <= schema["exclusiveMinimum"]:
+            fail()
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def runtime_endpoint(origin):
+    try:
+        p = urlsplit(origin)
+        if (p.scheme not in ("http", "https") or not p.hostname
+                or p.username or p.password or p.path not in ("", "/")
+                or p.query or p.fragment or p.port == 0):
+            raise ValueError
+        return f"{p.scheme}://{p.netloc}/demo/v1/snapshot"
+    except (ValueError, TypeError):
+        raise ValueError("Gebruik een expliciete HTTP(S)-origin, zonder credentials of pad")
+
+
+def load_snapshot(source, endpoint=None):
+    if source == "fixture":
+        raw = FIXTURE.read_bytes()
+    else:
+        opener = build_opener(ProxyHandler({}), NoRedirect())
+        with opener.open(Request(endpoint, headers={"Accept": "application/json"},
+                                 method="GET"), timeout=3) as response:
+            raw = response.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise InvalidSnapshot("Snapshot te groot")
+    try:
+        def reject_constant(_):
+            raise ValueError("Invalid JSON constant")
+        snap = json.loads(raw, parse_constant=reject_constant)
+    except (ValueError, UnicodeError):
+        raise InvalidSnapshot("Snapshot bevat geen geldige JSON") from None
+    validate(snap)
+    if source == "runtime" and snap["fixture"]:
+        raise InvalidSnapshot("Runtime leverde een fixture; geen runtimebewijs")
+    if source == "fixture" and not snap["fixture"]:
+        raise InvalidSnapshot("Fixture mist het synthetische bronlabel")
+    return snap
+
+
+def make_handler(source, endpoint):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            # No URLs, payloads, tokens or upstream error bodies in logs.
+            pass
+
+        def send_bytes(self, status, body, kind):
+            self.send_response(status)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def json(self, status, value):
+            self.send_bytes(status, json.dumps(value, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+
+        def do_GET(self):
+            if self.path == "/api/config":
+                self.json(200, {"source": source})
+            elif self.path == "/api/snapshot":
+                try:
+                    snap = load_snapshot(source, endpoint)
+                    self.json(200, {"source": source, "snapshot": snap})
+                except InvalidSnapshot as exc:
+                    self.json(502, {"source": source, "error": str(exc)})
+                except (URLError, OSError, TimeoutError, ValueError):
+                    self.json(502, {"source": source, "error": "Snapshotbron onbereikbaar of onleesbaar"})
+            else:
+                static = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+                          "/style.css": ("style.css", "text/css")}
+                if self.path not in static:
+                    self.json(404, {"error": "Niet beschikbaar"})
+                    return
+                name, kind = static[self.path]
+                self.send_bytes(200, (ROOT / name).read_bytes(), kind + "; charset=utf-8")
+
+        def do_POST(self):
+            self.json(405, {"error": "Dashboard is uitsluitend lezend"})
+        do_PUT = do_PATCH = do_DELETE = do_POST
+
+    return Handler
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="127.0.0.1", choices=["127.0.0.1", "localhost"])
+    parser.add_argument("--port", type=int, default=8033)
+    parser.add_argument("--source", required=True, choices=["fixture", "runtime"])
+    parser.add_argument("--runtime-url")
+    args = parser.parse_args()
+    if args.source == "runtime" and not args.runtime_url:
+        parser.error("--source runtime vereist --runtime-url (zie data/network.yaml)")
+    if args.source == "fixture" and args.runtime_url:
+        parser.error("--runtime-url is alleen voor runtime")
+    try:
+        endpoint = runtime_endpoint(args.runtime_url) if args.runtime_url else None
+    except ValueError as exc:
+        parser.error(str(exc))
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(args.source, endpoint))
+    print(f"OneGov dashboard: http://{args.host}:{args.port}/ ({args.source})", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

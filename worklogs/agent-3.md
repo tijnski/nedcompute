@@ -1,19 +1,29 @@
 # Agent 3 worklog
 
-Status: not started. This file is reserved for agent 3.
+Status: implemented and locally contract-/browser-tested. Ready for integrator review; agent 2 integration remains pending. No merges or publication performed.
 
-## Implemented changes
+## Scope and implementation
 
-None yet.
+- Isolated clone from origin/hackathon/dashboard, starting at a869610; remote branches inspected and clean worktree confirmed. Only submissions/fairshare/dashboard/** and this worklog are edited.
+- Read AGENTS.md, prompts/03_dashboard.md, ARCHITECTURE.md, CHALLENGE.md, OWNERSHIP.md, INTEGRATION.md, contract README, snapshot schema and fixture; data/network.yaml supplies gateway ports.
+- server.py: standard-library loopback read-only static server and fixed snapshot GET proxy. Direct fixture load, shared v0.1.0 validation, bounded response size and timeout, no redirects, no fallback; strict fields; runtime must specify origin.
+- index.html, style.css, app.js: responsive Dutch jury view with organisation boundaries, GreenPT EU, per-decision local/federated/cloud routes and reasons, reference work capacity/load, lifecycle attempts and separate unique visible requests, shares/borrowed work, tokens/cost/tariff provenance, error and freshness labels. Keyboard skip link, focus styles, scrollable tables, textContent for untrusted strings.
+- README.md: exact commands, interpretation, evidence and known limitations.
+- test_dashboard.py and evidence/: real Chromium screenshots and observed test log. Browser test dependencies are isolated outside the repository; production server uses stdlib only.
 
 ## Observed verification
 
-No agent-specific checks executed yet.
+Test command from submissions/fairshare/dashboard:
+PYTHONDONTWRITEBYTECODE=1 /tmp/onegov-agent3-browser-24Ni5s/bin/python -u test_dashboard.py
 
-## Dependencies and contract requests
+Chromium 158.0.8127.108 on MacBook, 1440x1100 desktop and 390x844 mobile. All checks passed on final test run (see evidence/test-results.txt). Independently validated fixture with Draft202012Validator + FormatChecker. Exact required fixture command launched on 8033 and config/snapshot GET verified; stopped after smoke. Actual screenshots saved; inspected desktop, mobile organisation cards and route decisions visually.
 
-None recorded.
+Tested: fixture label and historical freshness; mock runtime and live-shaped synthetic contract response, no real provider call; keyboard skip/refresh/navigation; mobile width and table overflow; null, empty, missing required field; stale data; markup rendered as text; unexpected prompt key refused; runtime fixture refused; 503 retaining marked stale data; unreachable runtime with no prior data; no uncaught browser errors; missing/invalid runtime origin rejected; only fixed snapshot GET forwarded and POST/other file access denied.
 
-## Handoff
+## Contract boundaries and handoff
 
-Record branch, code commit, commands, actual results and evidence paths here.
+The contract does not include comparable scenario results, interval, complete offered/remaining workload, lender counterparties, own-service impact, settlement or a separate cost-source field. The dashboard labels these unavailable; no schema edits or invented numbers. For future extension the integrator should coordinate any comparable evaluation feed, including workload/policy/tariff/capacity identity and denominator. Do not equate reference work to measured GPU utilisation or TTFT.
+
+Agent 2: provide schema 0.1.0 GET /demo/v1/snapshot at a documented gateway origin. Example from network.yaml: http://127.0.0.1:8101 (not verified as actual runtime endpoint). For fixture-free runtime set fixture=false and supply real UTC generated_at, stale_after_s, provider timestamps, per-attempt mock/live and measurement/usage sources. Ensure all free-text strings are sanitised metadata only. The dashboard performs no actual routing, budget settlement or provider calls. Combined runtime and scheduler validation, and any actual GreenPT EU smoke test, are pending.
+
+Start commands and evidence links are in submissions/fairshare/dashboard/README.md. Branch: hackathon/dashboard. Review the resulting commit and evidence on that branch; no cross-branch merge or publication authorised.
