@@ -265,7 +265,9 @@ with sync_playwright() as pw:
             expect(nav.get_by_role("link", name=title, exact=True)).to_have_attribute("aria-current", "page")
             assert page.locator(".navigation a[aria-current]").count() == 1
             assert page.title() == f"{title} | OneGov Inferentienetwerk"
-            assert page.evaluate("document.activeElement.tagName") == "H1", "focus moves to the new page heading"
+            # A same-page click can leave the other assertions true while
+            # startViewTransition() is still waiting to run its update.
+            expect(page.get_by_role("heading", level=1)).to_be_focused()
             no_overflow(page)
         page.go_back()
         expect(page.locator('.page[data-path="/veiligheid"]')).to_be_visible()

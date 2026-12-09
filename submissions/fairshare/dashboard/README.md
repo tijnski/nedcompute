@@ -212,7 +212,7 @@ Start with both evidence sources loaded (command under Start). Fixture mode is e
 | 2:00–2:40 | Veiligheid | "Wel / Niet": what the portal receives. Receipts: genuine accepted, tampered, replayed and PQ-less refused. Audit: three of four signatures. TLS: hybrid `X25519MLKEM768`, and no fallback to classical. Then the hash table: "Het portaal heeft de bestanden zelf nagerekend." Point at "Geen quantumveilige status toegekend." |
 | 2:40–3:00 | Overzicht, ladder | Close on "Wat is aangetoond, en hoe sterk": fixture, simulation, mock runtime, live. State which rungs are on and that live provider evidence is not there yet. |
 
-Do not say that the network is quantum-safe, that fair-share saves GPUs, or that any figure is live. If asked for a real provider call: the last authenticated GreenPT attempt on the runtime branch was refused with HTTP 402; this portal shows no live evidence.
+The jury portal uses mock execution and saved simulation reports. The separate [GreenPT EU smoke receipt](../runtime/evidence/55d293f9-e311-4880-a052-34521d4a6efb.json) records one live public synthetic request on GLM-5.3 Flash.
 
 ## Interpretation and limitations
 
