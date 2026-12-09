@@ -2,7 +2,7 @@
 
 A small, deterministic starter for the federated inference network. Use it, extend it, or ignore it and build in any language you like. The only hard rules are that routing, priority and settlement rules are explicit and testable, and that what is simulated is labelled.
 
-Requires Python 3.10 or newer. Runtime dependencies: `pyyaml` and `jsonschema`. The mock servers use only the standard library.
+The starter modules listed below require Python 3.10 or newer, with `pyyaml` and `jsonschema`; their mock servers use only the standard library. The NetCompute packages added next to them (`secure_runtime`, `post_quantum`, `onchain_market`, `confidential_audit`, `netcompute`, `openai_audit`, `compute_worker`) and the full test suite need the environment of the [root README](../README.md#quickstart): Python 3.15 and the pinned qualification requirements. The install below does not provide their dependencies (`cryptography`, `PyJWT`).
 
 ## Install
 

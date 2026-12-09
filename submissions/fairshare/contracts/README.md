@@ -1,6 +1,6 @@
 # Shared contracts — version 0.1.0
 
-These are **target interfaces**, frozen for the four parallel implementation assignments. They are not an assertion that endpoints or modules already exist.
+These are **target interfaces**, frozen for the four parallel implementation assignments. They were written before the implementations; the modules have since been integrated, and the [current architecture](../../../docs/integration/CURRENT_ARCHITECTURE.md) describes what exists.
 
 The integrator owns this directory. Agents propose changes in their own worklog rather than modifying these files independently.
 

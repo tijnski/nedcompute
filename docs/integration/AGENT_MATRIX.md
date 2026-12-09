@@ -1,6 +1,6 @@
 # Agent integration matrix
 
-Remote branch inventory checked 9 December 2026. All ten ordinary implementation branch tips are ancestors of `fc9abe0`. The market was then merged in `33b04b8`, followed by confidential audit in `17f4b96`; both preserve the later GreenPT and browser fixes from `fc9abe0`. A short commit identifies a revision in this repository. Branch-level evidence and combined evidence are linked separately in the [evidence index](EVIDENCE_INDEX.md); source integration alone is not a new qualification result.
+State before the release candidate: this matrix does not list the live profile, the opt-in hybrid ledger signatures, the blob ledger, the OpenAI-compatible gateway, the physical compute profile, the Vast.ai measurement or the HELD adapter; see [what the release candidate combined](RELEASE_CANDIDATE.md). Remote branch inventory checked 9 December 2026. All ten ordinary implementation branch tips are ancestors of `fc9abe0`. The market was then merged in `33b04b8`, followed by confidential audit in `17f4b96`; both preserve the later GreenPT and browser fixes from `fc9abe0`. A short commit identifies a revision in this repository. Branch-level evidence and combined evidence are linked separately in the [evidence index](EVIDENCE_INDEX.md); source integration alone is not a new qualification result.
 
 | Agent | Latest contribution | Integrated revision | Qualification and dependency |
 |---|---|---|---|

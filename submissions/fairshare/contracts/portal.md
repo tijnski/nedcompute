@@ -1,6 +1,6 @@
 # Portal profile and data contract
 
-The portal discovers the backend profile through `GET /api/config`. It is read-only in every recorded profile; only the [live demonstration profile](#live-demonstration-profile) adds one writable route. This additive response leaves snapshot `0.1.0`, market `onegov-market/v1` and audit `onegov-confidential-audit/v1` unchanged. The configured gateway snapshot, recorded market result and recorded audit result are separate data sources.
+The portal discovers the backend profile through `GET /api/config`. It is read-only in every recorded profile. The [live demonstration profile](#live-demonstration-profile) adds one writable route, and the inference-audit and compute pages add one each when a launcher mounts their backend; those two are outside this contract. This additive response leaves snapshot `0.1.0`, market `onegov-market/v1` and audit `onegov-confidential-audit/v1` unchanged. The configured gateway snapshot, recorded market result and recorded audit result are separate data sources.
 
 ## Discovery
 
@@ -75,6 +75,6 @@ Routing decisions describe chosen, excluded or refused routes. A chosen local de
 
 ## Audit scope
 
-The audit page renders its recorded observation time and separates proof verification, permitted aggregate disclosure and organisation-scoped retention. It preserves large disclosed integer totals as decimal strings and the existing public-view restrictions. The demo's retention findings apply to managed confidential-audit vault/journal records. Native runtime receipts, replicas and unmanaged copies require their separate lifecycle; on-chain encrypted job blobs are not implemented.
+The audit page renders its recorded observation time and separates proof verification, permitted aggregate disclosure and organisation-scoped retention. It preserves large disclosed integer totals as decimal strings and the existing public-view restrictions. The demo's retention findings apply to managed confidential-audit vault/journal records. Native runtime receipts, replicas and unmanaged copies require their separate lifecycle; the opt-in blob ledger commits to an encrypted replica that the validators hold as a sidecar and delete at expiry; no ciphertext is written into a block, and the recorded audit demonstration does not enable it.
 
 [Current architecture](../../../docs/integration/CURRENT_ARCHITECTURE.md) · [Dashboard guide](../dashboard/README.md) · [Snapshot schema](snapshot.schema.json)

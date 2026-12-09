@@ -1,3 +1,5 @@
+> **Superseded.** Every status below predates the integration of the workstreams and the release candidate. Fair-share scheduling, the strict runtime and one bounded GreenPT EU request have since been integrated and recorded; use the [combined integration evidence index](../integration/EVIDENCE_INDEX.md) for the current state.
+
 # Evidence matrix for jury and technical review
 
 The entries below describe Agent 4’s historical evaluator baseline. See the [combined integration evidence index](../integration/EVIDENCE_INDEX.md) for current claims and reproduction.
