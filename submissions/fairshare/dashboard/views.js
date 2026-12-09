@@ -130,7 +130,7 @@ export function renderModules({snapshot: s, source, problem, fresh, portal, conf
     host.replaceChildren(recordedSource(data), intro,
       dl([["Blokhoogte", num(data.ledger.height)], ["Geverifieerde bewijzen", num(data.envelopes.filter(envelope => envelope.verified).length) + " van " + num(data.envelopes.length)]], "facts-list"),
       portal.capabilities.audit.retention_clock === "injected_demo" ? el("p", "De bewaartermijn is gedemonstreerd met een gesimuleerde klok. De vastgelegde bewaarmelding is geen actuele acceptatie- of verwijderstatus.", "note") : null,
-      el("p", "Versleutelde gegevens per opdracht staan in de beheerde auditkluis en registraradministratie. De bewaartermijn wist niet automatisch runtimekopieën of exports. Een on-chain versleutelde blobledger is nog niet geïmplementeerd.", "note"),
+      el("p", "Versleutelde gegevens per opdracht staan in de beheerde auditkluis en registraradministratie. De bewaartermijn wist niet automatisch runtimekopieën of exports. Optioneel legt het auditgrootboek een commitment vast op een versleutelde kopie per afgesloten periode; de validators bewaren die kopie naast het grootboek en wissen haar op de vervaldatum. Er staat geen versleutelde inhoud in een blok.", "note"),
       moduleLink("Audit & privacy bekijken", portal.capabilities.audit.page));
   });
 }

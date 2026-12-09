@@ -225,7 +225,7 @@
       <div class="wrap">
         <div class="section-head">
           <h2 id="external-title">Externe aanbieders</h2>
-          <p>Capaciteit buiten de vier organisaties. GreenPT EU is de verplichte EU-cloudadapter; in de demo alleen voor openbare of synthetische inhoud.</p>
+          <p>Capaciteit buiten de vier organisaties. GreenPT EU is de EU-cloudadapter van de gewone gatewayruntime; in de demo alleen voor openbare of synthetische inhoud.</p>
         </div>
         <div id="external-profiles" class="profiles"></div>
       </div>
@@ -449,7 +449,7 @@
       <section class="wrap section" aria-labelledby="audit-integration-title">
         <h2 id="audit-integration-title">Afzonderlijk auditprofiel</h2>
         <div id="audit-integration" class="module-detail" aria-live="polite"></div>
-        <p class="note">Native receipts en registrarattestaties gebruiken Ed25519 + ML-DSA-65; het peertransport gebruikt hybride TLS. Markt- en audittransacties en validatorstemmen gebruiken Ed25519. De Groth16-bewijzen zijn klassiek. Dit kwalificeert het hele netwerk niet als quantumveilig.</p>
+        <p class="note">Native receipts en registrarattestaties gebruiken Ed25519 + ML-DSA-65; het peertransport gebruikt hybride TLS. Markt- en audittransacties en validatorstemmen gebruiken standaard Ed25519; in de live demonstratie dragen ze daarnaast een ML-DSA-65-handtekening. De Groth16-bewijzen zijn klassiek. Dit kwalificeert het hele netwerk niet als quantumveilig.</p>
       </section>
 
       <section id="mock-validatoren" class="wrap section prose-grid" aria-labelledby="mock-validatoren-title">
@@ -489,12 +489,12 @@
     </header>
     <div id="about">
       <section class="wrap section prose-grid" aria-labelledby="profile-boundaries-title">
-        <h2 id="profile-boundaries-title">Drie profielen, eigen bronnen</h2>
+        <h2 id="profile-boundaries-title">Profielen met eigen bronnen</h2>
         <div class="prose">
           <p><strong>Gatewayfederatie.</strong> De zeven operationele pagina’s lezen dezelfde gatewaysnapshot. Lokale en toegestane federatieroutes, toelating, reserveringen en receipts komen uit die bron. De standaarddemonstratie bootst modeluitvoering na.</p>
           <p><strong>Computemarkt.</strong> Een vastgelegde demorun toont escrow en afwikkeling in fictieve credits. Vier lokale validators certificeren blokken. Die credits zijn geen eurobedragen uit de gatewaysnapshot.</p>
-          <p><strong>Audit &amp; privacy.</strong> Een apart grootboekprofiel bevat commitments, bewijzen en vrijgegeven totalen. Versleutelde gegevens per opdracht staan in een lokale auditkluis en registraradministratie. De bewaartermijn geldt voor die beheerde records; runtimekopieën en exports vallen er niet automatisch onder. Een on-chain versleutelde blobledger is nog niet geïmplementeerd.</p>
-          <p>De hoofdpagina toont welke profielen in deze sessie beschikbaar zijn. Ook als beide rapporten zijn geopend, blijven hun grootboeken en bewijsketens afzonderlijk. Vertrouwelijke opdrachten worden niet via de legacy per-job computemarkt afgerekend.</p>
+          <p><strong>Audit &amp; privacy.</strong> Een apart grootboekprofiel bevat commitments, bewijzen en vrijgegeven totalen. Versleutelde gegevens per opdracht staan in een lokale auditkluis en registraradministratie. De bewaartermijn geldt voor die beheerde records; runtimekopieën en exports vallen er niet automatisch onder. Optioneel legt het auditgrootboek een commitment vast op een versleutelde kopie per afgesloten periode; de validators bewaren die kopie naast het grootboek en wissen haar op de vervaldatum. Er staat geen versleutelde inhoud in een blok.</p>
+          <p>De hoofdpagina toont welke profielen in deze sessie beschikbaar zijn. Ook als beide rapporten zijn geopend, blijven hun grootboeken en bewijsketens afzonderlijk. Vertrouwelijke opdrachten worden niet via de legacy per-job computemarkt afgerekend. De live demonstratie volgt een synthetische opdracht door gateways, marktgrootboek en auditgrootboek en heeft eigen pagina’s.</p>
         </div>
       </section>
       <section class="wrap section prose-grid" aria-labelledby="principles-title">
@@ -535,8 +535,8 @@
           <div><dt>RWU</dt><dd>Referentiewerkeenheid: een rekeneenheid voor de omvang van inferentiewerk. Geen gemeten GPU-bezetting; het aantal fysieke GPU's blijft onbekend tenzij het is opgegeven.</dd></div>
           <div><dt>Aanvraag en poging</dt><dd>Een aanvraag is één logisch verzoek. Een poging is één mogelijke uitvoering daarvan. Een herhaling is een nieuwe poging, geen nieuw aangeboden werk.</dd></div>
           <div><dt>Naive, coordinated, fair-share</dt><dd>Drie routeermodi. Naive kiest op prestatie en kosten. Coordinated beschermt daarnaast de ontvanger. Fair-share verdeelt vrije ruimte naar gewogen aandelen, met tijdelijk lenen.</dd></div>
-          <div><dt>GreenPT EU</dt><dd>De verplichte EU-cloudadapter. Een geslaagde aanroep bewijst de koppeling; de fysieke capaciteit bij de aanbieder blijft onbekend.</dd></div>
-          <div><dt>HELD</dt><dd>Een mogelijke toekomstige adapter. Niet aangesloten en niet getest.</dd></div>
+          <div><dt>GreenPT EU</dt><dd>De EU-cloudadapter van de gewone gatewayruntime; niet in het pad van de live demo. Een geslaagde aanroep bewijst de koppeling; de fysieke capaciteit bij de aanbieder blijft onbekend.</dd></div>
+          <div><dt>HELD</dt><dd>Een clientadapter met fixturetests bestaat; hij is niet aangesloten op een gateway en nooit tegen een HELD-dienst uitgevoerd.</dd></div>
         </dl>
       </section>
 
