@@ -44,7 +44,7 @@ MARKET = {
          "site": None, "eligible": ["min-dc1"], "reason": "accepted", "state": "RESERVED", "escrow": 17, "cost": None},
     ],
     "height": 9, "validators": ["gemeenten", "ministerie", "provincie", "uitvoering"],
-    "finalized_by": ["gemeenten", "ministerie", "provincie"], "tx_root": "12" * 32, "state_root": "34" * 32,
+    "finalized_by": ["gemeenten", "ministerie", "provincie"], "tx_root": "12" * 48, "state_root": "34" * 32,
     "pressure": {"borrowing_observed": True, "borrowed_from": "provincie",
                  "concurrent_ordinary_market_result": "ACCEPTED", "overloaded_local_job": "DEFERRED",
                  "critical_local_job": "RESERVED", "source": "synthetic_capacity_reservation"},
