@@ -12,12 +12,17 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, ProxyHandler, build_opener
 
 from evaluation_view import InvalidEvaluation, load_evaluation
+from security_view import InvalidSecurityEvidence, load_security_evidence
 
 ROOT = Path(__file__).resolve().parent
 CONTRACTS = ROOT.parent / "contracts"
 SCHEMA = json.loads((CONTRACTS / "snapshot.schema.json").read_text())
 FIXTURE = CONTRACTS / "fixtures" / "snapshot.mock.json"
 MAX_BYTES = 8 * 1024 * 1024
+# Every portal page is the same static shell; the browser renders the page for its path.
+PAGES = ("/", "/organisaties", "/capaciteit", "/routering", "/verrekening", "/veiligheid", "/over")
+ASSETS = {"/app.js": "text/javascript", "/lib.js": "text/javascript", "/network.js": "text/javascript",
+          "/views.js": "text/javascript", "/style.css": "text/css", "/favicon.svg": "image/svg+xml"}
 UTC_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z")
 
 
@@ -140,7 +145,7 @@ def load_snapshot(source, endpoint=None):
     return snap
 
 
-def make_handler(source, endpoint, evaluation=None):
+def make_handler(source, endpoint, evaluation=None, security=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             # No URLs, payloads, tokens or upstream error bodies in logs.
@@ -175,6 +180,9 @@ def make_handler(source, endpoint, evaluation=None):
             elif self.path == "/api/evaluation":
                 self.json(502 if evaluation and "error" in evaluation else 200,
                           evaluation if evaluation is not None else {"source": "not_configured"})
+            elif self.path == "/api/security":
+                self.json(502 if security and "error" in security else 200,
+                          security if security is not None else {"source": "not_configured"})
             elif self.path == "/api/snapshot":
                 try:
                     snap = load_snapshot(source, endpoint)
@@ -184,12 +192,13 @@ def make_handler(source, endpoint, evaluation=None):
                 except (URLError, OSError, TimeoutError, ValueError, HTTPException, RecursionError):
                     self.json(502, {"source": source, "error": "Snapshotbron onbereikbaar of onleesbaar"})
             else:
-                static = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
-                          "/style.css": ("style.css", "text/css")}
-                if self.path not in static:
+                if self.path in PAGES:
+                    name, kind = "index.html", "text/html"
+                elif self.path in ASSETS:
+                    name, kind = self.path[1:], ASSETS[self.path]
+                else:
                     self.json(404, {"error": "Niet beschikbaar"})
                     return
-                name, kind = static[self.path]
                 self.send_bytes(200, (ROOT / name).read_bytes(), kind + "; charset=utf-8")
 
         def do_POST(self):
@@ -206,6 +215,8 @@ def main():
     parser.add_argument("--source", required=True, choices=["fixture", "runtime"])
     parser.add_argument("--runtime-url")
     parser.add_argument("--evaluation-dir", type=Path, help="optionele lokale map met Agent 4 scenario-evidence")
+    parser.add_argument("--security-evidence-dir", type=Path,
+                        help="optionele lokale kopie van Agent 6 evidence/post_quantum")
     args = parser.parse_args()
     if args.source == "runtime" and not args.runtime_url:
         parser.error("--source runtime vereist --runtime-url (zie data/network.yaml)")
@@ -221,7 +232,14 @@ def main():
             evaluation = load_evaluation(args.evaluation_dir)
         except InvalidEvaluation:
             evaluation = {"source": "saved_simulator_reports", "error": "Rapporten onvolledig, gewijzigd of niet vergelijkbaar"}
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(args.source, endpoint, evaluation))
+    security = None
+    if args.security_evidence_dir:
+        try:
+            security = load_security_evidence(args.security_evidence_dir)
+        except InvalidSecurityEvidence as exc:
+            security = {"source": "recorded_local_evidence", "error": str(exc)}
+    server = ThreadingHTTPServer((args.host, args.port),
+                                 make_handler(args.source, endpoint, evaluation, security))
     print(f"OneGov dashboard: http://{args.host}:{args.port}/ ({args.source})", flush=True)
     try:
         server.serve_forever()

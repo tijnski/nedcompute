@@ -1,0 +1,25 @@
+Agent 4 evidence revision: ce12e018b65af00d8385934ef72288c251676358
+Executed source revision: 80ee24b789155c30e5b6216ab25bdc68afb38303
+OBS werkdag naive evaluated 1.0
+OBS werkdag coordinated evaluated 1.0
+OBS werkdag fair-share not available None
+OBS drukke-dag naive evaluated 0.5328142083487327
+OBS drukke-dag coordinated evaluated 0.5171011003845404
+OBS drukke-dag fair-share not available None
+OBS storing-ministerie naive evaluated 0.9918850658355309
+OBS storing-ministerie coordinated evaluated 0.9898689017380222
+OBS storing-ministerie fair-share not available None
+PASS selected aggregate-only evaluation summary, independent from snapshot
+PASS changed report refused by artifact digest
+PASS nonmatching input policy hash refused
+PASS different reference-work rule refused
+PASS report path substitution refused
+PASS duplicate scenario/mode refused
+PASS index score inconsistent with report refused
+PASS one run cannot produce a mode comparison
+PASS unavailable fair-share cannot receive a fabricated score
+PASS original report set intact after independent negative cases
+PASS browser renders separately sourced baseline, scenario selection and responsive table
+PASS invalid reports visibly refused with no numeric fallback
+PASS no uncaught browser errors
+ALL EVALUATION VIEW CHECKS PASSED (saved simulator evidence, no live metrics)

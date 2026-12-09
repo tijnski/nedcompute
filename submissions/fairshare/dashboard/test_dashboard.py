@@ -1,4 +1,8 @@
-"""Contract and real Chromium browser checks. Run with Python + playwright + jsonschema."""
+"""Contract and real Chromium browser checks. Run with Python + playwright + jsonschema.
+
+The inherited Agent 3 regression suite, with the same assertions, adapted to the
+multi-page portal: a check that needs a visible control first opens that page.
+"""
 import contextlib
 import copy
 import datetime as dt
@@ -19,8 +23,9 @@ from playwright.sync_api import sync_playwright, expect
 import server
 
 HERE = Path(__file__).resolve().parent
-EVIDENCE = HERE / "evidence"
-EVIDENCE.mkdir(exist_ok=True)
+# The baseline screenshots in evidence/ and evidence/government-ui/ stay untouched as "before".
+EVIDENCE = HERE / "evidence" / "portal"
+EVIDENCE.mkdir(parents=True, exist_ok=True)
 original = json.loads(server.FIXTURE.read_text())
 validator = Draft202012Validator(server.SCHEMA, format_checker=FormatChecker())
 validator.validate(original)
@@ -79,6 +84,16 @@ def no_overflow(page):
 def load(page, base, expected):
     page.goto(base)
     expect(page.locator("#notice")).to_contain_text(expected, timeout=10000)
+    no_overflow(page)
+
+
+def go(page, path):
+    """Open a portal page through its navigation link; loaded data and filters are kept."""
+    link = page.locator(f'.navigation a[href="{path}"]')
+    if not link.is_visible():
+        page.locator("#menu-button").click()
+    link.click()
+    expect(page.locator(f'.page[data-path="{path}"]')).to_be_visible()
     no_overflow(page)
 
 
@@ -150,7 +165,15 @@ with sync_playwright() as pw:
         assert fetch(base + "/api/snapshot", "POST")[0] == 405
         assert fetch(base + "/demo/v1/snapshot")[0] == 404
         assert fetch(base + "/server.py")[0] == 404
+        for path in ["/organisaties", "/capaciteit", "/routering", "/verrekening", "/veiligheid", "/over",
+                     "/app.js", "/lib.js", "/network.js", "/views.js", "/style.css", "/favicon.svg"]:
+            assert fetch(base + path)[0] == 200, path
+        for path in ["/routering/", "/routering?x=1", "/index.html", "/security_view.py", "/../server.py", "/api/unknown"]:
+            assert fetch(base + path)[0] == 404, path
+        assert fetch(base + "/api/security")[1] == b'{"source": "not_configured"}'
+        assert fetch(base + "/api/security", "POST")[0] == 405
         assert fetch(base + "/api/snapshot", headers={"Host":"external.invalid"})[0] == 403
+        desktop.locator("#matrix-disclosure > summary").click()
         matrix = desktop.locator("#route-overview")
         ministry = matrix.get_by_role("row").filter(has=desktop.get_by_role("rowheader",name="Ministerie",exact=True))
         expect(ministry).to_contain_text("1 gekozen")
@@ -164,7 +187,7 @@ with sync_playwright() as pw:
         print("PASS route matrix reports chosen/excluded/denied only; foreign Host rejected", flush=True)
         capture(desktop, "fixture-wide.png")
         capture(desktop, "fixture-full.png", full=True)
-        desktop.locator("#routes").scroll_into_view_if_needed()
+        go(desktop, "/routering")
         capture(desktop, "fixture-routing.png")
         desktop.goto(base)
         expect(desktop.locator("#notice")).to_contain_text("VOORBEELDDATA")
@@ -175,9 +198,10 @@ with sync_playwright() as pw:
         desktop.locator("#refresh").focus()
         desktop.keyboard.press("Enter")
         expect(desktop.locator("#refresh")).to_be_enabled()
-        desktop.locator('nav a[href="#routes"]').focus()
+        desktop.locator('nav a[href="/routering"]').focus()
         desktop.keyboard.press("Enter")
-        assert desktop.evaluate("location.hash") == "#routes"
+        assert desktop.evaluate("location.pathname") == "/routering"
+        expect(desktop.locator("#routes")).to_be_visible()
         print("PASS fixture, keyboard skip/refresh/navigation, read-only HTTP, historical freshness, route and unknown labels", flush=True)
         desktop.locator("#origin-filter").select_option("uitvoering")
         expect(desktop.locator("#requests article")).to_have_count(1)
@@ -199,7 +223,9 @@ with sync_playwright() as pw:
         capture(mobile, "fixture-narrow.png")
         mobile.locator("#network").scroll_into_view_if_needed()
         capture(mobile, "fixture-narrow-network.png")
-        mobile.locator("#shares").scroll_into_view_if_needed()
+        go(mobile, "/capaciteit")
+        mobile.locator("#shares .disclosure > summary").click()
+        mobile.locator("#share-data").scroll_into_view_if_needed()
         assert mobile.locator("#share-data .table-wrap").evaluate("(e) => e.scrollWidth > e.clientWidth")
         no_overflow(mobile)
         print("PASS 390px mobile layout, no page overflow, horizontally scrollable share table", flush=True)
@@ -217,6 +243,7 @@ with sync_playwright() as pw:
         with dashboard("runtime", origin) as base:
             load(desktop, base, "RUNTIME")
             expect(desktop.locator("#source-name")).to_have_text("Runtimebron")
+            go(desktop, "/routering")
             expect(desktop.locator("#requests")).to_contain_text("mock")
             expect(desktop.locator("#requests")).not_to_contain_text("live providerrespons gemeld")
             expect(desktop.locator("#metadata")).to_contain_text("controlled-contract-test")
@@ -262,7 +289,9 @@ with sync_playwright() as pw:
             expect(desktop.locator("#orgs")).to_contain_text("Geen organisatierecord")
             expect(desktop.locator("#requests")).to_contain_text("Geen pogingrecords")
             expect(desktop.locator("#work-note")).to_contain_text("onbekend")
+            go(desktop, "/")
             capture(desktop, "runtime-empty.png")
+            go(desktop, "/routering")
             print("PASS empty lists, unknown aggregate workload, no invented provider data", flush=True)
 
             stale = copy.deepcopy(payload)
@@ -271,7 +300,9 @@ with sync_playwright() as pw:
             refresh(desktop, "VEROUDERD")
             expect(desktop.locator("#orgs .tag.good")).to_have_count(0)
             expect(desktop.locator("#top-source")).to_have_text("Runtime · verouderd")
+            go(desktop, "/")
             capture(desktop, "runtime-stale.png")
+            go(desktop, "/routering")
             print("PASS stale runtime, ready status not green", flush=True)
 
             missing = copy.deepcopy(payload)
@@ -327,7 +358,9 @@ with sync_playwright() as pw:
             expect(desktop.locator("#notice")).to_contain_text("Laatste bekende snapshot")
             expect(desktop.locator("#notice")).to_contain_text("Geen terugval")
             expect(desktop.locator("#top-source")).to_have_text("Storing · data niet actueel")
+            go(desktop, "/")
             capture(desktop, "runtime-outage-retained.png")
+            go(desktop, "/routering")
             assert state["calls"] and set(state["calls"]) == {"/demo/v1/snapshot"}
             print("PASS upstream 503, retained snapshot labeled stale, only fixed snapshot GET forwarded", flush=True)
             recovered = copy.deepcopy(payload)

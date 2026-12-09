@@ -2,107 +2,230 @@
 
 **Independent Dutch-language hackathon prototype; not an official government service.**
 
-A local, read-only viewer for the frozen snapshot contract 0.1.0. Four independent organisational gateways keep their own policy and capacity. The dashboard receives only sanitised operational metadata; it never schedules, submits requests or calls GreenPT directly.
+A local, read-only portal on the frozen snapshot contract 0.1.0. Four independent organisational gateways keep their own policy and capacity. The portal receives only sanitised operational metadata; it never schedules, submits requests or calls GreenPT.
+
+The portal has seven pages: Overzicht, Organisaties, Capaciteit, Routering, Verrekening, Veiligheid and Over dit netwerk.
+
+![Overview, synthetic fixture](evidence/portal/desktop-overzicht.png)
 
 ## Start
 
-From the repository root, no runtime dependencies beyond Python 3.10+:
+From the repository root, Python 3.10+ and no other runtime dependency:
 
 ~~~bash
 python3 submissions/fairshare/dashboard/server.py --host 127.0.0.1 --port 8033 --source fixture
 ~~~
 
-Open http://127.0.0.1:8033/. The fixture is loaded directly from the shared contract directory, with its original timestamp and a permanent synthetic label. It is not a recorded mock run.
+Open http://127.0.0.1:8033/. The fixture is loaded from the shared contract directory with its original timestamp and a permanent synthetic label. It is not a recorded run.
 
-Runtime (once agent 2 exposes the endpoint; ministry gateway port 8101 from data/network.yaml is an example, not a confirmed endpoint on this branch):
+Runtime (Agent 2 documented the snapshot GET; the ministry gateway port is 8101 from data/network.yaml when all four gateways start with default ports):
 
 ~~~bash
 python3 submissions/fairshare/dashboard/server.py --host 127.0.0.1 --port 8033 --source runtime --runtime-url http://127.0.0.1:8101
 ~~~
 
-The supplied origin must expose GET /demo/v1/snapshot. The local server forwards only this GET, without redirects, credentials or environment proxy. It validates against the frozen schema and rejects additional fields and runtime fixtures. The local origin is enforced by the Host header; redirects and duplicate JSON object keys are rejected. Numeric values outside the browser's safe-integer range, malformed UTC timestamps and invalid Unicode are rejected rather than displayed incorrectly. The upstream socket has a three-second inactivity timeout; runtime snapshots refresh every five seconds, with a manual refresh button and independent freshness updates. No silent fallback. A source/freshness indicator remains visible in the sticky desktop header; at narrow widths or high zoom the header scrolls normally to avoid obscuring keyboard focus. Runtime polling can be paused; manual refresh and freshness ageing still work. The route matrix groups explicit selected, excluded and refused decision records by destination owner; unreported cells imply no policy judgement. Origin/mode filters affect attempt details, routing and token/cost rows only, not global counts.
-
-The server checks the subset of Draft 2020-12 keywords used by the frozen schema and fails closed on unknown schema keywords. The browser test independently validates the fixture and controlled valid responses using jsonschema. Contract extensions need explicit coordination, not extra undocumented fields.
-
-## Government UI layer (Agent 7)
-
-The separately reviewable UI stack builds on Agent 3 revision `dd63eaa15223626c89d33458b7f988b99a915f22`. The read-only HTTP server, frozen snapshot schema, validation, data filters and routing matrix remain inherited and intact. No frontend packages, protected fonts, official crest, official logo or credentials are introduced.
-
-- Seven native anchor destinations: Overzicht, Organisaties, Capaciteit, Routering, Verrekening, Veiligheid and Over dit netwerk. The scenario and fair-share sections belong to Capaciteit.
-- Original network mark, system typeface, navy/blue palette, reusable CSS colour/spacing/radius tokens; semantic landmarks and native controls; labelled data tables and meters; keyboard skip link and visible focus.
-- Route illustrations are limited to the first three decision records. A user can trigger a single 620 ms movement of arrows for permitted destinations only. No autoplay, infinite animation, simulated live packets or motion-coded security state. The browser's reduced-motion preference disables animation and short colour transitions, including when the preference changes during use.
-- Runtime polling may be paused via the labelled toggle, independently of manual refresh and freshness checks. The default polling interval remains five seconds.
-- The offline scenario table transcribes Agent 4's six evaluated results from `evidence/evaluation/scenarios/comparison.json` at evidence revision `ce12e018b65af00d8385934ef72288c251676358` (executed code `80ee24b789155c30e5b6216ab25bdc68afb38303`). These are earlier baseline measurements, not combined-implementation or live results. The three fair-share results were unavailable; the UI preserves that state. The fixed table is a reviewable transcription, not a dynamic new contract or evaluation API.
-- Receipt, audit-root/checkpoint and hybrid/PQ proof sections explicitly remain unavailable until Agents 5/6 provide agreed sanitised evidence interfaces. No claim of certified security, verified PQ TLS, net settlement or independently verified provider connection.
-
-Design reference points: [Rijksoverheid](https://www.rijksoverheid.nl/), [NL Design System](https://www.nldesignsystem.nl/) and [Rijkshuisstijl](https://www.rijkshuisstijl.nl/). The original OneGov identity intentionally does not reproduce the official style or imply affiliation. NL Design System accessibility patterns are applied with native HTML and CSS rather than claiming adoption of certified components.
-
-## Before / after and UI evidence
-
-| Area | Agent 3 baseline | Agent 7 presentation |
-| --- | --- | --- |
-| Desktop | [Before](evidence/fixture-wide.png) | [After](evidence/government-ui/desktop.png) |
-| Mobile | [Before](evidence/fixture-narrow.png) | [After](evidence/government-ui/mobile.png), [320px](evidence/government-ui/mobile-320.png) |
-| Routes | [Before](evidence/fixture-route-matrix.png) | [Route visualisation](evidence/government-ui/route-visualisation.png) |
-| Evaluation | No comparable snapshot runs | [Separate earlier baseline](evidence/government-ui/scenario-comparison.png) |
-| Security | Operational errors | [Explicit security evidence status](evidence/government-ui/security-evidence.png) |
-
-All screenshots use a labelled synthetic fixture except files named runtime-*, which show a controlled loopback test. Original Agent 3 screenshots and test evidence remain unchanged. The Agent 7 directory additionally contains full-page, route-matrix and controlled runtime screenshots generated by the inherited regression suite.
-
-[Regression results](evidence/government-ui/regression-results.txt) · [Government UI test results](evidence/government-ui/ui-test-results.txt)
-
-From the dashboard directory, using the same isolated Playwright environment below:
+Two optional local evidence sources can be added to either command. Both are read once at start, checked, and served as a bounded summary on their own read-only GET. Neither is merged into the snapshot.
 
 ~~~bash
-PYTHONDONTWRITEBYTECODE=1 /tmp/onegov-dashboard-tests/bin/python -u test_government_ui.py
+# Saved simulation reports (Agent 4 / integrator) and recorded security evidence (Agent 6).
+# They live on other branches; export them without merging:
+ev=$(mktemp -d)
+git archive origin/hackathon/integration evidence/integration/8afb969/scenarios | tar -xf - -C "$ev"
+git archive origin/hackathon/post-quantum-security evidence/post_quantum | tar -xf - -C "$ev"
+python3 submissions/fairshare/dashboard/server.py --host 127.0.0.1 --port 8033 --source fixture \
+  --evaluation-dir "$ev/evidence/integration/8afb969/scenarios" \
+  --security-evidence-dir "$ev/evidence/post_quantum"
 ~~~
 
-Observed on macOS and headless Chromium 158.0.8127.108, 9 December 2026: all 24 inherited checks and all targeted UI checks passed. Tested semantic/accessible names, keyboard skip/navigation, focus indicator, representative colour pairs, 320/390/720/1024/1440 CSS-pixel layouts, 200% text resizing, forced colours, single-cycle animation and dynamically changed reduced-motion preference, pause/manual/resume polling. Text token ratios tested range from 6.42:1 to 14.35:1; focus token ratios 5.23:1 to 5.94:1. Native macOS select popup keyboard selection was not reliably exercisable in headless Chromium; accessible label/focus and selection via Playwright were tested separately. 320px reflow and 200% text resizing are not a manual browser-zoom or screen-reader audit. No VoiceOver/NVDA, Firefox/Safari or full WCAG 2.2 AA conformance audit has been performed. Manual testing remains necessary.
+Without these options the portal says "niet ingeladen" in the matching sections. It never substitutes other data.
 
-### Three-minute jury flow
+## What is inherited and unchanged
 
-| Time | Demo |
-| --- | --- |
-| 0:00–0:25 | Start in fixture mode. Point out the independent OneGov mark and explicit synthetic-source label; explain local gateways retain admission control. |
-| 0:25–1:05 | Open Organisaties. Show four organisation boundaries, capacity and GreenPT EU status. Explain that RWU is reference work, not physical GPU usage. Trigger the optional route animation once; show chosen/excluded/refused records in the matrix. |
-| 1:05–1:45 | Open Capaciteit. Filter on origin and execution mode, compare attempts with unique requests and show fair-share weights/reserved/served/borrowed work. Explain temporary borrowing is not financial settlement. |
-| 1:45–2:15 | Open scenario comparison. Present the six verified *earlier baseline* values, explicitly state fair-share is unavailable on that revision. Never imply combined fair-share performance or live savings. |
-| 2:15–2:45 | Open Routering and Verrekening. Explain one allowed and one denied route, and distinguish estimated/reported usage and missing settlement. |
-| 2:45–3:00 | Open Veiligheid. Show receipt, audit and PQ proof availability, distinguish unverified from verified and explain remaining integration work. |
+The portal is a presentation layer stacked on Agent 3's dashboard (`hackathon/dashboard` at `0e766d3`, merged into this branch as its stack base). These parts are inherited and behave as before:
 
-If a genuine sanitised runtime snapshot is available, restart the dashboard using the runtime command and demonstrate only producer-reported evidence. Do not silently substitute fixture data.
+- The loopback server forwards only `GET /demo/v1/snapshot` of the configured origin, without redirects, credentials or environment proxy, with a three-second inactivity timeout. It validates against the frozen schema, fails closed on unknown schema keywords, and rejects additional fields, runtime fixtures, duplicate JSON keys, malformed UTC timestamps, invalid Unicode and integers outside the browser's safe range. The Host header must be the local origin. Non-GET methods return 405.
+- No silent fallback. A failed refresh keeps the last snapshot and labels it stale; a first-load failure shows "Onbekend", never zeros or fixture data.
+- Runtime snapshots refresh every five seconds; polling can be paused; manual refresh and freshness ageing keep working.
+- Origin and mode filters affect attempt records, routing decisions and token/cost rows, not the network counts. The route matrix groups chosen, excluded and refused decision records by destination owner; an unreported cell implies no policy judgement.
+- The optional `--evaluation-dir` adapter (`evaluation_view.py`) and `GET /api/evaluation` are Agent 3's, unchanged.
+- The response headers, including `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'`, are unchanged. The portal has no inline script or style, loads nothing from another origin and ships no font or image files apart from its own SVG favicon.
 
-## Inherited regression evidence
+Changes to `server.py` in this layer: a fixed allow-list of seven page paths that all return the same static shell, a fixed allow-list of six assets (`app.js`, `lib.js`, `network.js`, `views.js`, `style.css`, `favicon.svg`), and the optional security-evidence source described below. Any other path is still 404.
 
-Run the browser checks from the dashboard directory in an isolated environment:
+## Design
+
+### Research
+
+Before designing, ten Dutch public-sector sites were opened in Chrome (headless, 1440 px and 390 px) and studied from screenshots and computed styles: rijksoverheid.nl, rijkshuisstijl.nl, nldesignsystem.nl, rijksfinancien.nl, dashboardklimaatbeleid.nl, cbs.nl, ncsc.nl, digitaleoverheid.nl, rijkswaterstaat.nl and logius.nl. rijkshuisstijl.nl sits behind a login, so only its public sign-in page was seen.
+
+| Observed | Where | Used here as |
+| --- | --- | --- |
+| A full-width institutional colour bar carries navigation; surfaces are flat and square-cornered | Rijksoverheid, Rijksfinanciën, Digitale Overheid | Navy navigation bar, 2 px radius at most, no shadows or gradients |
+| Site name with an italic serif payoff | Digitale Overheid | The OneGov lockup: name plus "Gedeelde rekenkracht, eigen zeggenschap" in an italic serif |
+| Hairline tables, right-aligned figures, light-blue filter panels | Rijksfinanciën | Tables with a 2 px navy top rule and hairlines; filter panel on a pale blue field |
+| Chart panel = title, unit line, plot, source line; hatching for values that are not measured | Dashboard Klimaatbeleid | Every chart has a unit line and a source line; fill texture names the evidence class |
+| Chevron link lists as wayfinding | Rijksoverheid | "Verder in dit portaal" |
+| Large body text, underlined links, explicit focus rings | NL Design System | 17 px body, links always underlined, 3 px focus ring on every stop |
+| A status panel that states what is and is not wrong | Logius | The persistent source bar and the "Wel / Niet" boundary on Veiligheid |
+
+The OneGov identity is original. It uses no Rijkswapen, no government logo, no ribbon, and none of the restricted Rijksoverheid typefaces. Every page carries a "Prototype" strip.
+
+### Tokens
+
+All colour, type and spacing values are custom properties on `:root` in `style.css`.
+
+- **Colour.** Ink `#16202c`, muted `#4a5868`, navy `#0c2340`, blue `#174a86`, paper `#f2f5f9`, soft `#e3ecf5`, lines `#c9d5e2` / `#6f8499`. Status: good `#1c6238`, warning `#754a00`, bad `#981b23`, each with a tint. Focus `#a84300` on light surfaces, `#ffcf66` on navy.
+- **Data marks.** Route kinds: local `#1d4f91`, federation `#2f7fd1`, EU cloud `#008f6b`. Routing modes: naive `#c27a12`, coordinated `#2f7fd1`, fair-share `#1d4f91`. Both sets pass an automated colour-vision check (adjacent-pair separation for protan, deutan and normal vision, 3:1 against white). Refused and excluded use the status red with a dashed line and a stop mark, never colour alone.
+- **Type.** Interface in a humanist sans stack (`Seravek, "Gill Sans Nova", Ubuntu, Calibri, …`), editorial lines in a transitional serif stack (`Charter, "Bitstream Charter", "Sitka Text", Cambria, …`). These are system faces: no font files, no licence question, no extra request. On macOS that is Seravek and Charter; on Windows, Calibri and Cambria. A six-step scale from 14 px to 38 px.
+- **Space.** A 4 px base in eight steps; one 76 rem page column; one easing curve and two durations.
+- **Icons.** One set of 20 line icons on a 20 px grid with a 1.6 px stroke, defined once as SVG symbols.
+
+### Evidence classes
+
+The portal never mixes kinds of evidence. Each has a label and a fill texture that repeats in every chart:
+
+| Class | Texture | Meaning |
+| --- | --- | --- |
+| Fixture | diagonal hatch | Synthetic example data; nothing was executed |
+| Simulatie | slotted (15-minute slots) | Saved offline simulation with fictional reference work |
+| Mock-runtime | solid mid blue | Real gateways and admission; model execution is mocked |
+| Live gemeld | solid navy | A completed attempt with a producer-reported provider response; not independently verified |
+| Opgenomen testbewijs | solid slate | Locally run security tests on synthetic data; hashes re-checked by the portal |
+
+The overview shows these as a ladder with the current state of each. "Over dit netwerk" explains what each class does not prove.
+
+### Network view
+
+Four organisation blocks sit inside a federation zone, each with its own gateway bar and local capacity. The EU cloud sits below a dashed boundary. There is no hub: routes run from gateway to gateway through one central channel, as orthogonal lines.
+
+- Routes are drawn only from decision records in the snapshot: chosen (solid, arrowhead), excluded (thin dashed red, stop mark) and refused (red, stop mark). Records with the same origin, destination and kind are one line with a count. What is not reported is not drawn.
+- A gateway bar grows with the number of routes that use it.
+- Selecting an organisation or a route dims the rest and explains it in the side panel, down to the decision records. A segmented control filters by kind. The same data is available as a table.
+- "Speel route af" replays one chosen route once (900 ms). It is started by the reader, labelled as an illustration, and disabled under reduced motion. Nothing moves on its own.
+- Below 832 px the blocks stack and the routes run in a rail on the right.
+
+### Motion
+
+- Page change: a 200 ms cross-fade of the content area only (View Transitions, where supported).
+- Capacity bars move from their previous width to the new one (600 ms) when a refreshed snapshot reports a different value.
+- Disclosure chevrons, selection and hover use 180 ms transitions.
+- `prefers-reduced-motion: reduce` turns all of this off, including when the preference changes during use.
+
+## Security evidence source (new)
+
+`security_view.py` reads a local copy of Agent 6's `evidence/post_quantum` directory, named by the operator with `--security-evidence-dir`, and serves an allow-listed summary on `GET /api/security`.
+
+- It recomputes the SHA-256 of every file the two manifests list and refuses the whole set on any mismatch, missing file or unlisted file.
+- It also refuses evidence that is internally consistent but would make the page say something untrue: a "hybrid" handshake that did not negotiate `X25519MLKEM768` on TLS 1.3, a downgrade pairing that completed, a tampered receipt that was accepted, an impossible quorum, an unknown case name, a non-finite number, or free text that is not short printable ASCII.
+- Paths, commands and unlisted keys never reach the browser. The audit continuation (`audit_v2`) is optional.
+- A refusal returns 502 with a fixed message; the page then shows "Beveiligingsbewijs geweigerd" and the three sections stay "Niet beschikbaar".
+
+Matching hashes show that the files belong to the manifest. They do not authenticate the manifest, replay the tests, or say anything about a running gateway, GreenPT or production cryptography. The page states this, keeps "Geen quantumveilige status toegekend" visible in every state, and says that the gateways do not issue receipts yet. This is a consumer of Agent 6's recorded evidence, not an agreed shared contract; the integrator decides whether to keep it.
+
+## Before / after
+
+| | Before | After |
+| --- | --- | --- |
+| Desktop | [Agent 3 baseline](evidence/fixture-wide.png), [first UI layer](evidence/government-ui/desktop.png) | [Portal overview](evidence/portal/desktop-overzicht.png) |
+| Mobile | [Agent 3 baseline](evidence/fixture-narrow.png), [first UI layer](evidence/government-ui/mobile.png) | [390 px](evidence/portal/mobile-overzicht.png), [network rail](evidence/portal/mobile-network-rail.png), [320 px](evidence/portal/mobile-320-overzicht.png) |
+| Security | [Three times "Niet beschikbaar"](evidence/government-ui/security-evidence.png) | [Recorded evidence, hashes checked](evidence/portal/evidence-security.png) |
+
+Side by side: [desktop](evidence/portal/before-after-desktop.png), [mobile](evidence/portal/before-after-mobile.png), [security](evidence/portal/before-after-security.png).
+
+![Before and after, desktop](evidence/portal/before-after-desktop.png)
+
+The original Agent 3 screenshots in `evidence/` and the first UI layer's in `evidence/government-ui/` are unchanged. Everything from this layer is in `evidence/portal/`.
+
+### Screenshots
+
+Desktop, 1440 px, synthetic fixture: [Overzicht](evidence/portal/desktop-overzicht-full.png) · [Organisaties](evidence/portal/desktop-organisaties-full.png) · [Capaciteit](evidence/portal/desktop-capaciteit-full.png) · [Routering](evidence/portal/desktop-routering-full.png) · [Verrekening](evidence/portal/desktop-verrekening-full.png) · [Veiligheid](evidence/portal/desktop-veiligheid-full.png) · [Over dit netwerk](evidence/portal/desktop-over-full.png)
+
+Mobile, 390 px: [Overzicht](evidence/portal/mobile-overzicht-full.png) · [Capaciteit](evidence/portal/mobile-capaciteit-full.png) · [Routering](evidence/portal/mobile-routering-full.png) · [Veiligheid](evidence/portal/mobile-veiligheid-full.png). Tablet, 768 px: [Overzicht](evidence/portal/tablet-overzicht.png) · [Capaciteit](evidence/portal/tablet-capaciteit.png)
+
+Interaction: [organisation selected](evidence/portal/network-organisation-selected.png) · [route replay in progress](evidence/portal/network-route-replay.png)
+
+With the two evidence sources loaded: [overview with ladder](evidence/portal/evidence-overview-full.png) · [scenario comparison](evidence/portal/evidence-scenario-comparison.png) · [per organisation](evidence/portal/evidence-scenario-by-organisation.png) · [security](evidence/portal/evidence-security-full.png) · [settlement steps](evidence/portal/evidence-settlement-full.png)
+
+Runtime: [actual mock gateways, desktop](evidence/portal/runtime-real-mock-wide.png) · [routes](evidence/portal/runtime-real-mock-routes.png) · [mobile](evidence/portal/runtime-real-mock-mobile.png). Files named `runtime-controlled-*`, `runtime-mock-overview`, `runtime-empty`, `runtime-stale` and `runtime-outage-retained` show a controlled loopback test payload, not a provider run: [dense network](evidence/portal/runtime-controlled-dense-network.png) · [dense capacity](evidence/portal/runtime-controlled-dense-capacity.png) · [stale](evidence/portal/runtime-stale.png) · [outage, snapshot retained](evidence/portal/runtime-outage-retained.png) · [unreachable](evidence/portal/runtime-unreachable.png)
+
+## Tests
+
+Set up once (isolated; uses Google Chrome on macOS if installed, otherwise `python -m playwright install chromium`):
 
 ~~~bash
 python3 -m venv /tmp/onegov-dashboard-tests
-/tmp/onegov-dashboard-tests/bin/python -m pip install playwright jsonschema
-# Uses Google Chrome on macOS if installed. Otherwise install Playwright Chromium:
-/tmp/onegov-dashboard-tests/bin/python -m playwright install chromium
-PYTHONDONTWRITEBYTECODE=1 /tmp/onegov-dashboard-tests/bin/python -u test_dashboard.py
+/tmp/onegov-dashboard-tests/bin/python -m pip install playwright jsonschema axe-playwright-python pyyaml
+cd submissions/fairshare/dashboard
+export PYTHONDONTWRITEBYTECODE=1 py=/tmp/onegov-dashboard-tests/bin/python
 ~~~
 
-CHROME_EXECUTABLE can select an existing Chrome executable. The tests launch actual loopback dashboard servers, a controlled upstream HTTP server and Chromium. They exercise wide/mobile rendering (including 320px), keyboard use, null and empty data, invalid fields and encoding, stale snapshots, timeout and outage, automatic polling recovery, filters, route matrix, injected markup, read-only routes, and mock/live-shaped metadata. The live-shaped record is synthetic test data, **not an actual provider response**.
+| Suite | Command | Observed |
+| --- | --- | --- |
+| Inherited regression (Agent 3's assertions, adapted to page navigation) | `$py -u test_dashboard.py` | [24 checks passed](evidence/portal/regression-results.txt) |
+| Portal UI, interaction, accessibility | `$py -u test_government_ui.py --evaluation-dir … --security-evidence-dir …` | [20 checks passed](evidence/portal/ui-test-results.txt) |
+| Security-evidence adapter | `$py -u test_security_view.py --security-evidence-dir …` | [7 checks passed](evidence/portal/security-view-results.txt) |
+| Saved simulation adapter (inherited) | `$py -u test_evaluation_view.py --evaluation-dir … --evidence-revision ce12e018…` | [13 checks passed](evidence/portal/evaluation-view-results.txt) |
+| Actual mock runtime consumer preflight (inherited) | see below | [passed](evidence/portal/runtime-preflight.txt) |
 
-- [Test results](evidence/test-results.txt)
-- [Desktop viewport](evidence/fixture-wide.png)
-- [Full desktop screenshot](evidence/fixture-full.png)
-- [Mobile viewport](evidence/fixture-narrow.png)
-- [Mobile organisation cards](evidence/fixture-narrow-network.png)
-- [Routing decisions](evidence/fixture-routing.png)
-- [Route matrix and GreenPT EU](evidence/fixture-route-matrix.png)
-- [Empty runtime response (contract test)](evidence/runtime-empty.png)
-- [Stale runtime response (contract test)](evidence/runtime-stale.png)
-- [503 with previous data retained (contract test)](evidence/runtime-outage-retained.png)
-- [Unreachable runtime on first load](evidence/runtime-unreachable.png)
+Observed on macOS, headless Chromium 158.0.8127.108, 9 December 2026. The evidence directories were the exports shown under Start; the inherited evaluation test used `evidence/evaluation/scenarios` from the same integration export.
+
+What the regression suite still proves against the new interface: fixture and runtime rendering, null and empty data, injected markup rendered as text, stale and future timestamps, missing and extra fields, malformed JSON and encoding, redirects, upstream 503 with the previous snapshot kept and labelled, automatic recovery by polling with the filter kept, timeout, unreachable runtime on first load, read-only routes and foreign Host. The `live`-shaped record in it is synthetic test data, not a provider response.
+
+The preflight is a source-export check, not a merge:
+
+~~~bash
+git fetch origin hackathon/runtime-greenpt hackathon/scheduler
+runtime=39ab2cc932ad3d3b0eb414c74b5be98167d97722
+scheduler=3141166ff4871338838253005315163ee4e43cf1
+tree=$(mktemp -d)
+git archive "$runtime" | tar -xf - -C "$tree"
+git archive "$scheduler" data/policy.yaml data/schemas/policy.schema.json \
+  tooling/inferentienet/admission.py tooling/inferentienet/model.py \
+  tooling/inferentienet/router.py tooling/inferentienet/simulate.py | tar -xf - -C "$tree"
+$py -u test_runtime_preflight.py --source-tree "$tree" --scheduler-revision "$scheduler" --runtime-revision "$runtime"
+~~~
+
+It starts the four actual strict mock gateways with the real admission module on loopback, makes four synthetic requests, validates the producer's snapshot and renders it in the portal. Observed: 3 completed and 1 rejected attempt, 4 organisations, 5 providers, GreenPT unconfigured, no provider call. The runtime advertises `runtime-demo-0.1` although the catalogue is policy 0.2; the portal shows the producer's value.
+
+### Accessibility
+
+Target: WCAG 2.2 level AA. Checked automatically:
+
+- axe-core (WCAG 2.0, 2.1 and 2.2 A and AA rules plus best practices): 0 violations on all seven pages at 1440 px and 390 px with every disclosure open, and on the pages with loaded evidence.
+- Keyboard: skip link, visible focus ring on every stop, page change, disclosures and route replay by keyboard; focus moves to the new page's heading.
+- Structure: one visible `h1` per page, landmarks, table row and column headers, labelled meters, text alternative for every chart, table view for the network and the charts.
+- Contrast: 30 token pairs; lowest text pair 6.09:1, lowest non-text pair 3.45:1.
+- Reflow: no horizontal page scroll at 320, 390, 768, 1024, 1440 and 1920 px on every page; targets at least 24 px, primary controls 44 px.
+- Text at 200%, forced colours, and reduced motion.
+
+Not done: a manual audit, screen-reader testing (VoiceOver, NVDA), Firefox and Safari, and real browser zoom at 400%. Keyboard use of the native select popup could not be exercised in headless Chromium. The system typefaces differ per operating system; only macOS rendering was inspected. Treat the result as "automated checks pass", not as a conformance claim.
+
+### Size
+
+Seven static files, 176 kB uncompressed in total (HTML 33, CSS 43, JavaScript 99, favicon 0.3). No framework, no build step, no third-party code in the browser.
+
+## Three-minute jury demonstration
+
+Start with both evidence sources loaded (command under Start). Fixture mode is enough; if a real mock runtime is running, use `--source runtime` and say so.
+
+| Time | Page | Show and say |
+| --- | --- | --- |
+| 0:00–0:25 | Overzicht | Point at the "Prototype" strip and the source bar: "Dit is voorbeelddata, en het portaal zegt dat op elke pagina." Read the headline: shared capacity, own control, no central party that sees prompts. |
+| 0:25–1:05 | Overzicht, network | Four organisations, each inside its own boundary with its own gateway; the EU cloud outside the dashed line. Click **Ministerie**: its routes light up. Click **Ministerie → Provincie**, then **Speel route af** once: "Een illustratie van één beslisrecord, geen live verkeer." Click the refused route: the policy stopped it before it left. |
+| 1:05–1:35 | Capaciteit | Hatched bars mean fixture. Fair share: weights divide free room, an unused share can be borrowed. Scroll to **Scenariovergelijking**: three routing modes on the same workload. Choose **Drukke dag** per organisation: with fair-share three of four organisations keep 100% while the overloaded one drops. Say plainly that fair-share scores lower overall on the busy day; it protects the others. |
+| 1:35–2:00 | Routering | Open one decision: route, reason code, excluded providers. Filter on one organisation; switch to **Verrekening** and show that the filter is kept. Unknown is shown as unknown, never zero; settlement is not available. |
+| 2:00–2:40 | Veiligheid | "Wel / Niet": what the portal receives. Receipts: genuine accepted, tampered, replayed and PQ-less refused. Audit: three of four signatures. TLS: hybrid `X25519MLKEM768`, and no fallback to classical. Then the hash table: "Het portaal heeft de bestanden zelf nagerekend." Point at "Geen quantumveilige status toegekend." |
+| 2:40–3:00 | Overzicht, ladder | Close on "Wat is aangetoond, en hoe sterk": fixture, simulation, mock runtime, live. State which rungs are on and that live provider evidence is not there yet. |
+
+Do not say that the network is quantum-safe, that fair-share saves GPUs, or that any figure is live. If asked for a real provider call: the last authenticated GreenPT attempt on the runtime branch was refused with HTTP 402; this portal shows no live evidence.
 
 ## Interpretation and limitations
 
-- Records indicate mock/live independently of fixture status. Only a non-fixture completed live attempt with provider_response measurement is displayed as a producer-reported live provider response; the dashboard trusts the producer's sanitised metadata, not an independent provider verification.
-- Capacity is reference work units, not measured GPU occupancy; physical GPU count stays unknown unless explicitly supplied. No TTFT or physical GPU savings inferred.
-- Attempt-state counts are counts of visible records; unique request IDs are counted separately. Neither represents total offered workload. Shares expose only reported weights, reservation, served and borrowed RWU; no inference about lending counterparties, own-service impact, settlement or overall demand.
-- The snapshot does not contain a measurement interval, comparable runs, complete workload accounting or an independent cost source. Those remain explicitly unavailable in the runtime snapshot; the independently sourced earlier baseline table is separate. Token usage source and tariff version are displayed separately.
-- Agent 2 must supply sanitised explanations/errors/identifiers, fresh UTC timestamps, status, source markers and the actual runtime origin. No prompt, response body or key belongs in any contract string.
-- HELD is a future adapter, not connected. No provider connection, end-to-end scheduler integration, real hardware or real user data was tested on this branch.
+- Records state mock or live independently of the fixture flag. Only a non-fixture, completed, live attempt with a `provider_response` measurement is shown as a producer-reported live response; the portal trusts the producer's sanitised metadata.
+- Capacity is reference work units, not measured GPU occupancy; the physical GPU count stays unknown unless supplied. No TTFT or GPU saving is inferred.
+- Attempt-state counts are counts of visible records; unique request IDs are counted separately. Neither is total offered workload. Shares show reported weights, reserved, served and borrowed RWU only; the lender is not in the contract.
+- The snapshot has no measurement interval, comparable runs, complete workload accounting or independent cost source. Saved simulation reports are a separate source. Token source and tariff version are shown separately; no total is derived.
+- Without `--evaluation-dir` the scenario section shows a fixed transcription of six values from `evidence/evaluation/scenarios/comparison.json` (evidence commit `ce12e018b65af00d8385934ef72288c251676358`, executed code `80ee24b789155c30e5b6216ab25bdc68afb38303`), labelled as such, with fair-share unavailable. If reports are loaded and refused, that transcription is hidden as well.
+- The "Leeswijzer" under the per-organisation table is computed from the loaded reports: how many organisations do at least as well with fair-share as with naive, and which is lowest. It is a reading aid, not a conclusion about a real network.
+- The security evidence is recorded test output on synthetic data from a separate module. It is not integrated in the gateways, GreenPT was not tested for post-quantum transport, and there is no production PKI.
+- HELD is a future adapter, not connected. No real GreenPT connection, hardware or user data was involved in anything shown here.
