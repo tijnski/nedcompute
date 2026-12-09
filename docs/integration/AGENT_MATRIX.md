@@ -5,7 +5,7 @@ Remote branch inventory fetched 9 December 2026. A short commit identifies a rev
 | Agent | Latest contribution | Integrated revision | Qualification and dependency |
 |---|---|---|---|
 | 1 · Fair-share scheduler | `cfce937` | `cfce937` via `2e85dcd` | Combined scheduler lifecycle, admission and simulation. Benchmark gaps under saturation remain open. |
-| 2 · Runtime and GreenPT | `c4fb2ee` | `c4fb2ee` via `8afb969`, strict status integration in `3a22f2a` | Real loopback HTTP with mock execution. EU discovery authenticated, generation returned HTTP 402. |
+| 2 · Runtime and GreenPT | `c4fb2ee` | `c4fb2ee` via `8afb969`, strict status integration in `3a22f2a` | Real loopback HTTP with mock execution. The bounded GreenPT EU `glm-5.3-flash` request completed under integration. [Evidence](../../submissions/fairshare/runtime/evidence/55d293f9-e311-4880-a052-34521d4a6efb.json) |
 | 3 · Dashboard | `0e766d3` | `0e766d3` via `d09e514` | Combined runtime snapshot and browser tests. Native report consumer supports current and historical formats. |
 | 4 · Evaluation | `ce12e01` | `ce12e01` via `8d1ae8c`, native history in `1a9ed44` | Original workload, request counts, native attempts and retry state reconciled. Governance proposal also integrated. |
 | 5 · Distributed trust | `5a05ee5` | `5a05ee5` via `0acbca7` | Synthetic Ed25519 enrollment, receipts, settlement and semantic replay. The alternative `7c9f89c` review branch has a competing layout and stays a reference. |

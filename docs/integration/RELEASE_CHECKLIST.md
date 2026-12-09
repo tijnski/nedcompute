@@ -11,7 +11,7 @@
 - [ ] Hosted GitHub validation account block resolved or equivalent exact-head release authority confirmed.
 - [ ] Independent red-team review of the exact candidate completed and all critical/high findings resolved.
 - [ ] Runtime trust and confidentiality obligations verified with approved identity, transport and receipt profiles.
-- [ ] Bounded successful GreenPT EU inference recorded for the team's live-provider objective.
+- [x] Bounded successful GreenPT EU inference recorded for the team's live-provider objective. [HTTP 200 on GLM-5.3 Flash](../../submissions/fairshare/runtime/evidence/55d293f9-e311-4880-a052-34521d4a6efb.json)
 - [ ] Final public-release review covers credential/artifact history, licensing, native model-policy claims, pitch and checked installation instructions.
 - [ ] Public OSI-licensed repository and appropriately licensed rules/docs, short explanation with legal vehicle, and original deck of at most 10 slides submitted on Alkemio by 10 December 2026 at 14:00 CET.
 - [ ] Final merge explicitly authorised.

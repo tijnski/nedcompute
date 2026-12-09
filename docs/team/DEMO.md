@@ -10,7 +10,7 @@ Start the [canonical offline demo](../../README.md#quickstart) before the pitch.
 | 1:45–2:20 | Verrekening | Leg uit wie betaalt voor geverifieerd gebruik en wie krediet krijgt voor geleverde capaciteit. Toon de ondertekende ontvangstbewijzen van de beveiligde mock-gateways en drie-van-vier auditondertekening. Het afwikkelvoorbeeld draait op een afzonderlijk synthetisch logboek. |
 | 2:20–3:00 | Veiligheid and next pilot decision | Begin met synthetische of openbare data en leg bevoegdheden vast in een convenant met toetredingsafspraken en SLA's. Voor echte data zijn onafhankelijke sleutelbewaring, goedgekeurde classificatie en herstelafspraken nodig. |
 
-If the dashboard is unavailable, use the saved [runtime screenshots](../../evidence/integration/8afb969/browser-fde8b85) and label their source revision. The current GreenPT smoke record ends at HTTP 402. Its EU discovery is provider evidence. The demo remains in mock mode.
+If the dashboard is unavailable, use the saved [runtime screenshots](../../evidence/integration/8afb969/browser-fde8b85) and label their source revision. The canonical demo uses mock inference. The separate [bounded GreenPT EU smoke evidence](../../submissions/fairshare/runtime/evidence/55d293f9-e311-4880-a052-34521d4a6efb.json) records a live HTTP 200 response on `glm-5.3-flash` for the public synthetic fixture.
 
 ## Alkemio explanation draft
 
