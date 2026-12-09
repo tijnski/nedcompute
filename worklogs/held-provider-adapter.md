@@ -33,4 +33,6 @@ Nothing existing was changed. The class is not exported from `providers/__init__
 
 ## Observed results
 
-Filled in from the runs on the final commit.
+`tooling/scripts/qualify.sh` from a clean detached worktree of `37780e3`, exit status 0, on 9 December 2026 on an Apple M3 Pro with Python 3.15.2: Ruff and the curated static checks passed, Gitleaks found no leaks in 104 commits, `pip-audit` found no known vulnerabilities, 505 Python tests passed with 0 skipped (475 on the base plus 30 in `test_held_backend.py`), 22 trust tests passed, the scenario replay reproduced byte for byte, every browser check passed and the confidential-audit demonstration verified. That commit holds all code and documents; the commit after it only adds this record.
+
+Not run: anything against a HELD service, a model server or a provider. The hosted workflows were not run.
