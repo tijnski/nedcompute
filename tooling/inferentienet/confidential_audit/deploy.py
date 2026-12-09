@@ -22,7 +22,8 @@ from . import ledger, prover
 from .journal import Registrar
 from .outbox import AuditSink, Intake
 from .pipeline import LedgerClient, Pipeline
-from .profile import MIN_COHORT, TARIFF_ROWS, policy_document
+from .profile import MAX_RETENTION_S, MIN_COHORT, TARIFF_ROWS, policy_document
+from .replica import blob_size
 from .service import HEADERS, AuditService, provision_grants
 from .vault import EvidenceVault
 
@@ -59,6 +60,11 @@ def circuit_spec(manifest, *, setup=DEV_SETUP, active_from_ms=0):
         "setup": setup,
         "active_from_ms": active_from_ms,
     }
+
+
+def blob_ledger(manifest, retention_s=MAX_RETENTION_S):
+    """The genesis option that enables encrypted replicas at the validators for this circuit size."""
+    return {"size": blob_size(manifest["rows"]), "retention_ms": retention_s * 1000}
 
 
 def provision(world, manifests, *, curve, min_cohort=MIN_COHORT, **genesis_options):

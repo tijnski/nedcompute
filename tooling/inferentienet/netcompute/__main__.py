@@ -1,0 +1,125 @@
+"""Start the NetCompute live profile: one portal, one job path, two ledgers.
+
+    python -m inferentienet.netcompute
+
+Opens a loopback portal on which a visitor submits a synthetic compute job and follows
+it through routing, market reservation, execution, receipt, settlement, audit
+registration, zero-knowledge proof and finalization, next to an explorer of both
+ledgers. Everything is synthetic and local: mock inference, fictional credits, a
+development trusted setup. Needs Go on PATH to build the pinned prover.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import signal
+import sys
+import tempfile
+import threading
+import time
+import webbrowser
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+from ..catalog import DATA_DIR
+from ..confidential_audit import prover
+from .session import LiveSession
+
+
+def serve(session, port=0, organisation="gemeenten"):
+    """Mount the session on the existing portal. Returns the server and its URL.
+
+    The network pages of the portal read the live snapshot of one organisation's gateway
+    of this same session, so routing, capacity and the job path describe one system.
+    """
+    dashboard = DATA_DIR.parent / "submissions" / "fairshare" / "dashboard"
+    sys.path.insert(0, str(dashboard))
+    from server import make_handler, runtime_endpoint  # noqa: I001
+
+    handler = make_handler("runtime", runtime_endpoint(session.urls[organisation]), live=session)
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    return server, f"http://127.0.0.1:{server.server_port}"
+
+
+def walkthrough(session, log, timeout=120):
+    """Submit one job of each path and report where each step is anchored. True when both finish."""
+    requests = (
+        {"organisation": "gemeenten", "class": "openbaar", "tier": "interactief", "task": "chat"},
+        {"organisation": "provincie", "class": "vertrouwelijk", "tier": "interactief", "task": "samenvatten"},
+    )
+    handles = []
+    for request in requests:
+        status, body = session.submit(request)
+        if status != 202:
+            log(f"submit refused: {status} {body}")
+            return False
+        handles.append(body["handle"])
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and any(session.job(h)["state"] == "running" for h in handles):
+        time.sleep(0.1)
+    ok = True
+    for handle in handles:
+        view = session.job(handle)
+        ok &= view["state"] == "completed"
+        log(f"{handle}  {view['organisation']} / {view['class']} / {view['task']}  ->  {view['state']}")
+        for step in view["steps"]:
+            anchor = step["ledger"]
+            where = f"  [{anchor['chain']} ledger, block {anchor['height']}]" if anchor else ""
+            facts = ", ".join(f"{key}={value}" for key, value in step["facts"].items())
+            log(f"    {step['id']:<13}{step['status']:<8}{where}  {facts}")
+    state = session.state()
+    log("chains: " + ", ".join(f"{name} height {row['height']}" for name, row in state["chains"].items()))
+    return ok
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--curve", default="bls12-381", choices=["bls12-381", "bn254"])
+    parser.add_argument("--rows", type=int, default=64, help="batch capacity of the circuit")
+    parser.add_argument("--artifacts", type=Path, help="reuse a directory of development setup artifacts")
+    parser.add_argument("--port", type=int, default=0, help="loopback port (default: any free port)")
+    parser.add_argument("--no-browser", action="store_true", help="do not open the portal in a browser")
+    parser.add_argument(
+        "--selftest", action="store_true", help="run one job of each path, print its timeline and exit"
+    )
+    args = parser.parse_args()
+
+    def log(text):
+        print(text, file=sys.stderr, flush=True)
+
+    # A terminated launcher still stops its validators and removes its scratch directory.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    with tempfile.TemporaryDirectory(prefix="netcompute-live-") as scratch:
+        scratch = Path(scratch)
+        binary = Path(os.environ.get(prover.BINARY_ENV) or prover.build_binary(scratch))
+        artifacts = args.artifacts or scratch / "artifacts"
+        with LiveSession(
+            scratch / "run", binary, artifacts, curve=args.curve, rows=args.rows, log=log
+        ) as session:
+            if args.selftest:
+                if not walkthrough(session, log):
+                    raise SystemExit("NetCompute live selftest failed")
+                log("NetCompute live selftest passed: both job paths finished with a verified proof.")
+                return
+            server, url = serve(session, args.port)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            log(f"NetCompute live demo: {url}/demo   (explorer: {url}/verkenner)")
+            log("Synthetic data, mock inference, development trusted setup. Press Ctrl-C to stop.")
+            if not args.no_browser:
+                webbrowser.open(url + "/demo")
+            try:
+                while thread.is_alive():
+                    thread.join(0.5)
+            except KeyboardInterrupt:
+                log("Stopping ...")
+            finally:
+                server.shutdown()
+                server.server_close()
+
+
+if __name__ == "__main__":
+    main()

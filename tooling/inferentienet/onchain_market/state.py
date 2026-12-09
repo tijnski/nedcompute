@@ -7,7 +7,7 @@ from copy import deepcopy
 
 from ..post_quantum.signing import HybridPublicKey, verify_signature
 from .market import HOLDING, accounting_units, check_dispatch, credits, pick, prepare_bid, publish_offer
-from .protocol import MarketRejected, digest, fields, hex32, ident, integer, require, verify
+from .protocol import MarketRejected, digest, fields, hex32, ident, integer, require, verify_transaction
 
 DAY = 86_400_000
 DEFAULT_PERIOD = 30 * DAY
@@ -91,7 +91,11 @@ def expire(state, now):
 
 
 def delegate(state, actor, args):
-    fields(args, "id key limit daily per_request tiers")
+    # An actor that signs with both keys can only enrol actors that do so too.
+    hybrid = "pq" in actor
+    fields(
+        args, "id key pq limit daily per_request tiers" if hybrid else "id key limit daily per_request tiers"
+    )
     role = CHILD.get(actor["role"])
     require(role is not None, "delegation_forbidden")
     child = ident(args["id"])
@@ -118,6 +122,8 @@ def delegate(state, actor, args):
         "per_request": per_request,
     }
     state["actors"][child] = {"role": role, "org": actor["org"], "key": key, "tiers": tiers, "account": child}
+    if hybrid:
+        state["actors"][child]["pq"] = hex32(args["pq"])
 
 
 def restrict(state, world, actor, args):
@@ -196,7 +202,7 @@ def apply(state, world, chain, signed, now):
         "actor_revoked",
     )
     body = {key: value for key, value in signed.items() if key != "signature"}
-    verify(actor["key"], "transaction", chain, body, signed["signature"])
+    verify_transaction(actor, chain, body, signed["signature"])
     nonce = integer(body["nonce"], 1)
     require(nonce == state["nonces"].get(name, 0) + 1, "invalid_nonce")
     kind, args = body["kind"], body["payload"]

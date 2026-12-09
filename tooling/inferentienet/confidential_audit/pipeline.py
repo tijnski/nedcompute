@@ -21,14 +21,17 @@ before its proof is deleted and the interval is re-attested with a declared gap.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 import time
 
+from ..onchain_market.chain import clock_ms
 from ..onchain_market.protocol import MarketRejected, digest, transaction
 from . import fieldhash as fh
+from . import records, replica
 from .journal import FINAL, AuditError, WitnessUnavailable, idempotency
-from .ledger import cohort_allows
+from .ledger import blob_rules, cohort_allows
 from .outbox import compact
 from .profile import MAX_RETENTION_S, PROFILE
 from .prover import ProverError
@@ -36,6 +39,14 @@ from .records import RecordError
 from .vault import VaultError
 
 RECOVERABLE = {"validator_unavailable", "validator_timeout", "quorum_unavailable", "verifier_unavailable"}
+# A replica stays sealed and the same bytes are offered again after any of these.
+RETRY_REPLICA = RECOVERABLE | {"invalid_quorum", "recover_prepared_block_first", "validator_storage_error"}
+# A replica that cannot be sealed or placed is tried again with growing pauses, this long.
+REPLICA_PATIENCE_S = 600
+REPAIR_EVERY = 50
+# Replica expiries are whole hours, or whole cadence periods when those are longer.
+EXPIRY_BUCKET_MS = 3_600_000
+EXPIRY_MARGIN_MS = 30_000
 
 
 class LedgerClient:
@@ -54,12 +65,46 @@ class LedgerClient:
         with self.lock:
             return self.network.state()
 
-    def send(self, actor, kind, payload):
+    def send(self, actor, kind, payload, sidecars=None):
         with self.lock:
             nonce = self.network.state()["nonces"].get(actor, 0) + 1
-            return self.network.finalize(
-                [transaction(self.keys[actor], self.network.genesis, actor, nonce, kind, payload)]
-            )
+            signed = [transaction(self.keys[actor], self.network.genesis, actor, nonce, kind, payload)]
+            if sidecars is None:
+                return self.network.finalize(signed)
+            return self.network.finalize(signed, sidecars=sidecars)
+
+    def sidecar(self, digest):
+        """Fetch one sidecar from any validator that still holds it."""
+        with self.lock:
+            for name in self.network.nodes:
+                try:
+                    return self.network.call(name, "sidecar", digest)
+                except MarketRejected:
+                    continue
+        raise MarketRejected("sidecar_unavailable_or_expired")
+
+    def repair(self):
+        """Let validators that lack a committed, unexpired sidecar fetch it from one that holds it."""
+        with self.lock:
+            try:
+                return self.network.repair_sidecars()
+            except MarketRejected:
+                return 0
+
+    def holders(self, digest):
+        """How many validators hold the sidecar right now."""
+        return self.asked(digest)[0]
+
+    def asked(self, digest):
+        """How many validators hold the sidecar, and how many could not be asked."""
+        held = failed = 0
+        with self.lock:
+            for name in self.network.nodes:
+                try:
+                    held += bool(self.network.call(name, "holds", digest))
+                except MarketRejected:
+                    failed += 1
+        return held, failed
 
 
 class Pipeline:
@@ -98,6 +143,17 @@ class Pipeline:
         self.cadence_s = cadence_s
         self.next_close = time.monotonic() + cadence_s if cadence_s is not None else None
         self.gate = (None, "audit_pipeline_not_started")
+        # Set by the chain's genesis: one fixed replica size and a retention of at most 720 hours.
+        genesis = ledger.network.genesis
+        self.blob_rule = blob_rules(genesis) if "blob_ledger" in genesis else None
+        # A finalized interval is kept in the journal until its replica has been decided.
+        registrar.replicating = self.blob_rule is not None
+        # A replica that could not be placed is reported here. It never blocks proving or intake:
+        # the vault holds the records either way.
+        self.replica_error = None
+        self.replica_tries = {}
+        self.replica_patience_s = REPLICA_PATIENCE_S
+        self.passes = 0
         self.last_purge = None
         self.last_report = None
         self.last_error = None
@@ -149,6 +205,7 @@ class Pipeline:
 
     def retain(self):
         """Enforce expiry everywhere this pipeline manages private material."""
+        self.registrar.revoke_pending()
         self.registrar.purge()
         self.sink.reap_staged(self.org, self.vault, self.clock(), self.staged_grace_s)
         self.sink.reap_open(self.org, self.clock(), self.registrar.abandon_after_s)
@@ -319,6 +376,238 @@ class Pipeline:
         self.registrar.finalize(epoch, opening, self.clock())
         return FINAL
 
+    # --- encrypted replicas at the validators --------------------------------------
+    def replicate(self):
+        """Replicate the oldest finalized interval that has no replica yet. Returns its state or None.
+
+        Two durable steps. **Seal**: the key is stored and registered for erasure before any
+        record is read, then the sealed blob is kept with it. **Place**: exactly those bytes
+        are offered to the validators, however often that takes, so a round that failed half
+        way is completed and never contradicted. Erasure can interrupt at any point: what it
+        revokes stays revoked.
+        """
+        if self.blob_rule is None:
+            return None
+        self.registrar.revoke_pending()
+        interval = self.registrar.replica_next()
+        if interval is None:
+            return None
+        row = self.registrar.replica(interval["epoch"])
+        if row is None or row["digest"] is None:
+            row = self.seal_replica(interval, row)
+            if row is None:
+                after = self.registrar.replica(interval["epoch"])
+                return "waiting" if after is None or after["state"] == "sealed" else "skipped"
+        return self.place_replica(row)
+
+    def skip_replica(self, interval, reason=None):
+        """No replica for this interval. The reason, if any, is reported; nothing else waits for it."""
+        if self.registrar.replica(interval["epoch"]) is None:
+            self.registrar.replica_put(interval, state="skipped", expires_ms=clock_ms())
+        else:
+            self.registrar.replica_drop(interval["epoch"])
+        self.replica_error = reason
+
+    def patient(self, epoch, reason):
+        """Whether to try this replica again. Records the reason; pauses grow up to a minute."""
+        now = time.monotonic()
+        first, _, tries = self.replica_tries.get(epoch, (now, now, 0))
+        self.replica_tries[epoch] = (first, now + min(60, 2**tries - 1), tries + 1)
+        self.replica_error = reason
+        return now - first < self.replica_patience_s
+
+    def waiting(self, epoch):
+        return time.monotonic() < self.replica_tries.get(epoch, (0, 0, 0))[1]
+
+    def seal_replica(self, interval, row):
+        epoch, rule = interval["epoch"], self.blob_rule
+        if self.waiting(epoch):
+            return None
+        try:
+            entries, deadline = self.registrar.replica_entries(interval)
+        except VaultError as error:
+            # A store that fails now may answer later. One record that stays unreadable must
+            # not hold up the replicas of every later interval for good.
+            if not self.patient(epoch, "replica_record_unreadable:" + str(error)):
+                self.skip_replica(interval, "replica_record_unreadable")
+            return None
+        if not entries:
+            if self.cadence_s is None:
+                # Every record of the interval expired or was erased, or it never held any.
+                return self.skip_replica(interval)
+            # On a fixed cadence an empty interval gets a replica like any other, so the
+            # ledger does not show which intervals held work.
+            deadline = self.clock() + self.registrar.retention_s
+        now_ms = clock_ms()
+        key_group, blob_group = self.registrar.replica_groups(epoch)
+        if row is None:
+            item = self.vault.put(
+                "replica_key",
+                os.urandom(replica.KEY),
+                group=key_group,
+                aad={"stream": self.org, "epoch": epoch},
+                source_deadline=deadline,
+                idempotency_key=idempotency("replica-key", self.org, str(epoch)),
+            )
+            # Never later than the earliest record and never past the ledger's bound, rounded
+            # down so that the expiry does not date the interval's first event to the second.
+            bucket = max(EXPIRY_BUCKET_MS, int((self.cadence_s or 0) * 1000))
+            bucket = min(bucket, max(1, rule["retention_ms"] // 24))  # a short retention keeps a step
+            expires_ms = min(item.deadline * 1000, now_ms + rule["retention_ms"])
+            if self.cadence_s is not None:
+                # On a cadence the expiry follows from the time of sealing alone, two periods
+                # early, so that it is the same for an interval with and without work. Only an
+                # interval whose oldest record is older than that falls back to its own deadline.
+                expires_ms = min(expires_ms, now_ms + rule["retention_ms"] - 2 * bucket)
+            expires_ms = expires_ms // bucket * bucket
+            # Room for the time between sealing a replica and the block that commits to it.
+            margin = min(EXPIRY_MARGIN_MS, rule["min_lifetime_ms"])
+            if item.state != "retained" or expires_ms < now_ms + rule["min_lifetime_ms"] + margin:
+                self.registrar.replica_forget(epoch, reason="replica_dropped")
+                return self.skip_replica(interval)
+            self.registrar.replica_put(interval, state="sealed", key_item=item.item_id, expires_ms=expires_ms)
+            # The records that go into the replica are read now, when an erasure can find and
+            # revoke it.
+            try:
+                entries, _ = self.registrar.replica_entries(interval)
+            except VaultError:
+                return None  # the row is sealed without bytes; the next pass seals again
+            row = self.registrar.replica(epoch)
+        try:
+            key = self.vault.get(row["key_item"], purpose="replication")
+            blob = replica.seal(
+                key, entries, chain=self.ledger.chain, stream=self.org, epoch=epoch, size=rule["size"],
+                expires_ms=row["expires_ms"],
+            )  # fmt: skip
+        except replica.ReplicaError as error:
+            # The records of this interval do not fit the chain's one replica size.
+            return self.skip_replica(interval, str(error))
+        except (VaultError, TypeError):
+            return self.skip_replica(interval)  # revoked in the meantime
+        kept = self.vault.put(
+            "replica_blob",
+            blob,
+            group=blob_group,
+            aad={"stream": self.org, "epoch": epoch},
+            source_deadline=row["expires_ms"] // 1000,
+            idempotency_key=idempotency("replica-blob", self.org, str(epoch), replica.digest(blob)),
+        )
+        if kept.state != "retained" or not self.registrar.replica_seal(
+            epoch, replica.digest(blob), kept.item_id
+        ):
+            # Not kept, or revoked while it was sealed: no copy of these bytes stays behind.
+            self.registrar.replica_forget(epoch, reason="replica_dropped", key=False)
+            if (self.registrar.replica(epoch) or {}).get("state") == "sealed":
+                self.registrar.replica_drop(epoch)
+            return None
+        self.replica_tries.pop(epoch, None)
+        return self.registrar.replica(epoch)
+
+    def place_replica(self, row):
+        epoch, digest_ = row["epoch"], row["digest"]
+        interval = {"epoch": epoch}
+        if self.waiting(epoch):
+            return "sealed"
+        decided = self.decided(row)
+        if decided is not None:
+            return decided
+        try:
+            blob = self.vault.get(row["blob_item"], purpose="replication")
+        except (VaultError, TypeError):
+            self.skip_replica(interval)
+            return "skipped"
+        # Last look before the bytes leave: an erasure that landed since the seal has revoked the row.
+        self.registrar.revoke_pending()
+        if (self.registrar.replica(epoch) or {}).get("state") != "sealed":
+            return "revoked"
+        payload = {"stream": self.org, "epoch": epoch, "digest": digest_, "size": len(blob),
+                   "expires_ms": row["expires_ms"]}  # fmt: skip
+        try:
+            self.ledger.send(f"registrar-{self.org}", "blob", payload, sidecars={digest_: blob})
+        except MarketRejected as error:
+            # Whatever went wrong, the block may have been certified. The ledger decides.
+            decided = self.decided(row)
+            if decided is not None:
+                return decided
+            if str(error) in RETRY_REPLICA and self.patient(epoch, str(error)):
+                # Not enough validators took the blob. The same bytes are offered again.
+                return "sealed"
+            self.skip_replica(
+                interval, str(error) if str(error) not in RETRY_REPLICA else "replica_not_placed"
+            )
+            return "skipped"
+        return self.placed(row)
+
+    def decided(self, row):
+        """What the ledger already settled about this replica, or None while it is still open.
+
+        Once the stream's replica cursor has passed the interval, these bytes are either the
+        committed ones, and then validators hold them, or they never will be. A validator
+        that cannot be asked settles nothing.
+        """
+        epoch = row["epoch"]
+        if self.ledger.state()["streams"][self.org]["blob_epoch"] <= epoch:
+            return None
+        held, failed = self.ledger.asked(row["digest"])
+        if held:
+            return self.placed(row)
+        if failed:
+            self.replica_error = "validator_unavailable"
+            return "sealed"
+        self.skip_replica({"epoch": epoch}, "replica_not_committed")
+        return "skipped"
+
+    def placed(self, row):
+        """The validators hold the bytes. The copies kept for placing are not needed any more."""
+        self.replica_error = None
+        self.replica_tries.pop(row["epoch"], None)
+        self.registrar.replica_forget(row["epoch"], reason="replica_placed", key=False)
+        return "replicated" if self.registrar.replica_update(row["epoch"], state="replicated") else "revoked"
+
+    def recover(self, epoch):
+        """Read an interval's records back from a validator's copy.
+
+        Works while the replica key exists and the registrar's journal knows the replica.
+        Afterwards the copies at the validators are unreadable, and at their expiry they are gone.
+        """
+        try:
+            self.registrar.revoke_pending()
+        except VaultError:
+            raise AuditError("replica_unavailable_or_expired") from None
+        row = self.registrar.replica(epoch)
+        if row is None or row["state"] != "replicated" or row["key_item"] is None:
+            raise AuditError("replica_unavailable_or_expired")
+        try:
+            key = self.vault.get(row["key_item"], purpose="replica_recovery")
+            blob = self.ledger.sidecar(row["digest"])
+        except (VaultError, MarketRejected):
+            raise AuditError("replica_unavailable_or_expired") from None
+        if replica.digest(blob) != row["digest"]:
+            raise AuditError("replica_digest_mismatch")
+        try:
+            entries = replica.unseal(
+                key, blob, chain=self.ledger.chain, stream=self.org, epoch=epoch, size=len(blob),
+                expires_ms=row["expires_ms"],
+            )  # fmt: skip
+        except replica.ReplicaError as error:
+            raise AuditError(str(error)) from None
+        return [(sequence, *records.unseal(sealed)) for sequence, sealed in entries]
+
+    def replica_status(self, epoch):
+        """Public facts of one replica plus how many validators hold it. No record data."""
+        row = self.registrar.replica(epoch)
+        if row is None:
+            return None
+        held = self.ledger.holders(row["digest"]) if row["digest"] else 0
+        return {
+            "epoch": epoch,
+            "state": row["state"],
+            "digest": row["digest"],
+            "expires_ms": row["expires_ms"],
+            "size": self.blob_rule["size"] if self.blob_rule else None,
+            "validators_holding": held,
+        }
+
     def step(self, *, close=False):
         """Advance the current interval by one stage. Returns the stage reached, or None."""
         interval = self.registrar.current()
@@ -338,6 +627,8 @@ class Pipeline:
         """One bounded pass over every stage. Safe to repeat and to interrupt."""
         delivered, stages, recloses = {}, [], 0
         try:
+            # First of all: an erasure whose replica keys could not be destroyed at once.
+            self.registrar.revoke_pending()
             delivered = self.deliver()
             self.registrar.sweep_abandoned()
             self.retain()
@@ -366,6 +657,15 @@ class Pipeline:
                     # not answered with a stream of on-chain revisions.
                     self.last_error = "witness_unstable"
                     break
+            if self.blob_rule is not None and self.last_error is None:
+                # At most one replica per pass, after the proofs: replication never delays them.
+                outcome = self.replicate()
+                if outcome is not None:
+                    stages.append("replica_" + outcome)
+                self.passes += 1
+                if self.passes % REPAIR_EVERY == 0:
+                    # A validator that was away when a replica was placed gets it from its peers.
+                    self.ledger.repair()
         except (ValueError, sqlite3.Error, OSError) as error:
             # Stable codes only. The next tick resumes from durable state.
             known = (AuditError, ProverError, MarketRejected, VaultError, fh.FieldError, RecordError)
@@ -445,4 +745,5 @@ class Pipeline:
             "intake": {"accepting": self.unavailable() is None, "reason": self.unavailable()},
             "backlog": self.sink.backlog(self.org),
             "last_error": self.last_error,
+            "replica_error": self.replica_error,
         }

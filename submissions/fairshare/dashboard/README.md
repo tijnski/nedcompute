@@ -46,6 +46,10 @@ The Security page labels the four existing synthetic validator organisation IDs 
 
 The capacity view separates outstanding reservations, the borrowed part of those reservations, and completed work in the accounting window. The network view labels chosen routes rather than implying completed execution. Aggregate runtime provenance is neutral; individual attempts distinguish mock execution, live configuration and completed provider-reported results. Source age also updates the status cards and evidence ladder.
 
+### Live demonstration pages
+
+A launcher that owns a running session can mount it with `make_handler(..., live=session)`; the root [live demo command](../../../README.md#live-demo-one-job-through-the-whole-system) does so. Only then the navigation gains **Live demo** (`/demo`) and **Verkenner** (`/verkenner`), served from `live_view.py` and filled by `live.js`. `/demo` submits one synthetic job with four fixed choices through the portal's single writable route and follows its nine steps; `/verkenner` lists the certified blocks and transactions of the session's market and audit ledgers. Every backend answer is reduced to the closed `netcompute-live/v1` names before it is served. The two pages are labelled "Live demonstratie" instead of "Alleen lezen"; every other page and route stays read-only, and without a session these pages and routes do not exist. [Contract](../contracts/portal.md#live-demonstration-profile) · `python test_live_view.py` checks both pages with a synthetic backend.
+
 ## Preserved gateway behaviour
 
 The portal originated as a presentation layer on Agent 3's dashboard (`0e766d3`). The following gateway and evidence boundaries remain in place:

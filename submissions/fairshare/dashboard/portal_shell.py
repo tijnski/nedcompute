@@ -1,4 +1,4 @@
-"""Shared, script-free navigation and provenance for recorded portal reports."""
+"""Shared, script-free navigation and provenance for recorded portal reports and the live pages."""
 
 import datetime as dt
 from html import escape
@@ -12,7 +12,14 @@ BASE_PAGES = (
     ("/veiligheid", "Veiligheid"),
     ("/over", "Over dit netwerk"),
 )
-OPTIONAL_PAGES = (("market", "/markt", "Computemarkt"), ("audit", "/audit", "Audit & privacy"))
+OPTIONAL_PAGES = (
+    ("market", "/markt", "Computemarkt"),
+    ("audit", "/audit", "Audit & privacy"),
+    ("live", "/demo", "Live demo"),
+    ("explorer", "/verkenner", "Verkenner"),
+)
+# The live demonstration accepts a synthetic job, so these pages are not labelled read-only.
+LIVE_PATHS = ("/demo", "/verkenner")
 
 
 def header(current_path, portalconfig=None):
@@ -34,8 +41,11 @@ def header(current_path, portalconfig=None):
     fixture_note = (
         '<p class="wrap source-line">Gatewaybron: synthetische fixture. De gatewaysnapshot bevat testgegevens; '
         'de afzonderlijk aangeleverde rapporten zijn vaste demonstratieweergaven.</p>'
-        if portalconfig is not None and portalconfig.get("source") == "fixture" else ""
+        # The live pages show their own session, not the gateway snapshot or a recorded report.
+        if portalconfig is not None and portalconfig.get("source") == "fixture" and current_path not in LIVE_PATHS
+        else ""
     )
+    mode = "Live demonstratie" if current_path in LIVE_PATHS else "Alleen lezen"
     return f"""
   <a class="skip" href="#main">Naar hoofdinhoud</a>
   <header class="masthead">
@@ -48,7 +58,7 @@ def header(current_path, portalconfig=None):
         <span class="brand-text"><span class="brand-name">NetCompute <span class="brand-product">Inferentienetwerk</span></span>
         <span class="brand-payoff">Gedeelde rekenkracht, eigen zeggenschap</span></span>
       </a>
-      <p class="read-only">Alleen lezen</p>
+      <p class="read-only">{mode}</p>
     </div>
     <nav class="navigation" id="navigation" aria-label="Hoofdnavigatie">
       <div class="wrap nav-inner">
@@ -59,13 +69,14 @@ def header(current_path, portalconfig=None):
   </header>"""
 
 
-def footer():
-    return """
+def footer(current_path=None):
+    mode = "Live demonstratie met synthetische gegevens." if current_path in LIVE_PATHS else "Alleen lezen."
+    return f"""
   <footer class="footer">
     <div class="wrap footer-inner">
       <div>
         <p class="footer-name">NetCompute · OneGov-prototype</p>
-        <p>Hackathonprototype. Alleen lezen. Geen officiële overheidsdienst.</p>
+        <p>Hackathonprototype. {mode} Geen officiële overheidsdienst.</p>
       </div>
       <ul>
         <li><a href="/over">Over dit netwerk</a></li>

@@ -48,6 +48,19 @@ The implemented protocol is a **simplified quorum log**. With at most one equivo
 
 The block cadence is driven by the benchmark loop. Transactions may finalize immediately in the demo service path. Capacity offers are actor-signed. Due expiry runs on each proposed block. A stopped service therefore pauses timeout cleanup until block production resumes.
 
+### Hybrid signatures on the ledger (opt-in)
+
+By default validator votes and actor transactions are signed with Ed25519, as described above. A genesis document can ask for Ed25519 **and** ML-DSA-65 on both, for either ledger profile:
+
+| Genesis | Effect |
+|---|---|
+| `validators_pq`: one ML-DSA-65 public key per validator | Every block vote is a pair of signatures over the same domain-separated bytes. A certificate needs three such pairs. A vote that carries only the classical signature is refused. The post-quantum roster is part of the genesis, so the chain identifier differs from that of the classical chain with the same validators |
+| `pq` on an actor record: the SHA-256 of that actor's ML-DSA-65 public key | Every transaction of that actor carries both signatures and the public key; the key must match the fingerprint. The actor's valid Ed25519 signature alone is refused. An actor registered this way can only enrol actors that are registered the same way |
+
+`chain.hybrid_votes(genesis, validators)` and `chain.hybrid_transactions(genesis, keys)` produce such a genesis and the key pairs. Only the 64-character fingerprint enters the consensus state, which stays within the 64 KiB canonical limit; the 1,952-byte public key and the 3,309-byte signature travel with each transaction and add about 10.6 kB to it in the hexadecimal encoding used here. A certificate of four hybrid votes is about 27 kB.
+
+What this does and does not give: a forged vote or transaction now requires breaking both signature schemes. There is no fallback and no negotiation. It does not change the consensus limits above, it adds no key rotation, and it does not make the Groth16 proofs of the confidential-audit profile post-quantum: their soundness rests on pairing assumptions. A genesis without these keys behaves exactly as before, with the same chain identifier and state roots.
+
 ## Economy and roles
 
 Prices are integer credits per 100 milli-RWU. Usage is rounded upward in milli-RWU using decimal versions of the existing fictional model coefficients. Tier multipliers come from the policy catalogue. Compare price after eligibility, receiver limits, the selected tier's delay and local preference. Available credit plus active escrow equals all issued credit. A delegate's cap limits use of an ancestor balance without issuing or transferring credits. Each request jointly checks every ancestor's balance or caps. Fixed duration windows are measured from the Unix epoch. Outstanding reservations count against later windows until resolved. This profile retains unspent credit while delegated usage caps reset each period.

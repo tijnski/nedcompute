@@ -35,12 +35,13 @@ from ..onchain_market.protocol import (
     ident,
     integer,
     require,
-    verify,
+    verify_transaction,
 )
 from ..post_quantum.signing import HybridPublicKey, verify_signature
 from . import fieldhash as fh
 from . import prover
 from .profile import LEDGER, MIN_COHORT, PROFILE, circuit_policy, stream_domain
+from .replica import label
 
 VERSION = LEDGER
 ROLES = ("registrar", "prover", "auditor", "governor")
@@ -53,6 +54,13 @@ MAX_VK_TEXT = 4096
 PROPOSALS_PER_ORGANISATION = 4
 MAX_POLICY_SOURCE = 4096
 MAX_REVISION = 2**31 - 1
+# Encrypted replicas: at most 720 hours, the retention bound of the private records themselves.
+MAX_BLOB_RETENTION_MS = 30 * 24 * 3600 * 1000
+MIN_BLOB_LIFETIME_MS = 60_000
+MAX_BLOBS_PER_RETENTION = 4096
+BLOB_RULE_FIELDS = {"size", "retention_ms", "min_lifetime_ms", "max_per_retention"}
+MIN_BLOB = 1024
+MAX_BLOB = 1 << 20
 # Soft limit on the canonical state, well below the quorum log's hard 65,536 bytes, so that
 # no accepted transaction can leave the ledger unable to accept a corrective one.
 STATE_LIMIT = 56_000
@@ -162,7 +170,14 @@ def initial_state(genesis):
             "disclosures": 0,
         }
     require(len(circuits) <= MAX_CIRCUITS, "too_many_circuits")
+    # Optional and absent in existing genesis documents, so their state roots are unchanged.
+    replicas = {}
+    if "blob_ledger" in genesis:
+        replicas = {"blob_ledger": blob_rules(genesis)}
+        for stream in streams.values():
+            stream.update(blobs=0, blob_epoch=0, blob_window=[0, 0])
     return {
+        **replicas,
         "profile": PROFILE,
         "actors": deepcopy(genesis["actors"]),
         "nonces": {},
@@ -178,6 +193,84 @@ def initial_state(genesis):
         "streams": streams,
         "approvals": {},
     }
+
+
+def blob_rules(genesis):
+    """The optional replica rule of a chain.
+
+    One fixed blob size, a retention of at most 720 hours, the shortest lifetime a replica
+    may be committed with, and how many replicas one stream may commit per retention period.
+    """
+    rule = genesis["blob_ledger"]
+    require(
+        type(rule) is dict and {"size", "retention_ms"} <= rule.keys() <= BLOB_RULE_FIELDS, "invalid_fields"
+    )
+    retention = integer(rule["retention_ms"], 1, MAX_BLOB_RETENTION_MS)
+    return {
+        "size": integer(rule["size"], MIN_BLOB, MAX_BLOB),
+        "retention_ms": retention,
+        # Longer than the tolerated difference between block time and a validator's clock, so
+        # that a certified block cannot name a blob that was already due for deletion.
+        "min_lifetime_ms": integer(
+            rule.get("min_lifetime_ms", min(MIN_BLOB_LIFETIME_MS, retention)), 1, retention
+        ),
+        "max_per_retention": integer(rule.get("max_per_retention", MAX_BLOBS_PER_RETENTION), 1, 1_000_000),
+    }
+
+
+def register_blob(state, actor, data, now):
+    """Commit to one encrypted replica of a finalized interval's private records.
+
+    The ledger holds the digest, the size and the expiry. The ciphertext is a sidecar that
+    every voting validator stores and deletes at the expiry. It never enters a block or
+    the state, because neither can be deleted.
+
+    The size is one constant per chain, so a replica does not reveal how many events its
+    interval holds. The expiry may not lie more than the governed retention, at most 720
+    hours, after the block that commits to it, and not so close to it that the blob could
+    be gone before the block is certified.
+    """
+    rule = state.get("blob_ledger")
+    require(rule is not None, "unsupported_transaction")
+    fields(data, "stream epoch digest size expires_ms")
+    stream = scoped(state, actor, "registrar", data)
+    epoch = integer(data["epoch"])
+    # Only a finalized interval, each at most once, in order. A skipped one stays without replica.
+    require(stream["blob_epoch"] <= epoch < stream["epoch"], "wrong_blob_epoch")
+    require(type(data["digest"]) is str and HEX64.fullmatch(data["digest"]) is not None, "invalid_digest")
+    require(integer(data["size"]) == rule["size"], "wrong_blob_size")
+    expires = integer(data["expires_ms"])
+    require(
+        now + rule["min_lifetime_ms"] <= expires <= now + rule["retention_ms"], "blob_retention_out_of_bounds"
+    )
+    # A bound on what one organisation can make every validator store: at most twice this
+    # many replicas of one stream are alive at any time.
+    started, used = stream["blob_window"]
+    if now >= started + rule["retention_ms"]:
+        started, used = now, 0
+    require(used < rule["max_per_retention"], "blob_quota_exceeded")
+    stream["blob_window"] = [started, used + 1]
+    stream["blob_epoch"] = epoch + 1
+    stream["blobs"] += 1
+
+
+def sidecars(block):
+    """The blobs a validator must hold before it votes for ``block``.
+
+    ``prefix`` binds the bytes to the chain, stream and interval of the transaction, so the
+    ciphertext of one interval cannot be committed again under another.
+    """
+    chain = block["header"]["chain"]
+    return [
+        {
+            "digest": tx["payload"]["digest"],
+            "size": tx["payload"]["size"],
+            "expires_ms": tx["payload"]["expires_ms"],
+            "prefix": label(chain, tx["payload"]["stream"], tx["payload"]["epoch"]).hex(),
+        }
+        for tx in block["transactions"]
+        if tx["kind"] == "blob"
+    ]
 
 
 def expire(state, now):
@@ -460,11 +553,12 @@ def apply(state, world, chain, signed, now):
     actor = state["actors"].get(name)
     require(actor is not None, "unknown_actor")
     body = {key: value for key, value in signed.items() if key != "signature"}
-    verify(actor["key"], "transaction", chain, body, signed["signature"])
+    verify_transaction(actor, chain, body, signed["signature"])
     nonce = integer(body["nonce"], 1)
     require(nonce == state["nonces"].get(name, 0) + 1, "invalid_nonce")
     kind, data = body["kind"], body["payload"]
-    # A strict allowlist: nothing but these four record shapes can be replicated.
+    # A strict allowlist: nothing but these record shapes can be replicated. The fifth, ``blob``,
+    # exists only on a chain whose genesis enables it and carries a commitment, never the blob.
     require(type(kind) is str and type(data) is dict, "unsupported_transaction")
     before = len(canonical(state))
     if kind == "source":
@@ -475,6 +569,8 @@ def apply(state, world, chain, signed, now):
         disclose(state, actor, data)
     elif kind == "govern":
         govern(state, actor, data, now)
+    elif kind == "blob":
+        register_blob(state, actor, data, now)
     else:
         raise MarketRejected("unsupported_transaction")
     state["nonces"][name] = nonce
