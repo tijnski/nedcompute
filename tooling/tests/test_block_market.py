@@ -12,7 +12,7 @@ from inferentienet.block_market.sequencer import worker_availability
 from inferentienet.block_market.state import budget, job_identity
 from inferentienet.httpjson import request_json
 from inferentienet.model import load_world
-from inferentienet.onchain_market.chain import audit_chain, make_block, rules
+from inferentienet.onchain_market.chain import audit_chain, clock_ms, make_block, rules
 from inferentienet.onchain_market.demo import SYNTHETIC_MESSAGES, provision
 from inferentienet.onchain_market.protocol import MarketRejected, digest, transaction
 

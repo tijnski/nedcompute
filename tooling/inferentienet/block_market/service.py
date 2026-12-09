@@ -214,7 +214,8 @@ class MarketService:
                 },
             )
             self.seq.db.execute(
-                "INSERT INTO requests(id,actor,idem,fingerprint,body,bid,deadline,intake_ms) VALUES(?,?,?,?,?,?,?,?)",
+                "INSERT INTO requests(id,actor,idem,fingerprint,body,bid,deadline,intake_ms)"
+                " VALUES(?,?,?,?,?,?,?,?)",
                 (handle, profile.actor, idem, fingerprint, item.item_id, bid, payload["expires"], now),
             )
             return handle

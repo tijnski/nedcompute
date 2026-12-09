@@ -149,6 +149,7 @@ def outcome(service, submitted):
 
 
 def run(directory, duration):
+    revision = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
     submitted = []
     with demo(directory) as (address, service):
         seq = service.seq
@@ -209,9 +210,7 @@ def run(directory, duration):
             totals = dict(replay["totals"])
     return {
         "profile": VERSION,
-        "commit_sha": subprocess.check_output(
-            ["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True
-        ).strip(),
+        "commit_sha": revision,
         "scope": "single_host_secure_mock_runtime_and_four_local_validator_processes",
         "platform": platform.platform(),
         "python": platform.python_version(),
