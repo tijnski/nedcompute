@@ -1,0 +1,1915 @@
+{
+  "artifacts": [
+    "run.json",
+    "offered.json.gz",
+    "request-counts.json.gz",
+    "attempts.json.gz",
+    "remaining-without-attempt.json.gz",
+    "outcomes.json.gz"
+  ],
+  "by_org": {
+    "gemeenten": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 1194,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 1194,
+          "original_ref_work": 159564.18000000014,
+          "requests": 3204226
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 159564.18000000014,
+      "confirmed_on_time_lower_bound": 1.0,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 1194,
+      "observed_placed_original_ref_work": 159564.18000000014,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 1194,
+      "offered_ref_work": 159564.18000000014,
+      "offered_requests": 3204226,
+      "on_time_completed_original_ref_work": 159564.18000000014,
+      "on_time_share": 1.0,
+      "received_completed_attempt_ref_work": 108211.3682000002,
+      "supplied_completed_attempt_ref_work": 14870.025260000002
+    },
+    "ministerie": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 1292,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 1292,
+          "original_ref_work": 199153.01500000022,
+          "requests": 6458416
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 199153.01500000022,
+      "confirmed_on_time_lower_bound": 1.0,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 1292,
+      "observed_placed_original_ref_work": 199153.01500000022,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 1292,
+      "offered_ref_work": 199153.01500000022,
+      "offered_requests": 6458416,
+      "on_time_completed_original_ref_work": 199153.01500000022,
+      "on_time_share": 1.0,
+      "received_completed_attempt_ref_work": 21600.0,
+      "supplied_completed_attempt_ref_work": 90551.29467999999
+    },
+    "provincie": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 1065,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 1065,
+          "original_ref_work": 119642.62500000029,
+          "requests": 3370224
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 119642.62500000029,
+      "confirmed_on_time_lower_bound": 1.0,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 1065,
+      "observed_placed_original_ref_work": 119642.62500000029,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 1065,
+      "offered_ref_work": 119642.62500000029,
+      "offered_requests": 3370224,
+      "on_time_completed_original_ref_work": 119642.62500000029,
+      "on_time_share": 1.0,
+      "received_completed_attempt_ref_work": 40226.99999999998,
+      "supplied_completed_attempt_ref_work": 56139.65059999997
+    },
+    "uitvoering": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 4385,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 2788,
+          "original_ref_work": 786631.5108199996,
+          "requests": 8654112
+        },
+        "on_time": {
+          "chunks": 1597,
+          "original_ref_work": 363986.3111800035,
+          "requests": 4596704
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 1150617.8219999927,
+      "confirmed_on_time_lower_bound": 0.31633988646840705,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 4385,
+      "observed_placed_original_ref_work": 1150617.8219999927,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 4385,
+      "offered_ref_work": 1150617.8219999927,
+      "offered_requests": 13250816,
+      "on_time_completed_original_ref_work": 363986.3111800035,
+      "on_time_share": 0.31633988646840705,
+      "received_completed_attempt_ref_work": 215528.5130000003,
+      "supplied_completed_attempt_ref_work": 20286.83669999999
+    }
+  },
+  "by_org_tier": {
+    "gemeenten/batch": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 179,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 179,
+          "original_ref_work": 53599.99999999977,
+          "requests": 820000
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 53599.99999999977,
+      "confirmed_on_time_lower_bound": 1.0,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 179,
+      "observed_placed_original_ref_work": 53599.99999999977,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 179,
+      "offered_ref_work": 53599.99999999977,
+      "offered_requests": 820000,
+      "on_time_completed_original_ref_work": 53599.99999999977,
+      "on_time_share": 1.0,
+      "received_completed_attempt_ref_work": 44632.96819999987,
+      "supplied_completed_attempt_ref_work": 0.0
+    },
+    "gemeenten/interactief": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 1015,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 1015,
+          "original_ref_work": 105964.17999999989,
+          "requests": 2384226
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 105964.17999999989,
+      "confirmed_on_time_lower_bound": 1.0,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 1015,
+      "observed_placed_original_ref_work": 105964.17999999989,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 1015,
+      "offered_ref_work": 105964.17999999989,
+      "offered_requests": 2384226,
+      "on_time_completed_original_ref_work": 105964.17999999989,
+      "on_time_share": 1.0,
+      "received_completed_attempt_ref_work": 63578.400000000016,
+      "supplied_completed_attempt_ref_work": 14870.025260000002
+    },
+    "gemeenten/kritiek": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 0,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 0.0,
+      "confirmed_on_time_lower_bound": null,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 0,
+      "observed_placed_original_ref_work": 0.0,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 0,
+      "offered_ref_work": 0.0,
+      "offered_requests": 0,
+      "on_time_completed_original_ref_work": 0.0,
+      "on_time_share": null,
+      "received_completed_attempt_ref_work": 0.0,
+      "supplied_completed_attempt_ref_work": 0.0
+    },
+    "ministerie/batch": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 194,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 194,
+          "original_ref_work": 58200.0,
+          "requests": 500000
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 58200.0,
+      "confirmed_on_time_lower_bound": 1.0,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 194,
+      "observed_placed_original_ref_work": 58200.0,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 194,
+      "offered_ref_work": 58200.0,
+      "offered_requests": 500000,
+      "on_time_completed_original_ref_work": 58200.0,
+      "on_time_share": 1.0,
+      "received_completed_attempt_ref_work": 21600.0,
+      "supplied_completed_attempt_ref_work": 0.0
+    },
+    "ministerie/interactief": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 1097,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 1097,
+          "original_ref_work": 140887.01500000007,
+          "requests": 5958366
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 140887.01500000007,
+      "confirmed_on_time_lower_bound": 1.0,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 1097,
+      "observed_placed_original_ref_work": 140887.01500000007,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 1097,
+      "offered_ref_work": 140887.01500000007,
+      "offered_requests": 5958366,
+      "on_time_completed_original_ref_work": 140887.01500000007,
+      "on_time_share": 1.0,
+      "received_completed_attempt_ref_work": 0.0,
+      "supplied_completed_attempt_ref_work": 90551.29467999999
+    },
+    "ministerie/kritiek": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 1,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 1,
+          "original_ref_work": 66.0,
+          "requests": 50
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 66.0,
+      "confirmed_on_time_lower_bound": 1.0,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 1,
+      "observed_placed_original_ref_work": 66.0,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 1,
+      "offered_ref_work": 66.0,
+      "offered_requests": 50,
+      "on_time_completed_original_ref_work": 66.0,
+      "on_time_share": 1.0,
+      "received_completed_attempt_ref_work": 0.0,
+      "supplied_completed_attempt_ref_work": 0.0
+    },
+    "provincie/batch": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 115,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 115,
+          "original_ref_work": 34499.999999999985,
+          "requests": 10000
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 34499.999999999985,
+      "confirmed_on_time_lower_bound": 1.0,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 115,
+      "observed_placed_original_ref_work": 34499.999999999985,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 115,
+      "offered_ref_work": 34499.999999999985,
+      "offered_requests": 10000,
+      "on_time_completed_original_ref_work": 34499.999999999985,
+      "on_time_share": 1.0,
+      "received_completed_attempt_ref_work": 34499.999999999985,
+      "supplied_completed_attempt_ref_work": 1199.9987999999998
+    },
+    "provincie/interactief": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 924,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 924,
+          "original_ref_work": 79415.62500000007,
+          "requests": 3358564
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 79415.62500000007,
+      "confirmed_on_time_lower_bound": 1.0,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 924,
+      "observed_placed_original_ref_work": 79415.62500000007,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 924,
+      "offered_ref_work": 79415.62500000007,
+      "offered_requests": 3358564,
+      "on_time_completed_original_ref_work": 79415.62500000007,
+      "on_time_share": 1.0,
+      "received_completed_attempt_ref_work": 0.0,
+      "supplied_completed_attempt_ref_work": 54939.65179999996
+    },
+    "provincie/kritiek": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 26,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 26,
+          "original_ref_work": 5727.000000000002,
+          "requests": 1660
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 5727.000000000002,
+      "confirmed_on_time_lower_bound": 1.0,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 26,
+      "observed_placed_original_ref_work": 5727.000000000002,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 26,
+      "offered_ref_work": 5727.000000000002,
+      "offered_requests": 1660,
+      "on_time_completed_original_ref_work": 5727.000000000002,
+      "on_time_share": 1.0,
+      "received_completed_attempt_ref_work": 5727.000000000002,
+      "supplied_completed_attempt_ref_work": 0.0
+    },
+    "uitvoering/batch": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 290,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 290,
+          "original_ref_work": 86999.9999999999,
+          "requests": 1650000
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 86999.9999999999,
+      "confirmed_on_time_lower_bound": 1.0,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 290,
+      "observed_placed_original_ref_work": 86999.9999999999,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 290,
+      "offered_ref_work": 86999.9999999999,
+      "offered_requests": 1650000,
+      "on_time_completed_original_ref_work": 86999.9999999999,
+      "on_time_share": 1.0,
+      "received_completed_attempt_ref_work": 0.0,
+      "supplied_completed_attempt_ref_work": 6599.996699999999
+    },
+    "uitvoering/interactief": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 4095,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 2788,
+          "original_ref_work": 786631.5108199996,
+          "requests": 8654112
+        },
+        "on_time": {
+          "chunks": 1307,
+          "original_ref_work": 276986.31118,
+          "requests": 2946704
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 1063617.8219999985,
+      "confirmed_on_time_lower_bound": 0.2604190203010724,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 4095,
+      "observed_placed_original_ref_work": 1063617.8219999985,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 4095,
+      "offered_ref_work": 1063617.8219999985,
+      "offered_requests": 11600816,
+      "on_time_completed_original_ref_work": 276986.31118,
+      "on_time_share": 0.2604190203010724,
+      "received_completed_attempt_ref_work": 215528.5130000003,
+      "supplied_completed_attempt_ref_work": 7959.839999999998
+    },
+    "uitvoering/kritiek": {
+      "attempt_cost_eur": null,
+      "attempts_missing_cost": 0,
+      "attempts_with_known_cost": 0,
+      "buckets": {
+        "cancelled": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "failed": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "late": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "on_time": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "rejected": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "remaining": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        },
+        "unknown": {
+          "chunks": 0,
+          "original_ref_work": 0.0,
+          "requests": 0
+        }
+      },
+      "completed_attempt_ref_work_at_unknown_provider": 0.0,
+      "confirmed_completed_original_ref_work": 0.0,
+      "confirmed_on_time_lower_bound": null,
+      "known_attempt_cost_eur": null,
+      "observed_attempts": 0,
+      "observed_placed_original_ref_work": 0.0,
+      "observed_reserved_original_ref_work": null,
+      "offered_chunks": 0,
+      "offered_ref_work": 0.0,
+      "offered_requests": 0,
+      "on_time_completed_original_ref_work": 0.0,
+      "on_time_share": null,
+      "received_completed_attempt_ref_work": 0.0,
+      "supplied_completed_attempt_ref_work": 5727.000000000002
+    }
+  },
+  "commit_sha": "ae835c1ea2da00fd853b18f494ed64e673b9b638",
+  "inconsistencies": [],
+  "inherited_summary": {
+    "completed_settlement": {
+      "gemeenten": {
+        "external_eur": 8.2488,
+        "external_gpu_hours": 7.5654,
+        "net_eur": -30.6939,
+        "net_gpu_hours": -14.1546,
+        "payable_eur": 42.2595,
+        "receivable_eur": 11.5656,
+        "supplied_gpu_hours": 4.1306,
+        "used_gpu_hours": 18.2851
+      },
+      "ministerie": {
+        "external_eur": 3.05,
+        "external_gpu_hours": 3.3889,
+        "net_eur": 59.4435,
+        "net_gpu_hours": 24.4198,
+        "payable_eur": 0.924,
+        "receivable_eur": 60.3675,
+        "supplied_gpu_hours": 25.1531,
+        "used_gpu_hours": 0.7333
+      },
+      "provincie": {
+        "external_eur": 20.7,
+        "external_gpu_hours": 7.6667,
+        "net_eur": 36.1897,
+        "net_gpu_hours": 14.3217,
+        "payable_eur": 4.0089,
+        "receivable_eur": 40.1986,
+        "supplied_gpu_hours": 15.5943,
+        "used_gpu_hours": 1.2727
+      },
+      "uitvoering": {
+        "external_eur": 110.7861,
+        "external_gpu_hours": 24.6191,
+        "net_eur": -64.9393,
+        "net_gpu_hours": -24.5869,
+        "payable_eur": 74.5108,
+        "receivable_eur": 9.5715,
+        "supplied_gpu_hours": 4.5082,
+        "used_gpu_hours": 29.0951
+      }
+    },
+    "evaluation": {
+      "by_org_tier": {
+        "gemeenten/batch": {
+          "on_time_completed_original_ref_work": 53600.0,
+          "original_chunks": 179,
+          "outcomes": {
+            "cancelled": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "failed": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "late_complete": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "on_time_complete": {
+              "chunks": 179,
+              "ref_work": 53600.0
+            },
+            "rejected": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "remaining": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "unknown": {
+              "chunks": 0,
+              "ref_work": 0.0
+            }
+          },
+          "primary_on_time_share": 1.0,
+          "total_original_offered_ref_work": 53600.0
+        },
+        "gemeenten/interactief": {
+          "on_time_completed_original_ref_work": 105964.18,
+          "original_chunks": 1015,
+          "outcomes": {
+            "cancelled": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "failed": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "late_complete": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "on_time_complete": {
+              "chunks": 1015,
+              "ref_work": 105964.18
+            },
+            "rejected": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "remaining": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "unknown": {
+              "chunks": 0,
+              "ref_work": 0.0
+            }
+          },
+          "primary_on_time_share": 1.0,
+          "total_original_offered_ref_work": 105964.18
+        },
+        "ministerie/batch": {
+          "on_time_completed_original_ref_work": 58200.0,
+          "original_chunks": 194,
+          "outcomes": {
+            "cancelled": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "failed": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "late_complete": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "on_time_complete": {
+              "chunks": 194,
+              "ref_work": 58200.0
+            },
+            "rejected": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "remaining": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "unknown": {
+              "chunks": 0,
+              "ref_work": 0.0
+            }
+          },
+          "primary_on_time_share": 1.0,
+          "total_original_offered_ref_work": 58200.0
+        },
+        "ministerie/interactief": {
+          "on_time_completed_original_ref_work": 140887.01499999998,
+          "original_chunks": 1097,
+          "outcomes": {
+            "cancelled": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "failed": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "late_complete": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "on_time_complete": {
+              "chunks": 1097,
+              "ref_work": 140887.01499999998
+            },
+            "rejected": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "remaining": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "unknown": {
+              "chunks": 0,
+              "ref_work": 0.0
+            }
+          },
+          "primary_on_time_share": 1.0,
+          "total_original_offered_ref_work": 140887.01499999998
+        },
+        "ministerie/kritiek": {
+          "on_time_completed_original_ref_work": 66.0,
+          "original_chunks": 1,
+          "outcomes": {
+            "cancelled": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "failed": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "late_complete": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "on_time_complete": {
+              "chunks": 1,
+              "ref_work": 66.0
+            },
+            "rejected": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "remaining": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "unknown": {
+              "chunks": 0,
+              "ref_work": 0.0
+            }
+          },
+          "primary_on_time_share": 1.0,
+          "total_original_offered_ref_work": 66.0
+        },
+        "provincie/batch": {
+          "on_time_completed_original_ref_work": 34500.0,
+          "original_chunks": 115,
+          "outcomes": {
+            "cancelled": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "failed": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "late_complete": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "on_time_complete": {
+              "chunks": 115,
+              "ref_work": 34500.0
+            },
+            "rejected": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "remaining": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "unknown": {
+              "chunks": 0,
+              "ref_work": 0.0
+            }
+          },
+          "primary_on_time_share": 1.0,
+          "total_original_offered_ref_work": 34500.0
+        },
+        "provincie/interactief": {
+          "on_time_completed_original_ref_work": 79415.625,
+          "original_chunks": 924,
+          "outcomes": {
+            "cancelled": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "failed": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "late_complete": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "on_time_complete": {
+              "chunks": 924,
+              "ref_work": 79415.625
+            },
+            "rejected": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "remaining": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "unknown": {
+              "chunks": 0,
+              "ref_work": 0.0
+            }
+          },
+          "primary_on_time_share": 1.0,
+          "total_original_offered_ref_work": 79415.625
+        },
+        "provincie/kritiek": {
+          "on_time_completed_original_ref_work": 5727.0,
+          "original_chunks": 26,
+          "outcomes": {
+            "cancelled": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "failed": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "late_complete": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "on_time_complete": {
+              "chunks": 26,
+              "ref_work": 5727.0
+            },
+            "rejected": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "remaining": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "unknown": {
+              "chunks": 0,
+              "ref_work": 0.0
+            }
+          },
+          "primary_on_time_share": 1.0,
+          "total_original_offered_ref_work": 5727.0
+        },
+        "uitvoering/batch": {
+          "on_time_completed_original_ref_work": 87000.0,
+          "original_chunks": 290,
+          "outcomes": {
+            "cancelled": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "failed": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "late_complete": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "on_time_complete": {
+              "chunks": 290,
+              "ref_work": 87000.0
+            },
+            "rejected": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "remaining": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "unknown": {
+              "chunks": 0,
+              "ref_work": 0.0
+            }
+          },
+          "primary_on_time_share": 1.0,
+          "total_original_offered_ref_work": 87000.0
+        },
+        "uitvoering/interactief": {
+          "on_time_completed_original_ref_work": 276986.31118,
+          "original_chunks": 4095,
+          "outcomes": {
+            "cancelled": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "failed": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "late_complete": {
+              "chunks": 2788,
+              "ref_work": 786631.51082
+            },
+            "on_time_complete": {
+              "chunks": 1307,
+              "ref_work": 276986.31118
+            },
+            "rejected": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "remaining": {
+              "chunks": 0,
+              "ref_work": 0.0
+            },
+            "unknown": {
+              "chunks": 0,
+              "ref_work": 0.0
+            }
+          },
+          "primary_on_time_share": 0.26041902030107206,
+          "total_original_offered_ref_work": 1063617.822
+        }
+      },
+      "totals": {
+        "on_time_completed_original_ref_work": 842346.13118,
+        "original_chunks": 7936,
+        "outcomes": {
+          "cancelled": {
+            "chunks": 0,
+            "ref_work": 0.0
+          },
+          "failed": {
+            "chunks": 0,
+            "ref_work": 0.0
+          },
+          "late_complete": {
+            "chunks": 2788,
+            "ref_work": 786631.51082
+          },
+          "on_time_complete": {
+            "chunks": 5148,
+            "ref_work": 842346.13118
+          },
+          "rejected": {
+            "chunks": 0,
+            "ref_work": 0.0
+          },
+          "remaining": {
+            "chunks": 0,
+            "ref_work": 0.0
+          },
+          "unknown": {
+            "chunks": 0,
+            "ref_work": 0.0
+          }
+        },
+        "primary_on_time_share": 0.5171011003845318,
+        "total_original_offered_ref_work": 1628977.642
+      }
+    },
+    "limitations": [
+      "Fictional reference GPU-seconds, not measured GPU time or energy.",
+      "Delay relative to end of arrival slot, not TTFT.",
+      "Legacy ledger/settlement is placement-based; completed_settlement is completion-based.",
+      "Fair-share slot admission limits scheduled work; not live outstanding capacity."
+    ],
+    "measurement_source": "simulator",
+    "mode": "coordinated",
+    "org_tier": {
+      "gemeenten/batch": {
+        "chunks": 179,
+        "deferred_chunks": 0,
+        "gpu_hours_ref": 14.889,
+        "mean_delay_s": 258.6,
+        "p95_delay_s": 2453.1,
+        "refused_chunks": 0,
+        "unfinished_chunks": 0,
+        "within_norm_share": 1.0,
+        "work_share": {
+          "extern": 0.7487,
+          "federatie": 0.084,
+          "lokaal": 0.1673
+        }
+      },
+      "gemeenten/interactief": {
+        "chunks": 1015,
+        "deferred_chunks": 0,
+        "gpu_hours_ref": 29.434,
+        "mean_delay_s": 0.6,
+        "p95_delay_s": 1.0,
+        "refused_chunks": 0,
+        "unfinished_chunks": 0,
+        "within_norm_share": 1.0,
+        "work_share": {
+          "federatie": 0.6,
+          "lokaal": 0.4
+        }
+      },
+      "ministerie/batch": {
+        "chunks": 194,
+        "deferred_chunks": 0,
+        "gpu_hours_ref": 16.167,
+        "mean_delay_s": 769.5,
+        "p95_delay_s": 3081.6,
+        "refused_chunks": 0,
+        "unfinished_chunks": 0,
+        "within_norm_share": 1.0,
+        "work_share": {
+          "extern": 0.3144,
+          "federatie": 0.0567,
+          "lokaal": 0.6289
+        }
+      },
+      "ministerie/interactief": {
+        "chunks": 1097,
+        "deferred_chunks": 0,
+        "gpu_hours_ref": 39.135,
+        "mean_delay_s": 0.1,
+        "p95_delay_s": 0.0,
+        "refused_chunks": 0,
+        "unfinished_chunks": 0,
+        "within_norm_share": 1.0,
+        "work_share": {
+          "lokaal": 1.0
+        }
+      },
+      "ministerie/kritiek": {
+        "chunks": 1,
+        "deferred_chunks": 0,
+        "gpu_hours_ref": 0.018,
+        "mean_delay_s": 0.0,
+        "p95_delay_s": 0.0,
+        "refused_chunks": 0,
+        "unfinished_chunks": 0,
+        "within_norm_share": 1.0,
+        "work_share": {
+          "lokaal": 1.0
+        }
+      },
+      "provincie/batch": {
+        "chunks": 115,
+        "deferred_chunks": 14,
+        "gpu_hours_ref": 9.583,
+        "mean_delay_s": 8.8,
+        "p95_delay_s": 69.5,
+        "refused_chunks": 0,
+        "unfinished_chunks": 0,
+        "within_norm_share": 1.0,
+        "work_share": {
+          "extern": 1.0
+        }
+      },
+      "provincie/interactief": {
+        "chunks": 924,
+        "deferred_chunks": 0,
+        "gpu_hours_ref": 22.06,
+        "mean_delay_s": 0.0,
+        "p95_delay_s": 0.0,
+        "refused_chunks": 0,
+        "unfinished_chunks": 0,
+        "within_norm_share": 1.0,
+        "work_share": {
+          "lokaal": 1.0
+        }
+      },
+      "provincie/kritiek": {
+        "chunks": 26,
+        "deferred_chunks": 0,
+        "gpu_hours_ref": 1.591,
+        "mean_delay_s": 1.0,
+        "p95_delay_s": 1.0,
+        "refused_chunks": 0,
+        "unfinished_chunks": 0,
+        "within_norm_share": 1.0,
+        "work_share": {
+          "federatie": 1.0
+        }
+      },
+      "uitvoering/batch": {
+        "chunks": 290,
+        "deferred_chunks": 0,
+        "gpu_hours_ref": 24.167,
+        "mean_delay_s": 20338.4,
+        "p95_delay_s": 23527.8,
+        "refused_chunks": 0,
+        "unfinished_chunks": 0,
+        "within_norm_share": 1.0,
+        "work_share": {
+          "lokaal": 1.0
+        }
+      },
+      "uitvoering/interactief": {
+        "chunks": 4095,
+        "deferred_chunks": 0,
+        "gpu_hours_ref": 295.449,
+        "mean_delay_s": 8352.9,
+        "p95_delay_s": 21696.3,
+        "refused_chunks": 0,
+        "unfinished_chunks": 0,
+        "within_norm_share": 0.2604,
+        "work_share": {
+          "extern": 0.1042,
+          "federatie": 0.0985,
+          "lokaal": 0.7974
+        }
+      }
+    },
+    "scenario": "drukke-dag",
+    "settlement": {
+      "gemeenten": {
+        "external_eur": 8.2488,
+        "external_gpu_hours": 7.5654,
+        "net_eur": -30.6939,
+        "net_gpu_hours": -14.1546,
+        "payable_eur": 42.2595,
+        "receivable_eur": 11.5656,
+        "supplied_gpu_hours": 4.1306,
+        "used_gpu_hours": 18.2851
+      },
+      "ministerie": {
+        "external_eur": 3.05,
+        "external_gpu_hours": 3.3889,
+        "net_eur": 59.4435,
+        "net_gpu_hours": 24.4198,
+        "payable_eur": 0.924,
+        "receivable_eur": 60.3675,
+        "supplied_gpu_hours": 25.1531,
+        "used_gpu_hours": 0.7333
+      },
+      "provincie": {
+        "external_eur": 20.7,
+        "external_gpu_hours": 7.6667,
+        "net_eur": 36.1897,
+        "net_gpu_hours": 14.3217,
+        "payable_eur": 4.0089,
+        "receivable_eur": 40.1986,
+        "supplied_gpu_hours": 15.5943,
+        "used_gpu_hours": 1.2727
+      },
+      "uitvoering": {
+        "external_eur": 110.7861,
+        "external_gpu_hours": 24.6191,
+        "net_eur": -64.9393,
+        "net_gpu_hours": -24.5869,
+        "payable_eur": 74.5108,
+        "receivable_eur": 9.5715,
+        "supplied_gpu_hours": 4.5082,
+        "used_gpu_hours": 29.0951
+      }
+    },
+    "sites": {
+      "eu-cloud": {
+        "external_share": 1.0,
+        "own_users_mean_delay_s": null,
+        "own_users_within_norm_share": null,
+        "peak_backlog_s": 0,
+        "utilisation": 0.0431
+      },
+      "gem-shared": {
+        "external_share": 0.2245,
+        "own_users_mean_delay_s": 0.0,
+        "own_users_within_norm_share": 1.0,
+        "peak_backlog_s": 7200.0,
+        "utilisation": 0.3723
+      },
+      "min-rc1": {
+        "external_share": 0.3377,
+        "own_users_mean_delay_s": 0.1,
+        "own_users_within_norm_share": 1.0,
+        "peak_backlog_s": 21038.1,
+        "utilisation": 0.5172
+      },
+      "onderzoek-ai": {
+        "external_share": 1.0,
+        "own_users_mean_delay_s": null,
+        "own_users_within_norm_share": null,
+        "peak_backlog_s": 0,
+        "utilisation": 0.0529
+      },
+      "prov-dc1": {
+        "external_share": 0.4141,
+        "own_users_mean_delay_s": 0.0,
+        "own_users_within_norm_share": 1.0,
+        "peak_backlog_s": 0,
+        "utilisation": 0.3922
+      },
+      "uvo-rc1": {
+        "external_share": 0.0212,
+        "own_users_mean_delay_s": 10475.3,
+        "own_users_within_norm_share": 0.0725,
+        "peak_backlog_s": 329100.8,
+        "utilisation": 0.6587
+      }
+    },
+    "totals": {
+      "chunks": 7936,
+      "deferred_chunks": 14,
+      "external_eur": 142.78,
+      "federation_eur": 121.7,
+      "gpu_hours_ref": 452.494,
+      "mean_delay_s": 6576.4,
+      "migrated_chunks": 1639,
+      "migrated_work_share": 0.2367,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0,
+      "within_norm_share": 0.5171
+    }
+  },
+  "input_hashes": {
+    "data/demand/werkdag.csv": "b91f682b58c00d76373dc27c43662fe1eecbb4c0fb7d68c2556d111b8bab57c8",
+    "data/network.yaml": "8e0822f0670d3109b1489bbd63296ab92dbd7480b96a854bc62e2ad8d3eb1dd8",
+    "data/policy.yaml": "3e51a41cd4ed6611b4ac8d97b4c47784ccc65a6db90afe4be02a0afd7c3300ba",
+    "data/scenarios.yaml": "3ff603e81680af93457342a9a45180b7160583726abd8e3d22abdb5c44b17b90",
+    "data/schemas/demand-row.schema.json": "5d82e51acf668bab34c6795c85fe465193fd4ea9d81398518822fdddb6c73c96",
+    "data/schemas/network.schema.json": "e5290395ab6f3f0ef4a3a5ac4d9def6cf0e4e88298fc3f79247cc0492d6dab7f",
+    "data/schemas/policy.schema.json": "a05c98d1a395f36328ba7b613ecfc16653e0713871de7018f8492f8f2d755df4",
+    "data/schemas/scenarios.schema.json": "ed34c89a80f76059e20a412d22455d62c3520a1f8ded78cfc388a3fc6b85c02c"
+  },
+  "limitations": [
+    "All demand and model coefficients are fictional; no physical GPU or energy measurement.",
+    "Completion is a full simulator chunk with a non-null realized_delay_s, not placement.",
+    "Slot-relative norm is not TTFT; no meaningful calendar timestamp, deadline=null.",
+    "No runtime reservation, usage or cost telemetry; only final simulated records.",
+    "Deferral is not a new offered request or an execution attempt; missing records are unknown.",
+    "No GreenPT call; simulated eu-cloud is not GreenPT."
+  ],
+  "metrics": {
+    "attempt_cost_eur": null,
+    "attempts_missing_cost": 7936,
+    "attempts_with_known_cost": 0,
+    "buckets": {
+      "cancelled": {
+        "chunks": 0,
+        "original_ref_work": 0.0,
+        "requests": 0
+      },
+      "failed": {
+        "chunks": 0,
+        "original_ref_work": 0.0,
+        "requests": 0
+      },
+      "late": {
+        "chunks": 2788,
+        "original_ref_work": 786631.5108199996,
+        "requests": 8654112
+      },
+      "on_time": {
+        "chunks": 5148,
+        "original_ref_work": 842346.1311800035,
+        "requests": 17629570
+      },
+      "rejected": {
+        "chunks": 0,
+        "original_ref_work": 0.0,
+        "requests": 0
+      },
+      "remaining": {
+        "chunks": 0,
+        "original_ref_work": 0.0,
+        "requests": 0
+      },
+      "unknown": {
+        "chunks": 0,
+        "original_ref_work": 0.0,
+        "requests": 0
+      }
+    },
+    "completed_attempt_ref_work_at_unknown_provider": 0.0,
+    "confirmed_completed_original_ref_work": 1628977.64199998,
+    "confirmed_on_time_lower_bound": 0.5171011003845404,
+    "known_attempt_cost_eur": null,
+    "observed_attempts": 7936,
+    "observed_placed_original_ref_work": 1628977.64199998,
+    "observed_reserved_original_ref_work": null,
+    "offered_chunks": 7936,
+    "offered_ref_work": 1628977.64199998,
+    "offered_requests": 26283682,
+    "on_time_completed_original_ref_work": 842346.1311800035,
+    "on_time_share": 0.5171011003845404,
+    "received_completed_attempt_ref_work": 385566.88120000117,
+    "supplied_completed_attempt_ref_work": 181847.80724000037
+  },
+  "mode": "coordinated",
+  "offered_manifest_sha256": "0f330372aebb081e02af652eb95eed9b5f12136fa66fa1834960f5ac867a9053",
+  "placement": {
+    "by_org": {
+      "gemeenten": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 159564.17999999964,
+        "external_placement_estimate_eur": 8.248827223333347,
+        "federation_payable_placement_estimate_eur": 42.25949722266661,
+        "federation_receivable_placement_estimate_eur": 11.565575202222224,
+        "placed_destination_model_ref_work": 159564.17999999964,
+        "placed_original_ref_work": 159564.17999999964,
+        "received_federation_completed_ref_work": 68078.39550000001,
+        "received_federation_placed_ref_work": 68078.39550000001,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 14870.025260000002,
+        "supplied_federation_placed_ref_work": 14870.025260000002
+      },
+      "ministerie": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 199153.01500000007,
+        "external_placement_estimate_eur": 3.049999999999997,
+        "federation_payable_placement_estimate_eur": 0.9239999999999998,
+        "federation_receivable_placement_estimate_eur": 60.367529786666545,
+        "placed_destination_model_ref_work": 199153.01500000007,
+        "placed_original_ref_work": 199153.01500000007,
+        "received_federation_completed_ref_work": 3300.0,
+        "received_federation_placed_ref_work": 3300.0,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 90551.29468000002,
+        "supplied_federation_placed_ref_work": 90551.29468000002
+      },
+      "provincie": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 119642.62500000009,
+        "external_placement_estimate_eur": 20.70000000000004,
+        "federation_payable_placement_estimate_eur": 4.008900000000002,
+        "federation_receivable_placement_estimate_eur": 40.19863689111113,
+        "placed_destination_model_ref_work": 119642.62500000009,
+        "placed_original_ref_work": 119642.62500000009,
+        "received_federation_completed_ref_work": 5727.000000000003,
+        "received_federation_placed_ref_work": 5727.000000000003,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 56139.65059999997,
+        "supplied_federation_placed_ref_work": 56139.65059999997
+      },
+      "uitvoering": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 1150617.821999999,
+        "external_placement_estimate_eur": 110.78610126000005,
+        "federation_payable_placement_estimate_eur": 74.51083573333327,
+        "federation_receivable_placement_estimate_eur": 9.571491076000001,
+        "placed_destination_model_ref_work": 1150617.821999999,
+        "placed_original_ref_work": 1150617.821999999,
+        "received_federation_completed_ref_work": 104742.41174,
+        "received_federation_placed_ref_work": 104742.41174,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 20286.836700000003,
+        "supplied_federation_placed_ref_work": 20286.836700000003
+      }
+    },
+    "by_org_tier": {
+      "gemeenten/batch": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 53599.999999999745,
+        "external_placement_estimate_eur": 8.248827223333347,
+        "federation_payable_placement_estimate_eur": 1.443998556,
+        "federation_receivable_placement_estimate_eur": 0.0,
+        "placed_destination_model_ref_work": 53599.999999999745,
+        "placed_original_ref_work": 53599.999999999745,
+        "received_federation_completed_ref_work": 4499.995499999999,
+        "received_federation_placed_ref_work": 4499.995499999999,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 0.0,
+        "supplied_federation_placed_ref_work": 0.0
+      },
+      "gemeenten/interactief": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 105964.17999999989,
+        "external_placement_estimate_eur": 0.0,
+        "federation_payable_placement_estimate_eur": 40.81549866666661,
+        "federation_receivable_placement_estimate_eur": 11.565575202222224,
+        "placed_destination_model_ref_work": 105964.17999999989,
+        "placed_original_ref_work": 105964.17999999989,
+        "received_federation_completed_ref_work": 63578.400000000016,
+        "received_federation_placed_ref_work": 63578.400000000016,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 14870.025260000002,
+        "supplied_federation_placed_ref_work": 14870.025260000002
+      },
+      "gemeenten/kritiek": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 0.0,
+        "external_placement_estimate_eur": 0.0,
+        "federation_payable_placement_estimate_eur": 0.0,
+        "federation_receivable_placement_estimate_eur": 0.0,
+        "placed_destination_model_ref_work": 0.0,
+        "placed_original_ref_work": 0.0,
+        "received_federation_completed_ref_work": 0.0,
+        "received_federation_placed_ref_work": 0.0,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 0.0,
+        "supplied_federation_placed_ref_work": 0.0
+      },
+      "ministerie/batch": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 58200.0,
+        "external_placement_estimate_eur": 3.049999999999997,
+        "federation_payable_placement_estimate_eur": 0.9239999999999998,
+        "federation_receivable_placement_estimate_eur": 0.0,
+        "placed_destination_model_ref_work": 58200.0,
+        "placed_original_ref_work": 58200.0,
+        "received_federation_completed_ref_work": 3300.0,
+        "received_federation_placed_ref_work": 3300.0,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 0.0,
+        "supplied_federation_placed_ref_work": 0.0
+      },
+      "ministerie/interactief": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 140887.01500000007,
+        "external_placement_estimate_eur": 0.0,
+        "federation_payable_placement_estimate_eur": 0.0,
+        "federation_receivable_placement_estimate_eur": 60.367529786666545,
+        "placed_destination_model_ref_work": 140887.01500000007,
+        "placed_original_ref_work": 140887.01500000007,
+        "received_federation_completed_ref_work": 0.0,
+        "received_federation_placed_ref_work": 0.0,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 90551.29468000002,
+        "supplied_federation_placed_ref_work": 90551.29468000002
+      },
+      "ministerie/kritiek": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 66.0,
+        "external_placement_estimate_eur": 0.0,
+        "federation_payable_placement_estimate_eur": 0.0,
+        "federation_receivable_placement_estimate_eur": 0.0,
+        "placed_destination_model_ref_work": 66.0,
+        "placed_original_ref_work": 66.0,
+        "received_federation_completed_ref_work": 0.0,
+        "received_federation_placed_ref_work": 0.0,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 0.0,
+        "supplied_federation_placed_ref_work": 0.0
+      },
+      "provincie/batch": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 34500.00000000001,
+        "external_placement_estimate_eur": 20.70000000000004,
+        "federation_payable_placement_estimate_eur": 0.0,
+        "federation_receivable_placement_estimate_eur": 0.5199994799999998,
+        "placed_destination_model_ref_work": 34500.00000000001,
+        "placed_original_ref_work": 34500.00000000001,
+        "received_federation_completed_ref_work": 0.0,
+        "received_federation_placed_ref_work": 0.0,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 1199.9987999999998,
+        "supplied_federation_placed_ref_work": 1199.9987999999998
+      },
+      "provincie/interactief": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 79415.62500000007,
+        "external_placement_estimate_eur": 0.0,
+        "federation_payable_placement_estimate_eur": 0.0,
+        "federation_receivable_placement_estimate_eur": 39.678637411111126,
+        "placed_destination_model_ref_work": 79415.62500000007,
+        "placed_original_ref_work": 79415.62500000007,
+        "received_federation_completed_ref_work": 0.0,
+        "received_federation_placed_ref_work": 0.0,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 54939.65179999997,
+        "supplied_federation_placed_ref_work": 54939.65179999997
+      },
+      "provincie/kritiek": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 5727.000000000003,
+        "external_placement_estimate_eur": 0.0,
+        "federation_payable_placement_estimate_eur": 4.008900000000002,
+        "federation_receivable_placement_estimate_eur": 0.0,
+        "placed_destination_model_ref_work": 5727.000000000003,
+        "placed_original_ref_work": 5727.000000000003,
+        "received_federation_completed_ref_work": 5727.000000000003,
+        "received_federation_placed_ref_work": 5727.000000000003,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 0.0,
+        "supplied_federation_placed_ref_work": 0.0
+      },
+      "uitvoering/batch": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 87000.00000000025,
+        "external_placement_estimate_eur": 0.0,
+        "federation_payable_placement_estimate_eur": 0.0,
+        "federation_receivable_placement_estimate_eur": 1.8479990759999998,
+        "placed_destination_model_ref_work": 87000.00000000025,
+        "placed_original_ref_work": 87000.00000000025,
+        "received_federation_completed_ref_work": 0.0,
+        "received_federation_placed_ref_work": 0.0,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 6599.996700000002,
+        "supplied_federation_placed_ref_work": 6599.996700000002
+      },
+      "uitvoering/interactief": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 1063617.8219999988,
+        "external_placement_estimate_eur": 110.78610126000005,
+        "federation_payable_placement_estimate_eur": 74.51083573333327,
+        "federation_receivable_placement_estimate_eur": 3.7145919999999992,
+        "placed_destination_model_ref_work": 1063617.8219999988,
+        "placed_original_ref_work": 1063617.8219999988,
+        "received_federation_completed_ref_work": 104742.41174,
+        "received_federation_placed_ref_work": 104742.41174,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 7959.839999999998,
+        "supplied_federation_placed_ref_work": 7959.839999999998
+      },
+      "uitvoering/kritiek": {
+        "actual_external_cost_eur": null,
+        "completed_destination_model_ref_work": 0.0,
+        "external_placement_estimate_eur": 0.0,
+        "federation_payable_placement_estimate_eur": 0.0,
+        "federation_receivable_placement_estimate_eur": 4.008900000000002,
+        "placed_destination_model_ref_work": 0.0,
+        "placed_original_ref_work": 0.0,
+        "received_federation_completed_ref_work": 0.0,
+        "received_federation_placed_ref_work": 0.0,
+        "settled_eur": null,
+        "supplied_federation_completed_ref_work": 5727.000000000003,
+        "supplied_federation_placed_ref_work": 5727.000000000003
+      }
+    },
+    "source": "simulator placement ledger"
+  },
+  "request_counts_sha256": "4025a0022e3fa8a0eb1651efb3ad2953d38204c5c52f317a0a6cb8c31fe7e227",
+  "run_id": "ae835c1ea2da-drukke-dag-coordinated",
+  "scenario": "drukke-dag",
+  "schema_version": "0.1.0",
+  "status": "evaluated"
+}

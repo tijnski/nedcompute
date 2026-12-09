@@ -1,6 +1,25 @@
 # OneGov Inference Network | Fair capacity sharing
 
-**Private hackathon development, 9 December 2026.** This branch provides a locally tested evaluation and governance contribution on top of the official starter. It does not claim combined integration, live GreenPT execution or a physical GPU saving. All organisations, demand, capacities, model coefficients and simulation tariffs are fictitious.
+**Private hackathon integration, 9 December 2026.** The combined development branch includes the fair-share scheduler, strict mock runtime with GreenPT EU adapter, dashboard, evaluation, and standalone distributed-trust and hybrid post-quantum modules. All organisations, demand, capacities, model coefficients and simulation tariffs are fictitious.
+
+## Current combined qualification (read first for the techscan)
+
+Executed code revision `ae835c1ea2da00fd853b18f494ed64e673b9b638`: **225 tooling tests and 17 trust tests passed locally, no skips; nine simulation reports verified; actual mock runtime connected to the dashboard in Chromium**. The planner and receiver use policy 0.2 and attributed capacity metadata. See [combined evidence, commands and limitations](evidence/integration/ae835c1/README.md), [comparison JSON](evidence/integration/ae835c1/scenarios/comparison.json) and [browser preflight](evidence/integration/ae835c1/browser/preflight.log).
+
+| Scenario | Naive | Coordinated | Fair-share |
+|---|---:|---:|---:|
+| werkdag | 100.00% | 100.00% | 100.00% |
+| drukke-dag | 53.28% | 51.71% | 49.98% |
+| storing-ministerie | 99.19% | 98.99% | 97.10% |
+
+All-offered on-time reference work, same-input policy 0.2 comparisons. These are simulation metrics, not physical GPU savings. Fair-share protects capacity at a cost under peak demand. The evaluator's full native attempt-history reconciliation remains pending.
+
+- [Strict runtime and GreenPT EU adapter](submissions/fairshare/runtime/README.md): implemented, mock/transport-double tested; real provider inference not verified. Local policy defaults are now aligned with `data/policy.yaml` in the combined revision.
+- [Dashboard](submissions/fairshare/dashboard/README.md): implemented and exercised against actual strict mock gateways.
+- [Distributed trust](submissions/fairshare/trust/README.md) and [post-quantum module](submissions/fairshare/post_quantum/README.md): standalone synthetic tests passed on combined checkout, not yet enforced in gateway transport or live settlement.
+- Hosted CI remains blocked; Google Cloud runner registration pending access to the existing controller. Main remains unchanged while [integration PR #1](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1) is under review.
+
+The remaining sections below preserve the earlier agent-4 baseline and design rationale. Their branch-specific status and policy-0.1 results refer to the historical evaluator revision, not the current combined qualification above.
 
 ## Problem and solution
 
