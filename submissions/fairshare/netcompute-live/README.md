@@ -13,7 +13,7 @@ export PYTHONPATH="$PWD/tooling:$PWD"
 .venv-secure/bin/python -m inferentienet.netcompute
 ```
 
-The command builds the pinned prover (Go 1.26.8 or newer on `PATH`), prepares the circuit, starts four secure mock gateways and two ledgers with four validator processes each, and opens `http://127.0.0.1:<port>/demo`. The first start takes about a minute for the 64-row circuit setup. Pass `--artifacts <directory>` to keep and reuse the setup, so that later starts take a few seconds. Stop any other demo first.
+The command builds the pinned prover (Go 1.26.8 or newer on `PATH`), prepares the circuit, starts four secure mock gateways and two ledgers with four validator processes each, and opens `http://127.0.0.1:<port>/demo`. The first start takes about 25 seconds on the development machine (M3 Pro), most of it the 64-row circuit setup. Pass `--artifacts <directory>` to keep and reuse the setup, about 110 MB; later starts then take a few seconds. Stop any other demo first.
 
 | Option | Meaning |
 |---|---|

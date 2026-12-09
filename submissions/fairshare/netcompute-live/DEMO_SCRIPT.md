@@ -4,7 +4,7 @@ Draaiboek voor een juryronde met de [live-demo](README.md). Alles op het scherm 
 
 ## Voorbereiding
 
-Start de demo ruim voor de presentatie en laat het venster open staan. De eerste start bouwt de bewijssleutels en duurt ongeveer een minuut; met `--artifacts` gaat elke volgende start in enkele seconden.
+Start de demo ruim voor de presentatie en laat het venster open staan. De eerste start bouwt de bewijssleutels en duurt op de ontwikkelmachine ongeveer een halve minuut; met `--artifacts` gaat elke volgende start in enkele seconden.
 
 ```bash
 export PYTHONPATH="$PWD/tooling:$PWD"
