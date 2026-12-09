@@ -126,3 +126,19 @@ Read-only fetched Agent 2 branch at c0464df and Agent 4 branch at ce12e01. Archi
 **Agent 4 / integrator:** the current evaluator adapter reconstructs one final observation per legacy Record. The scheduler now exports native cumulative observations in `SimResult.attempts` and immutable offered rows in `SimResult.offered`; use those observations in the final evaluator instead of silently reconstructing a retry history. Keep its original request-count sidecar and compare original manifest IDs and quantities. A deferred attempt is rejected but the logical offered workload may remain pending; use the final remaining outcome to distinguish unresolved demand from final refusal. No evaluator source changes are made here.
 
 Final combined validation, production configuration and real GreenPT remain integrator/Agent 2 tasks. No merges, provider spend, or visibility changes.
+
+### Follow-up scenario export: completed after RDC approval
+
+All five previously pending CLI comparison commands completed with exit 0. Evidence was generated on clean revision `129b5a584c5c123446b10728ef9568a85baccca0` (only the worklog differs from executed code revision a192d4e). The initial verification script expected a192d4e and therefore stopped on the changed documentation commit hash; it was corrected to check the actual manifest revision. Subsequent read-only verification passed: 15/15 clean-revision manifests, identical offered JSONL SHA-256 per scenario across modes, and exact equality of all 10 prior naive/coordinated summaries.
+
+| Scenario | Naive | Coordinated | Fair-share (hardened) |
+|---|---:|---:|---:|
+| werkdag | 100.000% | 100.000% | 100.000% |
+| drukke-dag | 53.281% | 51.710% | 49.977% |
+| storing-ministerie | 99.189% | 98.987% | 97.095% |
+| piek-uitvoering | 59.713% | 51.585% | 49.847% |
+| netcongestie | 100.000% | 99.048% | 94.616% |
+
+In storing-ministerie, fair-share improves from 95.771% at 3141166 to 97.095% after hardening (5,738 on-time chunks, 130 late, 386 deferred at least once, mean slot-relative delay 103.6 s). Other scenarios retain their earlier reported metrics. No remaining chunks at the end of these drained runs. All metrics are simulated, and fair-share still has lower on-time shares than the existing modes in stressed scenarios.
+
+Actual local exports: `/tmp/onegov-agent1-review-results/<scenario>/` on MacBook, including manifests, offered/attempt JSONL, CSV and summary files; not committed because evaluation evidence is Agent 4 ownership. Reproduce from tooling/ with the previously documented `python -m inferentienet.simulate --scenario SCENARIO --compare --out OUTPUT --json`. No source code change in this evidence update, no merge or provider spend.
