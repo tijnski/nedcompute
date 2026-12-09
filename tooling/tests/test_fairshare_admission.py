@@ -319,3 +319,52 @@ def test_dispatch_ties_deterministic_by_deadline_and_stable_identity():
     s = queued_snapshot([a, b])
     assert select_next([a, b], s, policy()) == b.attempt_id
     assert select_next([b, a], s, policy()) == b.attempt_id
+
+
+def test_multiple_borrowers_cannot_double_count_the_same_idle_share():
+    p = policy(local_reserved_work_units=0, critical_reserved_work_units=0)
+    # Each organisation owns 25 units. A and B have already borrowed 12 + 13
+    # from the idle owner. C has queued demand and has used just 5 of its 25.
+    s = snapshot(
+        {A: {TIER: 37}, B: {TIER: 38}, C: {TIER: 5}},
+        pending_by_org_tier={C: {TIER: 5}},
+        queued_requests=1,
+    )
+    before = deepcopy(s)
+    denied(request(A, 1), s, p, "fair_share_wait")
+    denied(request(B, 1), s, p, "fair_share_wait")
+    assert check_admission(request(C, 20), s, p).allowed
+    assert s == before
+
+
+def test_multiple_borrowers_can_use_the_remaining_idle_share():
+    p = policy(local_reserved_work_units=0, critical_reserved_work_units=0)
+    s = snapshot(
+        {A: {TIER: 35}, B: {TIER: 35}, C: {TIER: 5}},
+        pending_by_org_tier={C: {TIER: 5}},
+        queued_requests=1,
+    )
+    assert check_admission(request(A, 5), s, p).borrowed
+    denied(request(A, 6), s, p, "fair_share_wait")
+
+
+def test_dispatch_does_not_select_an_already_running_attempt():
+    a, b = request(A, 10, tier="kritiek"), request(B, 5)
+    s = queued_snapshot(
+        [b], running={A: {"kritiek": 10}},
+    )
+    s = replace(s, seen_attempt_ids=frozenset({a.attempt_id, b.attempt_id}))
+    assert select_next([a, b], s, policy()) == b.attempt_id
+    assert select_next([a], s, policy()) is None
+
+
+def test_positive_work_at_a_full_cap_cannot_round_down_to_zero():
+    p = policy(local_reserved_work_units=0, critical_reserved_work_units=0)
+    s = snapshot({A: {TIER: 100}})
+    denied(request(B, 1e-20), s, p, "capacity_exhausted")
+
+
+def test_positive_work_cannot_round_away_at_protection_boundaries():
+    p = policy()
+    denied(request(B, 1e-20, tier="kritiek"), snapshot({A: {TIER: 80}}), p, "local_protection")
+    denied(request(OWNER, 1e-20), snapshot({OWNER: {TIER: 90}}), p, "critical_reserve")

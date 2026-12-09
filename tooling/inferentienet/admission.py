@@ -173,16 +173,18 @@ def check_admission(
     if s.queued_requests >= p.max_queue_requests:
         return _deny("queue_full")
     reserved = s.reserved_by_org_tier
-    if max(s.outstanding_work_units, _total(reserved)) + work > s.capacity_work_units:
+    # Compare against remaining headroom, not rounded used + requested.
+    # A positive sub-ULP request must never fit into a completely full bound.
+    if work > s.capacity_work_units - max(s.outstanding_work_units, _total(reserved)):
         return _deny("capacity_exhausted")
     if r.origin_org != r.receiver_org:
         external = sum(_total(reserved, org) for org in p.org_weights if org != r.receiver_org)
-        if external + work > s.capacity_work_units - p.local_reserved_work_units:
+        if work > (s.capacity_work_units - p.local_reserved_work_units) - external:
             return _deny("local_protection")
     if r.tier != "kritiek":
         noncritical = sum(v for tiers in reserved.values() for tier, v in tiers.items()
                           if tier != "kritiek")
-        if noncritical + work > s.capacity_work_units - p.critical_reserved_work_units:
+        if work > (s.capacity_work_units - p.critical_reserved_work_units) - noncritical:
             return _deny("critical_reserve")
 
     charge = _served(s, p, r.origin_org) + _total(reserved, r.origin_org)
@@ -190,8 +192,8 @@ def check_admission(
     # The receiver's protected headroom remains usable even after its fairness charge
     # exceeds its window entitlement. Other limits still apply.
     protected_local = (r.origin_org == r.receiver_org
-                       and _total(reserved, r.origin_org) + work <= p.local_reserved_work_units)
-    borrowed = charge + work > entitlement and not protected_local
+                       and work <= p.local_reserved_work_units - _total(reserved, r.origin_org))
+    borrowed = work > entitlement - charge and not protected_local
     if borrowed:
         if not p.borrow_idle:
             return _deny("fair_share_wait")
@@ -200,12 +202,17 @@ def check_admission(
         # under-entitled, spare outstanding capacity remains work-conserving:
         # cumulative served work is a fairness charge, not a second hard cap.
         idle_pool = 0.0
+        # The pool is shared across all borrowers, not a separate allowance
+        # for every member. Include existing excess charges before allocating
+        # more of the pool; do not revoke anything already reserved.
+        total_overage = max(0.0, work - (entitlement - charge))
         under_entitled_demand = False
         for org in sorted(p.org_weights):
             if org == r.origin_org:
                 continue
             other_charge = _served(s, p, org) + _total(reserved, org)
             other_entitlement = _entitlement(s, p, org, r.receiver_org)
+            total_overage += max(0.0, other_charge - other_entitlement)
             demand = sum(s.pending_by_org_tier.get(org, {}).get(tier, 0.0)
                          for tier in p.tier_order[:p.tier_order.index(r.tier) + 1])
             if demand > 0:
@@ -214,7 +221,7 @@ def check_admission(
                 # The receiver's protected local reserve is never lendable.
                 floor = p.local_reserved_work_units if org == r.receiver_org else 0.0
                 idle_pool += max(0.0, other_entitlement - max(other_charge, floor))
-        if under_entitled_demand and charge + work - entitlement > idle_pool:
+        if under_entitled_demand and total_overage > idle_pool:
             return _deny("fair_share_wait")
     return AdmissionDecision(True, "accepted", work, borrowed)
 
@@ -225,7 +232,8 @@ def select_next(
     """Select a registered queued attempt; do not check or reserve capacity twice.
 
     Service + running/ambiguous reservations count toward charge. The queued portion
-    is subtracted (pending demand may also contain work not yet reserved).
+    is subtracted. Unlike an admission snapshot, a dispatch snapshot must contain
+    only accepted queued demand in pending_by_org_tier, not speculative offers.
     """
     s, p = snapshot, policy
     if not candidates or not _policy_valid(p) or not _snapshot_valid(s, p) or s.queued_requests == 0:
@@ -244,6 +252,7 @@ def select_next(
         and r.attempt_id in s.seen_attempt_ids
         and (r.deadline is None or r.deadline > s.now)
         and r.reserved_work_units <= s.reserved_by_org_tier.get(r.origin_org, {}).get(r.tier, 0)
+        and r.reserved_work_units <= s.pending_by_org_tier.get(r.origin_org, {}).get(r.tier, 0)
     ]
     if not eligible:
         return None
