@@ -81,6 +81,8 @@ def test_all_original_work_reconciles_including_rejected_deferred_failed_cancell
     assert report["status"] == "evaluated"
     assert report["metrics"]["offered_chunks"] == 8
     assert report["metrics"]["offered_requests"] == 16
+    assert report["metrics"]["buckets"]["on_time"]["requests"] == 2
+    assert report["metrics"]["buckets"]["unknown"]["requests"] == 4
     assert report["metrics"]["offered_ref_work"] == 80
     assert report["metrics"]["on_time_share"] == 0.125
     for name in ("on_time", "late", "rejected", "failed", "cancelled", "remaining"):
@@ -216,3 +218,9 @@ def test_invalid_sidecar_and_cost_missing_do_not_become_zero_actual_cost():
     assert report["metrics"]["attempt_cost_eur"] is None
     assert report["metrics"]["attempts_missing_cost"] == 1
     assert evaluate([original()], [event()], remaining_without_attempt={"a"})["status"] == "inconsistent"
+
+
+def test_completion_conflict_across_missing_timing_observation():
+    report = evaluate([original()], [event(), event(seq=1, on_time=None), event(seq=2, on_time=False)])
+    assert report["status"] == "inconsistent"
+    assert bucket(report, "unknown") == 10

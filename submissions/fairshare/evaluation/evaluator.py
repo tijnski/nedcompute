@@ -144,7 +144,7 @@ def _new_group() -> dict:
         "offered_chunks": 0,
         "offered_requests": 0,
         "offered_ref_work": 0.0,
-        "buckets": {key: {"chunks": 0, "original_ref_work": 0.0} for key in BUCKETS},
+        "buckets": {key: {"chunks": 0, "requests": 0, "original_ref_work": 0.0} for key in BUCKETS},
         "confirmed_completed_original_ref_work": 0.0,
         "observed_placed_original_ref_work": 0.0,
         "observed_reserved_original_ref_work": 0.0,
@@ -152,6 +152,7 @@ def _new_group() -> dict:
         "supplied_completed_attempt_ref_work": 0.0,
         "completed_attempt_ref_work_at_unknown_provider": 0.0,
         "known_attempt_cost_eur": 0.0,
+        "attempts_with_known_cost": 0,
         "attempts_missing_cost": 0,
         "observed_attempts": 0,
     }
@@ -162,6 +163,10 @@ def _finish_group(group: dict, invalid: bool) -> None:
     summed = sum(row["original_ref_work"] for row in group["buckets"].values())
     if not equal(total, summed):
         raise AssertionError("original work does not reconcile")
+    if group["offered_requests"] is not None:
+        assert sum(row["requests"] for row in group["buckets"].values()) == group["offered_requests"]
+    if not group["attempts_with_known_cost"]:
+        group["known_attempt_cost_eur"] = None
     numerator = group["buckets"]["on_time"]["original_ref_work"]
     group["on_time_completed_original_ref_work"] = numerator
     group["on_time_share"] = min(1.0, numerator / total) if total and not invalid else None
@@ -252,6 +257,7 @@ def evaluate(
             last_sequence = max(last_sequence, seq)
             seqs[seq] = event
         previous = None
+        known_timing = {}
         high_water = 0.0
         for event in sorted(seqs.values(), key=lambda e: e["event_sequence"]):
             state, work = event["state"], event["completed_ref_work"]
@@ -259,6 +265,12 @@ def evaluate(
                 if work < high_water and not equal(work, high_water):
                     issue(f"cumulative completed work decreased for attempt {aid}", wid)
                 high_water = max(high_water, work)
+            if state == "completed":
+                for field in ("completed_at", "on_time"):
+                    if event[field] is not None:
+                        if field in known_timing and known_timing[field] != event[field]:
+                            issue(f"conflicting completion timing for attempt {aid}", wid)
+                        known_timing[field] = event[field]
             if previous is not None:
                 old = previous["state"]
                 if old in TERMINAL and state != old:
@@ -267,11 +279,6 @@ def evaluate(
                     issue(f"lifecycle regressed for attempt {aid}", wid)
                 if old == "unknown" and state in ORDER:
                     issue(f"unknown attempt silently returned to dispatch for {aid}", wid)
-                if old == "completed" and state == "completed":
-                    for field in ("completed_at", "on_time"):
-                        if previous[field] is not None and event[field] is not None:
-                            if previous[field] != event[field]:
-                                issue(f"conflicting completion timing for attempt {aid}", wid)
                 if state == "rejected" and old != "rejected":
                     issue(f"rejection after reservation/dispatch for attempt {aid}", wid)
             previous = event
@@ -358,8 +365,13 @@ def evaluate(
                     group["offered_requests"] + count if type(count) is int and count > 0 else None
                 )
             group["offered_ref_work"] += amount
-            group["buckets"][bucket]["chunks"] += 1
-            group["buckets"][bucket]["original_ref_work"] += amount
+            outcome = group["buckets"][bucket]
+            outcome["chunks"] += 1
+            if outcome["requests"] is not None:
+                outcome["requests"] = (
+                    outcome["requests"] + count if type(count) is int and count > 0 else None
+                )
+            outcome["original_ref_work"] += amount
             if full and wid not in invalid:
                 group["confirmed_completed_original_ref_work"] += amount
             if wid in observed_placed:
@@ -371,6 +383,7 @@ def evaluate(
                 cost = costs.get(event["attempt_id"])
                 if cost is not None and number(cost):
                     group["known_attempt_cost_eur"] += cost
+                    group["attempts_with_known_cost"] += 1
                 else:
                     group["attempts_missing_cost"] += 1
         if wid not in invalid:
