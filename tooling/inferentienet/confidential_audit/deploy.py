@@ -129,6 +129,7 @@ def install(
     orgs=None,
     content=None,
     retention_s=None,
+    sink_factory=AuditSink,
     **options,
 ):
     """Attach one audit pipeline per organisation to the runtime registry and the audit ledger."""
@@ -162,7 +163,7 @@ def install(
         intake = Intake(org=org, vault=vault, clock=clock, content=(content or {}).get(org))
         intakes.append(intake)
         result[org] = [vault, registrar, intake]
-    sink = AuditSink(state.registry, intakes)
+    sink = sink_factory(state.registry, intakes)
     for org, (vault, registrar, intake) in result.items():
         pipeline = Pipeline(
             org=org,

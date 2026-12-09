@@ -182,7 +182,7 @@ def portal_configuration(source, market=None, audit=None):
     return {"source": source, "profile": profile, "capabilities": {"market": market_cap, "audit": audit_cap}}
 
 
-def make_handler(source, endpoint, evaluation=None, security=None, *, market=None, audit=None):
+def make_handler(source, endpoint, evaluation=None, security=None, *, market=None, audit=None, inference=None):
     import audit_view
     import market_view
 
@@ -263,6 +263,8 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                     self.send_bytes(200, reports[name][0], "application/json; charset=utf-8")
                 else:
                     self.send_bytes(200, reports[name][1], "text/html; charset=utf-8")
+            elif inference is not None and inference.get(self, config):
+                return
             elif self.path == "/api/snapshot":
                 try:
                     snap = load_snapshot(source, endpoint)
@@ -282,6 +284,8 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                 self.send_bytes(200, (ROOT / name).read_bytes(), kind + "; charset=utf-8")
 
         def do_POST(self):
+            if inference is not None and inference.post(self):
+                return
             self.json(405, {"error": "Dashboard is uitsluitend lezend"})
         do_PUT = do_PATCH = do_DELETE = do_POST
 

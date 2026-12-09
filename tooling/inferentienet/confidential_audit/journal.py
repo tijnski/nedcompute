@@ -338,6 +338,8 @@ class Registrar:
         now = self.clock()
         if kind == "intent":
             deadline = body["at"] + self.retention_s
+            if body["content"]:
+                deadline = min(deadline, body["content"]["deadline"])
             with self.tx() as db:
                 if deadline <= now:
                     # The retention clock started at intent and has already run out. Nothing is

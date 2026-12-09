@@ -1,0 +1,85 @@
+const form = document.querySelector("#gateway-form");
+const notice = document.querySelector("#gateway-notice");
+const summary = document.querySelector("#gateway-summary");
+const detail = document.querySelector("#gateway-detail");
+const credential = document.querySelector("#gateway-token");
+
+function clearResults() {
+  summary.replaceChildren();
+  detail.textContent = "";
+  detail.hidden = true;
+}
+
+function facts(entries) {
+  for (const [label, value] of entries) {
+    const term = document.createElement("dt");
+    const definition = document.createElement("dd");
+    term.textContent = label;
+    definition.textContent = String(value);
+    summary.append(term, definition);
+  }
+}
+
+credential.addEventListener("input", clearResults);
+window.addEventListener("pagehide", () => {
+  credential.value = "";
+  clearResults();
+});
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  clearResults();
+  const action = event.submitter?.value ?? "status";
+  const receipt = document.querySelector("#gateway-receipt").value.trim();
+  if (action !== "status" && !/^rec_[0-9a-f-]{36}$/.test(receipt)) {
+    notice.textContent = "Vul een geldig bewijsnummer in.";
+    return;
+  }
+  const supplied = credential.value;
+  credential.value = "";
+  notice.textContent = "Gegevens ophalen…";
+  const root = "/api/gateway/v1";
+  const path = action === "status" ? root + "/status" : root + "/receipts/" + receipt;
+  try {
+    const response = await fetch(action === "content" ? path + "/content" : path, {
+      method: action === "content" ? "POST" : "GET",
+      cache: "no-store",
+      headers: {Authorization: "Bearer " + supplied},
+    });
+    if (!response.ok) {
+      notice.textContent = "Gegevens niet beschikbaar of toegang geweigerd.";
+      return;
+    }
+    const data = await response.json();
+    if (action === "status") {
+      facts([
+        ["Organisatie", data.organisation_id],
+        ["In behandeling", data.active_and_retained.pending ?? 0],
+        ["Afgerond en bewaard", data.active_and_retained.completed ?? 0],
+        ["Auditgebeurtenissen geregistreerd", data.audit.registered_events],
+        ["Auditgebeurtenissen bewezen", data.audit.proven_events],
+        ["Auditgebeurtenissen zonder bewijs", data.audit.unproven_events],
+        ["Versleutelde objecten in de kluis", data.audit.vault.retained],
+        ["Objecten in afwachting van verwijdering", data.audit.vault.purge_pending],
+        ["Mislukte verwijderingen", data.audit.vault.purge_failed],
+        ["Financiële verrekening", "Niet beschikbaar"],
+      ]);
+    } else if (action === "receipt") {
+      const result = data.audit.at(-1)?.status;
+      facts([
+        ["Bewijsnummer", receipt],
+        ["Grootboekbewijs", result?.proof_verified ? "Geverifieerd" : "Nog niet geverifieerd"],
+        ["Opname in broncommitment", result?.inclusion === "recomputed_source_commitment_matches"
+          ? "Opnieuw berekend en komt overeen" : "Niet bevestigd"],
+      ]);
+      detail.textContent = data.receipt;
+      detail.hidden = false;
+    } else {
+      detail.textContent = JSON.stringify({invoer: data.request, uitvoer: data.result}, null, 2);
+      detail.hidden = false;
+    }
+    notice.textContent = "Gegevens opgehaald.";
+  } catch {
+    notice.textContent = "De gateway kon niet worden bereikt.";
+  }
+});

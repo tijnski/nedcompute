@@ -1,0 +1,303 @@
+"""Mandatory capture at the existing secure runtime's transactional audit seam."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+import sqlite3
+import time
+from contextvars import ContextVar
+
+from ..confidential_audit.journal import idempotency
+from ..confidential_audit.outbox import SALT, AuditSink, metering
+from ..post_quantum.signing import Rejected, verify_signature
+from .protocol import completion, frames, pack
+
+CURRENT = ContextVar("openai_audited_work", default=None)
+PURPOSE = "mandatory_inference"
+PROFILE = "nedcompute-mvia-receipt-v1"
+AUDIENCE = "nedcompute/mvia/"
+
+
+def salted(value):
+    return secrets.token_bytes(SALT) + pack(value)
+
+
+def hash_blob(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def content_commitment(input_hash, output_hash):
+    # Identical to Registrar.normalize's existing content manifest.
+    return hash_blob(
+        pack(
+            {
+                "schema": "onegov-audit-content/v1",
+                "purpose": PURPOSE,
+                "request_sha256": input_hash,
+                "result_sha256": output_hash,
+            }
+        )
+    )
+
+
+def verify_receipt(wire, public_key, network):
+    signed = verify_signature(
+        wire,
+        public_key,
+        expected_kind="inference_receipt",
+        expected_issuer=public_key.organisation,
+        expected_audience=AUDIENCE + network,
+    )
+    payload = signed["payload"]
+    if (
+        payload.get("schema") != PROFILE
+        or payload.get("receipt_id") != signed["message_id"]
+        or payload.get("organisation_id") != signed["issuer"]
+    ):
+        raise Rejected("invalid_mvia_receipt")
+    return payload
+
+
+class MandatorySink(AuditSink):
+    discard_receiver_payloads = True
+
+    def __init__(self, registry, intakes):
+        super().__init__(registry, intakes)
+        with registry._transaction() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS mvia_jobs (
+                org TEXT NOT NULL, attempt TEXT NOT NULL, replay TEXT, grp TEXT NOT NULL,
+                request TEXT NOT NULL, result TEXT, signed TEXT, state TEXT NOT NULL,
+                observed INTEGER NOT NULL, deadline INTEGER NOT NULL,
+                PRIMARY KEY (org, attempt), UNIQUE (org, replay))""")
+
+    def stage_request(self, origin, parsed):
+        intake = self.intakes.get(origin)
+        current = CURRENT.get()
+        if intake is None or current is None or current[0].request_id != parsed[-1]:
+            raise Rejected("mandatory_audit_context_required")
+        work, _ = current
+        reason = intake.unavailable() if intake.unavailable else "audit_health_unknown"
+        if reason:
+            intake.refuse(reason)
+        group = secrets.token_hex(16)
+        with self.registry._transaction() as db:
+            db.execute("INSERT INTO audit_staged VALUES (?,?,?)", (group, origin, intake.clock()))
+        raw = salted(
+            {
+                "original_request": work.original,
+                "original_json": work.original_json,
+                "effective_messages": parsed[3],
+                "effective_max_tokens": parsed[5],
+                "transformations": ["developer_to_system"]
+                if any(message["role"] == "developer" for message in work.original["messages"])
+                else [],
+                "context": work.context,
+            }
+        )
+        item = intake.vault.put(
+            "content", raw, group=group, aad={"part": "request"}, retention_s=work.retention_s
+        )
+        if item.state != "retained":
+            intake.refuse("input_not_retained")
+        return {
+            "group": group,
+            "content": {
+                "purpose": PURPOSE,
+                "request": item.item_id,
+                "request_sha256": hash_blob(raw),
+                "first_persisted_at": item.first_persisted_at,
+                "deadline": item.deadline,
+            },
+        }
+
+    def intent(self, db, origin, job, attempt, workload, staged):
+        current = CURRENT.get()
+        if origin not in self.intakes or not staged or current is None or current[0].request_id != attempt:
+            raise Rejected("mandatory_audit_intent_required")
+        content = staged["content"]
+        try:
+            db.execute(
+                "INSERT INTO mvia_jobs VALUES (?,?,?,?,?,NULL,NULL,'pending',?,?)",
+                (
+                    origin,
+                    attempt,
+                    current[1],
+                    staged["group"],
+                    content["request"],
+                    content["first_persisted_at"],
+                    content["deadline"],
+                ),
+            )
+        except sqlite3.IntegrityError:
+            raise Rejected("duplicate_job_or_attempt") from None
+        super().intent(db, origin, job, attempt, workload, staged)
+
+    def stage_result(self, binding, data):
+        org, attempt = binding["origin"], binding["attempt"]
+        current = CURRENT.get()
+        row = self.lookup(org, attempt)
+        if not current or current[0].request_id != attempt or not row or row["state"] != "pending":
+            raise Rejected("mandatory_output_context_required")
+        work, _ = current
+        response = completion(data)
+        raw = salted(
+            {
+                "provider_response": data,
+                "effective_model": binding["model"],
+                "provider": binding["site"],
+                "provider_organisation": binding["executor"],
+                "response": response,
+                "sse": frames(response, work.include_usage) if work.stream else [],
+                "terminated_sse": work.stream,  # planned framing; no claim that the client received it
+            }
+        )
+        intake = self.intakes[org]
+        item = intake.vault.put(
+            "content",
+            raw,
+            group=row["grp"],
+            aad={"part": "result"},
+            first_persisted_at=row["observed"],
+            source_deadline=row["deadline"],
+        )
+        if item.state != "retained":
+            intake.refuse("output_not_retained")
+        return {
+            "metering": metering(data),
+            "content": {"result": item.item_id, "result_sha256": hash_blob(raw)},
+        }
+
+    def receipt(self, db, payload, leaf, accepted_at, staged):
+        if not staged or not staged["content"]:
+            raise Rejected("audit_result_required")
+        updated = db.execute(
+            "UPDATE mvia_jobs SET result=?,state='completed',observed=? "
+            "WHERE org=? AND attempt=? AND state='pending'",
+            (staged["content"]["result"], accepted_at, payload["origin"], payload["attempt"]),
+        ).rowcount
+        if updated != 1:
+            raise Rejected("mvia_intent_required")
+        super().receipt(db, payload, leaf, accepted_at, staged)
+
+    def outcome(self, db, origin, attempt, state, routing=None):
+        db.execute(
+            "UPDATE mvia_jobs SET state=?,observed=? WHERE org=? AND attempt=? AND state='pending'",
+            (state, self.intakes[origin].clock(), origin, attempt),
+        )
+        super().outcome(db, origin, attempt, state, routing)
+
+    def lookup(self, org, key, *, replay=False):
+        column = "replay" if replay else "attempt"
+        with self.registry._transaction() as db:
+            row = db.execute(
+                f"SELECT * FROM mvia_jobs WHERE org=? AND {column}=? AND deadline>?",
+                (org, key, self.intakes[org].clock()),
+            )
+            data = row.fetchone()
+            return dict(zip((field[0] for field in row.description), data, strict=True)) if data else None
+
+    def recover(self, org):
+        """Start under the existing exclusive runtime lock. Never redispatch an interrupted job."""
+        clock = self.intakes[org].clock
+        with self.registry._transaction() as db:
+            attempts = db.execute(
+                "SELECT attempt FROM mvia_jobs WHERE org=? AND state='pending' AND deadline>?",
+                (org, clock()),
+            ).fetchall()
+            for (attempt,) in attempts:
+                self.outcome(db, org, attempt, "unknown")
+        return len(attempts)
+
+    def prune(self, org):
+        with self.registry._transaction() as db:
+            db.execute("PRAGMA secure_delete=ON")
+            return db.execute(
+                "DELETE FROM mvia_jobs WHERE org=? AND deadline<=?",
+                (org, self.intakes[org].clock()),
+            ).rowcount
+
+    def open(self, row, kind):
+        key = row[kind]
+        if key is None:
+            return None, None
+        raw = self.intakes[row["org"]].vault.get(key, purpose="mandatory_audit")
+        return json.loads(raw[SALT:]), hash_blob(raw)
+
+    def finalize(self, row, gateway, *, route=None):
+        if row["state"] == "pending":
+            raise Rejected("audit_outcome_not_recorded")
+        vault = self.intakes[row["org"]].vault
+        if row["signed"]:
+            return vault.get(row["signed"], purpose="receipt_lookup").decode("ascii")
+
+        source, input_hash = self.open(row, "request")
+        result, output_hash = self.open(row, "result")
+        native = result["provider_response"] if result else {}
+        usage = metering(native)
+        context = source["context"]
+        # The encrypted registrar can later compute and prove accounting charges from these
+        # counters. Financial reservation and settlement are separate from audit accounting.
+        payload = {
+            "schema": PROFILE,
+            "receipt_id": "rec_" + row["attempt"],
+            "attempt_id": row["attempt"],
+            **context,
+            "requested_model": source["original_request"]["model"],
+            "selected_model": result["effective_model"] if result else None,
+            "model_version": None,
+            "compute_provider": result["provider"] if result else None,
+            "execution_location": result["provider"] if result else None,  # logical catalogue site
+            "policy_version": gateway.policy_version,
+            "routing": route or {},
+            "request_timestamp": vault.info(row["request"]).first_persisted_at,
+            "completion_timestamp": row["observed"],
+            "queue_latency_ms": native.get("receiver_timing", {}).get("queue_latency_ms"),
+            "inference_latency_ms": native.get("receiver_timing", {}).get("inference_latency_ms"),
+            "latency_source": "receiver_clock" if "receiver_timing" in native else "unavailable",
+            "usage": {
+                "input_tokens": usage.get("in"),
+                "output_tokens": usage.get("out"),
+                "provenance": usage["source"],
+            },
+            "credits_reserved": None,
+            "credits_consumed": None,
+            "tariff": None,
+            "settlement_amount": None,
+            "status": row["state"],
+            "blob_reference": row["grp"],
+            "commitment": content_commitment(input_hash, output_hash),
+            "encryption_profile": "AES-256-GCM-SIV",
+            "key_reference": "vault-item/" + row["request"],
+            "retention_expiry": row["deadline"],
+            "provider_attestation": "native_hybrid_mock_receipt_accepted" if result else "unavailable",
+        }
+        now = int(time.time())
+        wire = gateway.signer.sign(
+            kind="inference_receipt",
+            audience=AUDIENCE + self.registry.network,
+            message_id=payload["receipt_id"],
+            sequence=0,
+            issued_at=now,
+            expires_at=now + 90,
+            payload=payload,
+        )
+        item = vault.put(
+            "receipt",
+            wire,
+            group=row["grp"],
+            aad={"part": "receipt"},
+            first_persisted_at=payload["request_timestamp"],
+            source_deadline=row["deadline"],
+            idempotency_key=idempotency("mvia-receipt", row["attempt"]),
+        )
+        if item.state != "retained":
+            raise Rejected("mvia_receipt_not_retained")
+        with self.registry._transaction() as db:
+            db.execute(
+                "UPDATE mvia_jobs SET signed=? WHERE org=? AND attempt=?",
+                (item.item_id, row["org"], row["attempt"]),
+            )
+        # An interrupted finalisation may return the original idempotent object.
+        return vault.get(item.item_id, purpose="receipt_lookup").decode("ascii")

@@ -25,6 +25,8 @@ def header(current_path, portalconfig=None):
         )
         if available:
             pages.append((path, title))
+    if current_path == "/gateway":
+        pages.append(("/gateway", "Inference-audit"))
     pages.append(BASE_PAGES[-1])  # Keep the About route last, matching the main portal.
     links = "\n      ".join(
         f'<a href="{path}"' + (' aria-current="page"' if path == current_path else "")

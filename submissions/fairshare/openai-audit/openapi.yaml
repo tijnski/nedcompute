@@ -1,0 +1,248 @@
+openapi: 3.1.0
+info:
+  title: NEDcompute audited inference
+  version: 0.1.0
+  description: Bounded text inference on the single-host secure mock profile.
+servers:
+  - url: http://127.0.0.1:8088
+security:
+  - bearer: []
+tags:
+  - name: OpenAI compatibility
+  - name: NEDcompute extensions
+paths:
+  /v1/models:
+    get:
+      operationId: listModels
+      tags: [OpenAI compatibility]
+      summary: Discover eligible chat model identifiers and their audited capabilities
+      responses:
+        '200':
+          description: A capability list for the enrolled application
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [object, data]
+                properties:
+                  object: {const: list}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, object, created, owned_by, nedcompute]
+                      properties:
+                        id: {type: string}
+                        object: {const: model}
+                        created: {type: integer}
+                        owned_by: {type: string}
+                        nedcompute:
+                          type: object
+                          properties:
+                            modalities: {const: [text]}
+                            streaming: {const: buffered}
+                            provenance: {const: secure_mock}
+                            tools: {const: false}
+                            structured_outputs: {const: false}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/chat/completions:
+    post:
+      operationId: createChatCompletion
+      tags: [OpenAI compatibility]
+      summary: Run a fully audited text completion
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          schema: {type: string, minLength: 1, maxLength: 128}
+          description: Scoped to the authenticated organisation, application and principal during retention.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChatRequest'}
+      responses:
+        '200':
+          description: Completion or committed buffered SSE frames ending with data [DONE].
+          headers:
+            x-request-id:
+              schema: {type: string, format: uuid}
+            x-nedcompute-receipt:
+              schema: {type: string}
+            x-nedcompute-provenance:
+              schema: {const: secure_mock}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Completion'}
+            text/event-stream:
+              schema: {type: string}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/network/status:
+    get:
+      operationId: getNetworkStatus
+      tags: [NEDcompute extensions]
+      summary: Read actual retained-job and proof counters for the authenticated organisation
+      responses:
+        '200':
+          description: Organisation-wide administrators and scoped reporting roles only.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [source, organisation_id, active_and_retained, audit, financial_settlement]
+                properties:
+                  source: {const: secure_mock}
+                  organisation_id: {type: string}
+                  active_and_retained: {type: object, additionalProperties: {type: integer}}
+                  audit: {type: object}
+                  financial_settlement: {const: unavailable}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/network/receipts/{receipt_id}:
+    parameters: [{$ref: '#/components/parameters/ReceiptId'}]
+    get:
+      operationId: getInferenceReceipt
+      tags: [NEDcompute extensions]
+      summary: Read a retained signed receipt and its proof status
+      responses:
+        '200':
+          description: Available to the initiating principal or an appropriately scoped auditor.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [receipt, network, audit]
+                properties:
+                  receipt: {type: string, description: Canonical hybrid-signed envelope as an ASCII string.}
+                  network: {type: string}
+                  audit: {type: array, items: {type: object}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/network/receipts/{receipt_id}/content:
+    parameters: [{$ref: '#/components/parameters/ReceiptId'}]
+    post:
+      operationId: discloseInferenceContent
+      tags: [NEDcompute extensions]
+      summary: Record authorized access and disclose the retained prompt and output
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, maxProperties: 0}
+      responses:
+        '200':
+          description: Receipt-scoped, time-limited organisational grants only.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request, result, receipt, commitment]
+                properties:
+                  request: {type: object}
+                  result: {type: [object, 'null']}
+                  receipt: {type: string}
+                  commitment: {type: string, pattern: '^[0-9a-f]{64}$'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: Organisation-issued NEDcompute service credential or provisioned OAuth access token.
+  parameters:
+    ReceiptId:
+      name: receipt_id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^rec_[0-9a-f-]{36}$'
+  responses:
+    Error:
+      description: OpenAI-shaped error with stable code and optional parameter.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [message, type, code, param]
+                properties:
+                  message: {type: string}
+                  type: {type: string}
+                  code: {type: string}
+                  param: {type: [string, 'null']}
+  schemas:
+    Message:
+      type: object
+      required: [role, content]
+      additionalProperties: false
+      properties:
+        role: {enum: [developer, system, user, assistant]}
+        content: {type: string}
+    ChatRequest:
+      type: object
+      required: [model, messages]
+      additionalProperties: false
+      not: {required: [max_tokens, max_completion_tokens]}
+      dependentSchemas:
+        stream_options:
+          required: [stream]
+          properties: {stream: {const: true}}
+      properties:
+        model: {type: string, example: nedcompute-auto}
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: {$ref: '#/components/schemas/Message'}
+          description: Combined text content is limited to 16000 UTF-8 bytes.
+        max_tokens: {type: integer, minimum: 1, maximum: 256}
+        max_completion_tokens: {type: integer, minimum: 1, maximum: 256}
+        stream: {type: boolean, default: false}
+        stream_options:
+          type: object
+          additionalProperties: false
+          properties:
+            include_usage: {type: boolean}
+        metadata:
+          type: object
+          maxProperties: 16
+          propertyNames: {maxLength: 64}
+          additionalProperties: {type: string, maxLength: 512}
+          properties:
+            nedcompute.classification:
+              enum: [public, internal, confidential, restricted, openbaar, intern, vertrouwelijk, bijzonder]
+            nedcompute.priority:
+              enum: [normal, batch, critical]
+            nedcompute.purpose:
+              type: string
+            nedcompute.session:
+              type: string
+              maxLength: 128
+    Completion:
+      type: object
+      required: [id, object, created, model, choices]
+      properties:
+        id: {type: string}
+        object: {const: chat.completion}
+        created: {type: integer}
+        model: {type: string}
+        choices:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: object
+            required: [index, message, finish_reason]
+            properties:
+              index: {const: 0}
+              finish_reason: {type: string}
+              message: {$ref: '#/components/schemas/Message'}
+        usage:
+          description: Present only with actual counters. The mock profile omits this field.
+          type: object
+          required: [prompt_tokens, completion_tokens, total_tokens]
+          properties:
+            prompt_tokens: {type: integer, minimum: 0}
+            completion_tokens: {type: integer, minimum: 0}
+            total_tokens: {type: integer, minimum: 0}

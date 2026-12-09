@@ -559,3 +559,8 @@ select{font:inherit;font-size:var(--step--1);min-block-size:2.75rem;min-inline-s
 
 .sourcebar-source{min-inline-size:0;max-inline-size:100%}
 #portal-profile{max-inline-size:24rem;white-space:normal}
+
+.gateway-detail {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
