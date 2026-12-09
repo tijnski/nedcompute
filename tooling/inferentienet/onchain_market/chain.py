@@ -131,6 +131,11 @@ def transaction_profile(genesis):
     return VOTES_HYBRID if actors and all("pq" in row for row in actors) else VOTES_CLASSICAL
 
 
+def unsigned(tx):
+    """A transaction without its signature: what it does, independent of how it was signed."""
+    return {key: value for key, value in tx.items() if key != "signature"} if type(tx) is dict else tx
+
+
 def verify_certificate(genesis, block, votes):
     require(type(votes) is dict, "invalid_certificate")
     roster = genesis["validators"]
@@ -474,7 +479,14 @@ class Network:
         if pending:
             require(all(block == pending[0] for block in pending), "conflicting_prepared_proposals")
             block = pending[0]
-            require(block["transactions"] == transactions, "recover_prepared_block_first")
+            # The same transactions, whatever their signature bytes: an ML-DSA signature is
+            # randomized, so signing the same body again gives other bytes. The prepared block
+            # carries signatures that its voters already checked, and it is the one completed.
+            require(
+                type(transactions) is list
+                and [unsigned(tx) for tx in block["transactions"]] == [unsigned(tx) for tx in transactions],
+                "recover_prepared_block_first",
+            )
         else:
             last = self.call(coordinator, "head")[2]
             timestamp = max(clock_ms() if now is None else now, last + 1)

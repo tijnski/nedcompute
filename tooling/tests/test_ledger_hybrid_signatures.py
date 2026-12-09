@@ -22,10 +22,12 @@ from inferentienet.onchain_market.chain import (
     Network,
     Validator,
     audit_chain,
+    clock_ms,
     hybrid_transactions,
     hybrid_votes,
     proof,
     transaction_profile,
+    unsigned,
     verify_certificate,
     verify_proof,
     vote_profile,
@@ -366,3 +368,31 @@ def test_confidential_audit_runs_on_a_fully_hybrid_ledger(tmp_path):
     head, state = audit_chain(d.world, d.genesis, records, digest(d.genesis))
     assert head[0] == 3 and state["streams"][ORG]["disclosure"]["totals"][0] == "3"
     assert zk.manifest["circuit_id"] in state["circuits"]
+
+
+def test_a_prepared_block_is_completed_although_a_hybrid_signature_never_repeats(signed_chain, tmp_path):
+    """Two validators voted, the round failed. Signing the same transaction again gives other bytes."""
+    world, classical, genesis, keys, actor_keys, pairs = signed_chain
+    with Network(tmp_path, world, genesis, pairs) as net:
+        op = Operator(net, actor_keys)
+        first = op.sign("admin-ministerie", "issue_vote", VOTE)
+        coordinator = net.synchronize()
+        block = net.call(
+            coordinator, "propose", [first], max(clock_ms(), net.call(coordinator, "head")[2] + 1)
+        )
+        for name in ("ministerie", "uitvoering"):
+            net.call(name, "prepare", block)
+        again = op.sign("admin-ministerie", "issue_vote", VOTE)
+        assert again != first and unsigned(again) == unsigned(first)  # ML-DSA signing is randomized
+        # Anything else is still refused until the prepared block is completed.
+        other = op.sign("admin-ministerie", "issue_vote", {**VOTE, "amount": 101})
+        with pytest.raises(MarketRejected, match="recover_prepared_block_first"):
+            net.finalize([other])
+        with pytest.raises(MarketRejected, match="recover_prepared_block_first"):
+            net.finalize([])
+        record = net.finalize([again])
+        # The block that was voted on is the one certified, with the signature its voters checked.
+        assert record["block"] == block and record["block"]["transactions"] == [first]
+        assert len(record["votes"]) == 4 and net.state()["nonces"]["admin-ministerie"] == 1
+        net.finalize([op.sign("admin-ministerie", "issue_vote", {**VOTE, "proposal": "p2"})])
+        assert net.state()["nonces"]["admin-ministerie"] == 2
