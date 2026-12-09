@@ -173,3 +173,42 @@ def test_vllm_http_and_usage():
             thread.join()
     with pytest.raises(ValueError):
         LocalHTTP("http://runtime.invalid:8000")
+
+
+def test_offline_offer_expires_before_refreshing_other_worker(monkeypatch):
+    from types import SimpleNamespace
+
+    from inferentienet.compute_worker import profile as module
+
+    published = []
+    state = {"jobs": {}, "offers": {"min-rc1": {"expires": 5000}}, "disabled": {}}
+    network = SimpleNamespace(state=lambda: state)
+    operator = SimpleNamespace(network=network, send=lambda *args: published.append(args))
+    market = module.Market.__new__(module.Market)
+    market.net, market.operator = network, operator
+    times = iter((1000, 5000, 5000))
+    monkeypatch.setattr(module, "clock_ms", lambda: next(times))
+    pauses = []
+    monkeypatch.setattr(module.time, "sleep", pauses.append)
+    observations = iter(
+        (
+            [
+                {"worker_id": "min-rc1", "available_slots": 0},
+                {"worker_id": "uvo-rc1", "available_slots": 1, "expires_ms": 4000},
+            ],
+            [
+                {"worker_id": "min-rc1", "available_slots": 0},
+                {"worker_id": "uvo-rc1", "available_slots": 1, "expires_ms": 20000},
+            ],
+        )
+    )
+    monkeypatch.setattr(market, "workers_status", lambda: next(observations))
+    market.refresh_offers()
+    assert pauses == [4.0]
+    assert published == [
+        (
+            "provider-uvo-rc1",
+            "offer",
+            {"site": "uvo-rc1", "capacity": 400, "price": 15, "start": 5000, "expires": 20000},
+        )
+    ]

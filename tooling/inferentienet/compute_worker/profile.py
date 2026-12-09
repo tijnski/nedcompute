@@ -180,10 +180,27 @@ class Market:
     def refresh_offers(self):
         state = self.net.state()
         self.holding = {j["site"] for j in state["jobs"].values() if j["state"] in HOLDING}
-        for row in self.workers_status():
+        observations = self.workers_status()
+        # A previous offer may remain active after an outage is observed.
+        # Let that bounded authorization expire before refreshing and bidding.
+        stale_expiry = max(
+            (
+                state["offers"][row["worker_id"]]["expires"]
+                for row in observations
+                if not row["available_slots"]
+                and row["worker_id"] not in self.holding
+                and row["worker_id"] in state["offers"]
+            ),
+            default=0,
+        )
+        remaining = (stale_expiry - clock_ms()) / 1000
+        if remaining > 0:
+            time.sleep(remaining)
+            observations = self.workers_status()
+        for row in observations:
             site = row["worker_id"]
-            if row["available_slots"] and site not in state["disabled"]:
-                now = clock_ms()
+            now = clock_ms()
+            if row["available_slots"] and site not in state["disabled"] and row["expires_ms"] > now + 250:
                 self.operator.send(
                     f"provider-{site}",
                     "offer",
@@ -195,12 +212,6 @@ class Market:
                         "expires": min(row["expires_ms"], now + WORKER_OFFER_MS),
                     },
                 )
-            elif site not in self.holding and site in state["offers"]:
-                # An earlier signed offer can still be valid. Wait out that bounded
-                # window before a new bid instead of routing on stale offline capacity.
-                until = state["offers"][site]["expires"]
-                if until > clock_ms():
-                    time.sleep((until - clock_ms()) / 1000)
 
     def reserve(self, job):
         return self.operator.send(
