@@ -48,4 +48,28 @@ Not changed and left to their owners: `docs/integration/STATUS.md`, `CURRENT_ARC
 
 ## Observed results
 
-Filled in below from the runs on the final commit.
+`tooling/scripts/qualify.sh` from a clean detached worktree of `d9fc4b3e45909b8bb111ca7e6127a31720793542`, exit status 0, on 9 December 2026 on an Apple M3 Pro with Python 3.15.2, Go 1.26.8 (selected by the module toolchain), OpenSSL 3.5.7 and Chromium 158. That commit holds all code and documents of this branch; the commit after it only adds this record.
+
+| Stage | Observed |
+|---|---|
+| Ruff on `tooling`, curated static checks on `submissions` | All checks passed |
+| Go module: `gofmt`, `go vet`, `go mod verify` | Clean |
+| Gitleaks | 105 commits scanned, no leaks |
+| `pip-audit` | No known vulnerabilities found |
+| Python tests | 483 passed, 0 skipped (475 on the base plus 8 in `test_netcompute_live.py`) |
+| Trust tests | 22 passed |
+| Scenario replay | Reproduced byte for byte |
+| Browser checks: dashboard, portal UI, security, audit, **live pages**, evaluation | All passed; live pages: axe-core 0 violations in 14 scans of 7 states at 1440 and 390 px |
+| Confidential-audit demonstration and independent verifier | "Verified 7 certified blocks and 3 proofs" |
+| Live profile selftest | "both job paths finished with a verified proof" |
+
+Further runs on the same code, outside the gate:
+
+- All 128 combinations of organisation, class, tier and task in one session of the 8-row circuit: 128 finished in 10.2 s; 56 sealed-class jobs completed, 8 refused by policy and audited, 41 open-class jobs completed with matching market cost, audit charge and receipt digest, and the remaining 23 open-class jobs refused with `market_ledger_capacity_reached` at the earlier budget of 58,000 bytes. No job failed. The budget is now 63,000 bytes.
+- The 64-row circuit in a browser against the real session: an open-class, a sealed-class and a policy-refused job each finished in 2.2 to 2.6 s from the click, with a proof time of about 0.9 to 1.0 s.
+- Without a live session, 110 responses of the portal (ten configurations of `/api/config`, the market and audit pages and APIs, 404 and 405 on the new routes) were identical in status, headers and body to the base.
+- The launcher leaves no process and no scratch directory behind after `SIGTERM`.
+
+Not run: the hosted `validate` workflow and the Google Cloud workflow. No workflow file was changed. Python 3.15.3 named in the quickstart was not obtainable here; 3.15.2 was used.
+
+Trial merges, local only: PR #5 (`hackathon/mock-validator-roster`) merges cleanly into this branch. PR #6 (`hackathon/physical-gpu-runtime`) conflicts in `dashboard/portal_shell.py`, `dashboard/server.py` and `dashboard/style.css`.
