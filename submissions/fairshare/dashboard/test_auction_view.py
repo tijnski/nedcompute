@@ -615,6 +615,9 @@ def browser_checks():
             expect(scan.locator("a.skip")).to_be_focused()
             scan.keyboard.press("Enter")
             expect(scan.locator("#main")).to_be_focused()
+            # The pointer to the chat demo, where a visitor places a bid, comes first.
+            scan.keyboard.press("Tab")
+            expect(scan.locator('main a[href="/chat"]')).to_be_focused()
             for index in range(4):
                 scan.keyboard.press("Tab")
                 expect(regions.nth(index)).to_be_focused()
