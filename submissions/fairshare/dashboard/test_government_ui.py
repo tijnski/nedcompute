@@ -284,6 +284,11 @@ with sync_playwright() as pw:
         page.keyboard.press("Enter")
         page.wait_for_function("document.activeElement.id === 'main'")
         page.keyboard.press("Tab")
+        # The link to the chat demo leads the page; the profile link follows it.
+        chat = page.get_by_role("link", name="Open de chatdemo", exact=True)
+        expect(chat).to_be_focused()
+        expect(chat).to_have_attribute("href", "/chat")
+        page.keyboard.press("Tab")
         profile_route = page.locator("#module-federation").get_by_role("link", name="Routebeslissingen bekijken", exact=True)
         expect(profile_route).to_be_focused()
         expect(profile_route).to_have_attribute("href", "/routering")
