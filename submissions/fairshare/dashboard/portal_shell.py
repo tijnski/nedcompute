@@ -17,7 +17,7 @@ OPTIONAL_PAGES = (("market", "/markt", "Computemarkt"), ("audit", "/audit", "Aud
 
 def header(current_path, portalconfig=None):
     """Use only known internal routes; without a server config, show this report."""
-    pages = list(BASE_PAGES)
+    pages = list(BASE_PAGES[:-1])
     for name, path, title in OPTIONAL_PAGES:
         available = (
             path == current_path if portalconfig is None
@@ -25,6 +25,7 @@ def header(current_path, portalconfig=None):
         )
         if available:
             pages.append((path, title))
+    pages.append(BASE_PAGES[-1])  # Keep the About route last, matching the main portal.
     links = "\n      ".join(
         f'<a href="{path}"' + (' aria-current="page"' if path == current_path else "")
         + f">{escape(title)}</a>"
