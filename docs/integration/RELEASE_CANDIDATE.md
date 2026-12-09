@@ -46,7 +46,7 @@ The parts are in one codebase and one portal, and they pass one gate. They are n
 - The **live profile** settles open classes per job on the market ledger and proves every job on its audit ledger, with hybrid signatures and replicas.
 - The **OpenAI-compatible gateway** audits every request on its own audit ledger and clears credits from audit invoices on its own market ledger. It runs the secure mock runtime only.
 - The **physical compute profile** runs real local inference through a worker market profile on its own ledger.
-- The **Vast.ai workers** are measured and shown; they are not enrolled in any scheduler or ledger, and their host is outside the EU. They may be used only in a separately permitted synthetic profile.
+- The **Vast.ai workers** are not enrolled in any scheduler or ledger, and their host is outside the EU. They may be used only in a separately permitted synthetic profile: since the third follow-up they can write the answer text of the auction's requests as a demonstration engine, with the mock runtime's accounting. Nothing else reaches them.
 - **GreenPT** and **HELD** are not on any of these paths.
 - The **distributed validator nodes** of #6 run the classical market profile. They were not combined with hybrid votes or with the blob ledger's sidecars.
 
@@ -116,6 +116,27 @@ Three test expectations were stale on #16, whose branch had not run the full gat
 All of it is simulated inference with fictional credits, local validator processes and one shared synthetic employee. The host's ledgers reset when the service restarts.
 
 Gate on this second follow-up, same machine: exit 0 on `5c0ee73` and on `70ad9c3`, each with 579 Python tests, 15 gateway tests and 22 trust tests, none failed or skipped, and all browser checks including the new auction page. Later commits change the order of the model list and these documents; their run is on the pull request.
+
+## Third follow-up: a real model writes the auction's answers
+
+The owner has two rented RTX 5070 Ti running Qwen models and asked, with advance approval for the night, for a demo that works in full. Until then every answer on the site was the mock runtime's one sentence.
+
+- `netcompute/engine.py` is a backend with the mock's interface. Started with `--demo-engines <private file>`, it asks a model on a rented GPU for the text of the requests of the auction's market, and of no other profile.
+- **What stays the mock runtime's.** Execution mode and usage. Receipts, settlement and every check on them are unchanged. They do not attest that a physical GPU did the work, and a request is charged by the token estimate of its answer, not by the engine's count.
+- **What is real.** The text. The engine's own measurements travel with the answer; the API marks it as not simulated; the chat's answer names model, GPU and location, and the first real answer of a conversation says once that no personal or confidential data belongs in the demo. The chat's own caveat says the same but is hidden by the chat UI on phone screens.
+- **When the engines are gone.** An engine is probed every thirty seconds. One that is gone is skipped, another is its reserve, and when none answers in the time its priority allows the request gets the mock sentence, labelled as simulated. A request never fails or waits longer for it.
+- **The restriction is kept.** The host is outside the EU. The live session, the audited API and the routing policy that excludes such hosts for every class are untouched; the engine is off unless the operator names the file; engines are loopback addresses reached through the operator's tunnel.
+- The auction's employee has a limit of 20,000 credits a week on the demo host, because real answers are longer than the mock sentence and one employee is shared by all visitors. A chat visitor reads a sentence, not an error, when the limit is used up.
+
+**Observed on the demo host** (release `9357b7853f28`, 10 December 2026, 00:35 CET), in a headless browser from another machine:
+
+- A first-time visitor at phone size opens `/chat`, sends one question and gets an answer written by Qwen3-8B on an RTX 5070 Ti in five to ten seconds, with the auction's outcome and the notice. Spoed answers arrived in about five seconds, the engine's part about three.
+- With the tunnel to the GPUs cut, the same visitor got the simulated sentence in about two seconds and the page showed both engines as unreachable. After the tunnel was restored the next answers were real again without a restart.
+- `/veiling` lists both engines as reachable. The audited model, the live demo job and every route checked before behave as before.
+
+Not established: how long the rental lasts. The account's balance cannot be read from here; the record of 9 December projected it to run out around 03:24 CET on 10 December unless refilled. When the instance stops, the site keeps working with simulated answers. After a restart of the instance the workers have to be started again as the operator runbook describes, and the tunnel's address may have changed.
+
+Gate on `8470f19`, the commit that introduced the engine: exit 0 with 590 Python tests, 15 gateway tests and 22 trust tests, none failed or skipped, and all browser checks. The run of the final head is on the pull request.
 
 ## Review of the follow-up commits
 

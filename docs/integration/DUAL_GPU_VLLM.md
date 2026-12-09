@@ -4,6 +4,10 @@ The physical service uses Vast.ai instance 64968904, host 154620 and machine 398
 
 The [operator runbook](../../submissions/fairshare/dual-gpu-vllm/README.md) records the deployment and restart steps. The [manifest](../../submissions/fairshare/dual-gpu-vllm/workers.json) pins both official AWQ revisions, vLLM 0.32.0, PyTorch 2.13.0+cu130, driver 620.73.04, CUDA 13.0 and GPU compute capability 12.0. vLLM reported TP=1 and PP=1 for both engines. The reported driver ceiling was CUDA 13.5. Both engines stayed online across an operator SSH connection loss.
 
+## Use as a demonstration engine
+
+Since 10 December 2026 the two workers can write the answer text of the auction's chat requests on the demo host (`--demo-engines`, see `tooling/inferentienet/netcompute/engine.py`). That is the separately permitted synthetic profile and nothing more: the workers remain outside every scheduler and ledger, the policy that excludes this host for all four classes is unchanged, receipts and settlement stay the mock runtime's, and the chat tells its visitors where an answer came from and not to enter personal or confidential data. The demo host reaches the workers through its own SSH tunnel with its own key; the bearer keys are in a private file there.
+
 ## Recorded commercial boundary
 
 The running rate was $0.300/hour for both GPUs together. The billing console showed $2.34 at about 19:36 CET on December 9, 2026 and projected 7 hours 48 minutes remaining at the displayed rate, to 03:24 CET on December 10. Transfers can move the depletion time forward. The operator indicated they would refill later. If the balance remains at this level, stop before 03:00 CET to leave a margin. The account balance declined from $2.64 during provisioning and qualification, including host uptime and bandwidth. This difference is an account-level observation. No credits or billing changes were made.

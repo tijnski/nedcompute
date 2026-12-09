@@ -1,6 +1,6 @@
 # Vast.ai dual-GPU deployment
 
-Measurement only: these two rented GPUs are on a host outside the EU, are not enrolled in any NetCompute scheduler or ledger and receive no NetCompute work. Instance 64968904 runs two isolated vLLM 0.32.0 services on RTX 5070 Ti GPUs. Each engine has a separate process group, physical GPU UUID, model checkpoint, API key, queue and KV cache. Tensor, pipeline and data parallel sizes are 1. Both checkpoints are the Qwen team's Apache-2.0 AWQ release. The installed vLLM selects AutoAWQ with the Marlin kernel on both devices.
+These two rented GPUs are on a host outside the EU and are not enrolled in any NetCompute scheduler or ledger. Their only use beyond measurement is as a demonstration engine for the answer text of the auction's synthetic chat profile. Instance 64968904 runs two isolated vLLM 0.32.0 services on RTX 5070 Ti GPUs. Each engine has a separate process group, physical GPU UUID, model checkpoint, API key, queue and KV cache. Tensor, pipeline and data parallel sizes are 1. Both checkpoints are the Qwen team's Apache-2.0 AWQ release. The installed vLLM selects AutoAWQ with the Marlin kernel on both devices.
 
 - [Worker and runtime manifest](workers.json)
 - [Live evidence and integration handoff](../../../docs/integration/DUAL_GPU_VLLM.md)

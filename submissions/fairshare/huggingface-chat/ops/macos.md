@@ -72,11 +72,29 @@ Cloudflare tunnel. It serves the allowlisted NEDcompute portal pages at `/`, ret
 `/chat` and `/chat/*`, and redirects `www` to the canonical hostname. The read-only auction
 page needs `/veiling`, `/auction.js` and `/api/auction/v1/state` in that allowlist.
 
+### Demonstration engine
+
+| Component | Location or listener |
+|---|---|
+| Tunnel launch agent | `gui/501/com.nedcompute.gpu-tunnel`: SSH to the rented instance with the mini's own key in `~/.ssh/netcompute-vast-64968904/`, log in `logs/gpu-tunnel.log` |
+| Engines through the tunnel | Loopback `18200` (GPU 0, Qwen3-8B), `18201` (GPU 1, Qwen2.5-Coder-7B), `18202` (telemetry) |
+| Private engine file | `config/engines.json`, mode 600: addresses, model names, bearer keys, which site each engine stands in for |
+| Network agent arguments | `--auction --demo-engines <engine file> --auction-budget 20000` |
+
+The engines write the answer text of the auction's requests; everything else is the mock runtime's. Check them with `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18200/health` (and `18201`); `/veiling` shows what the service itself found, probed every thirty seconds.
+
+- **Engines unreachable.** Nothing to do for the site: answers are simulated and labelled so, and real ones return by themselves when a probe succeeds.
+- **Tunnel down while the instance runs.** `launchctl kickstart -k gui/501/com.nedcompute.gpu-tunnel`, then read `logs/gpu-tunnel.log`.
+- **Instance restarted.** Start the workers on it as the [dual-GPU runbook](../../dual-gpu-vllm/README.md) describes (the staged weights are gone after a reboot). If its address or port changed, or its `authorized_keys` was reset, update the tunnel agent's arguments and add the mini's public key again; the host key must still match `known_hosts`.
+- **Without the engines.** Remove `--demo-engines` and its value from the network agent's arguments, `bootout` and `bootstrap` the agent, and `bootout` the tunnel agent.
+
+The rental is paid by the hour from a prepaid balance that this host cannot read. To stop the charges, stop the instance in the provider's console; the site then serves simulated answers.
+
 With `--auction` the API lists five more models, `nedcompute-veiling-automatisch`, `-spoed`,
 `-normaal`, `-laag` and `-batch`. Chat UI reads the model list when it starts, which the
 network agent triggers after every backend start. A message to one of those models is a bid
-of one synthetic employee with a weekly limit of 2,000 fictional credits; a backend restart
-resets that ledger and the limit with it.
+of one synthetic employee with a weekly limit of fictional credits (20,000 on this host, 2,000
+without `--auction-budget`); a backend restart resets that ledger and the limit with it.
 
 Keep the chat prefix, HTTPS forwarding and streaming behavior from the template.
 The portal's public profile leaves inference-administration routes unmounted.
