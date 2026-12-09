@@ -127,7 +127,7 @@ function validateConfig(config) {
         || !["available", "not_configured", "error"].includes(cap.status)
         || cap.available !== (cap.status === "available") || cap.page !== page || cap.endpoint !== endpoint
         || cap.data_mode !== "recorded_demo"
-        || !(cap.as_of_ms === null || safeInteger(cap.as_of_ms) && cap.as_of_ms <= 8640000000000000)
+        || !(cap.as_of_ms === null || safeInteger(cap.as_of_ms))
         || ![null, "secure_loopback_mock"].includes(cap.execution)
         || cap.available && (cap.as_of_ms === null || cap.execution !== "secure_loopback_mock")
         || name === "audit" && ![null, "injected_demo"].includes(cap.retention_clock)) throw Error("Ongeldige profielconfiguratie");
