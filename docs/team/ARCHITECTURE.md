@@ -2,7 +2,7 @@
 
 **Versie:** 0.1, 9 december 2026
 
-**Status:** ontwerp voor de tweedaagse hackathon; nieuwe onderdelen zijn nog niet geïmplementeerd of gebenchmarkt.
+**Status:** historisch ontwerp uit de bootstrapfase. De onderstaande toekomstvorm en implementatiestatus beschrijven versie 0.1. Voor de samengevoegde gateways, computemarkt en vertrouwelijke audit: [huidige architectuur](../integration/CURRENT_ARCHITECTURE.md), [integratiestatus](../integration/STATUS.md) en [bewijs per revisie](../integration/EVIDENCE_INDEX.md).
 
 **Basis:** govtechnl/onegov3-inferentie-netwerk, gelezen op commit c81608da3e368592b72e409346fea0f96d481634.
 
