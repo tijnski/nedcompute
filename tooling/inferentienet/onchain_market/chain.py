@@ -59,7 +59,8 @@ def rules(genesis):
     if version == WORKER_VERSION:
         return MARKET._replace(version=WORKER_VERSION)
     require(
-        not any("execution_profile" in row for row in genesis["actors"].values()), "worker_profile_required"
+        not any("execution_profile" in row for row in genesis.get("actors", {}).values()),
+        "worker_profile_required",
     )
     return MARKET
 
