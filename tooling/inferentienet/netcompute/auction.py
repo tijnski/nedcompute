@@ -234,17 +234,21 @@ class Auction:
 
 
 @contextmanager
-def auction_profile(directory, *, organisation="ministerie", interval_ms=500, wait_s=20, log=None):
+def auction_profile(
+    directory, *, organisation="ministerie", interval_ms=500, wait_s=20, period_days=7, log=None
+):
     """Start the block-driven market. Yields an ``Auction``; stops everything on exit.
 
     The employee is the public-class worker of ``organisation``. The ministry's may also
-    ask for Spoed, which the market grants to enrolled actors only.
+    ask for Spoed, which the market grants to enrolled actors only. Its limits count per day
+    and per budget period of ``period_days``.
     """
     from ..block_market.__main__ import demo
 
     log = log or (lambda message: None)
     log(f"Starting the block-driven market (a block every {interval_ms} ms) ...")
-    with demo(directory, interval_ms=interval_ms, serve=False) as (_, service):
+    period_ms = period_days * 86_400_000
+    with demo(directory, interval_ms=interval_ms, serve=False, period_ms=period_ms) as (_, service):
         actor = f"worker-{organisation}-public"
         profile = next(profile for profile in service.profiles.values() if profile.actor == actor)
         yield Auction(service, profile, wait_s=wait_s)

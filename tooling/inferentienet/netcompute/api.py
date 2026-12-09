@@ -38,7 +38,9 @@ GRANT = {
     "default_purpose": "demo",
     "classifications": ["intern"],
     "tiers": ["interactief"],
-    "retention_s": 3600,
+    # The longest the audit profile keeps a request: 30 days. After that the record, its
+    # content and the validators' replica are gone; the proof on the ledger stays.
+    "retention_s": 30 * 24 * 3600,
     "legal_basis": "synthetic-demo",
     "roles": ["inference", "organisation_admin"],
 }
@@ -55,6 +57,7 @@ REFUSALS = {
     "sequencer_queue_full": (503, "veiling_wachtrij_vol"),
     "storage_unavailable": (503, "veiling_opslag_niet_beschikbaar"),
     "still_waiting": (504, "veiling_wacht_nog_op_capaciteit"),
+    "budget_limit": (429, "creditlimiet_van_de_medewerker_bereikt"),
     "expired": (409, "opdracht_verlopen_zonder_toewijzing"),
 }
 ROLES = {"system": "system", "developer": "system", "user": "user", "assistant": "assistant"}

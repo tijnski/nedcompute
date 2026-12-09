@@ -12,12 +12,13 @@ All paths below are relative to `/Users/tijnhoorneman/Sites/nedcompute-chat`.
 | Component | Location or listener |
 |---|---|
 | Network launch agent | `gui/501/com.nedcompute.chat.network` on the Mac mini |
-| Backend source | `backend/current` → `backend/releases/53d55ff8abce` |
+| Backend source | `backend/current` → `backend/releases/<12-character revision>`; `readlink backend/current` names the active one |
 | Copied Python installation | `backend/runtime/python`: Python 3.15.2, OpenSSL 3.5.10 |
 | Backend virtual environment | `backend/venv`; interpreter `backend/venv/bin/python` |
 | Prebuilt prover | `backend/bin/zkaudit`, supplied through `ONEGOV_ZKAUDIT_BIN` |
 | Private network state | `backend/state` |
 | Audited API / public-profile portal | Loopback `8185/v1` / `8184` |
+| Block-driven market | In the network process, started with `--auction`: a block every 500 ms, its own four validator processes, state in the process's scratch directory |
 | Chat UI launch agent | `gui/501/com.nedcompute.chat.ui`, loopback `18192` |
 | Chat release | `current` → `releases/hf-4c3e8dbcc6af-20261209` |
 | Chat launcher / artifact | `current/runtime.py` / `current/upstream` |
@@ -27,7 +28,9 @@ All paths below are relative to `/Users/tijnhoorneman/Sites/nedcompute-chat`.
 Both mini launch agents run as presenter UID 501; their plists are under
 `/Users/tijnhoorneman/Library/LaunchAgents/`. The network agent runs the release's
 `ops/serve-network.py` with `--local-ui-directory /Users/tijnhoorneman/Sites/nedcompute-chat`
-and `--public-portal`. It rotates the API credential, installs it locally with
+`--public-portal` and `--auction`. The agent's process type is `Standard` with `Nice` 5:
+under `Background` macOS throttles timers and disk writes, and the 500 ms blocks arrived
+between 0.4 and 1 second apart. It rotates the API credential, installs it locally with
 private permissions, and restarts only the Chat UI after API readiness.
 The mini-hosted setup has no MacBook runtime or SSH-forwarding dependency.
 The old MacBook network agent is unloaded with `bootout` and persistently disabled
@@ -66,7 +69,14 @@ The deployed Caddy configuration is
 `/Users/tijnhoorneman/Sites/tijnhoorneman-showcase/Caddyfile`; the source template is
 [Caddyfile.macos](Caddyfile.macos). Caddy listens on loopback `18190` behind the existing
 Cloudflare tunnel. It serves the allowlisted NEDcompute portal pages at `/`, retains
-`/chat` and `/chat/*`, and redirects `www` to the canonical hostname.
+`/chat` and `/chat/*`, and redirects `www` to the canonical hostname. The read-only auction
+page needs `/veiling`, `/auction.js` and `/api/auction/v1/state` in that allowlist.
+
+With `--auction` the API lists five more models, `nedcompute-veiling-automatisch`, `-spoed`,
+`-normaal`, `-laag` and `-batch`. Chat UI reads the model list when it starts, which the
+network agent triggers after every backend start. A message to one of those models is a bid
+of one synthetic employee with a weekly limit of 2,000 fictional credits; a backend restart
+resets that ledger and the limit with it.
 
 Keep the chat prefix, HTTPS forwarding and streaming behavior from the template.
 The portal's public profile leaves inference-administration routes unmounted.

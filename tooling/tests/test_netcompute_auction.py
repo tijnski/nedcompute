@@ -56,6 +56,7 @@ def test_every_priority_is_cleared_in_a_block_and_pays_by_its_multiplier(tmp_pat
         assert view["automatic"] is True and view["totals"]["settled"] == len(MODELS)
         assert view["totals"]["credits"] == sum(cost.values())
         assert view["employee"]["organisation"] == "ministerie"
+        assert view["employee"]["period_ms"] == 7 * 86_400_000  # a weekly limit, next to the daily one
         assert view["employee"]["remaining"] == after["remaining_spendable"]
         assert len(view["providers"]) == 4 and {row["source"] for row in view["providers"]} == {
             "configured_mock"

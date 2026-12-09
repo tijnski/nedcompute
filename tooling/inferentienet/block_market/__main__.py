@@ -29,11 +29,13 @@ ROOT = Path(__file__).resolve().parents[3]
 SITES = {"min-rc1": 40, "uvo-rc1": 25, "prov-dc1": 45, "gem-shared": 30}
 
 
-def configure(root, world, runtime):
+def configure(root, world, runtime, period_ms=None):
     config = root / "enrollment.json"
     if not config.exists():
         native_keys = {org: runtime.identity(org)[0].public_key for org in world.network.organisations}
-        genesis, keys, validators = provision(world, receipt_keys=native_keys)
+        # The budget period of a new enrollment: 30 days unless the operator names another.
+        period = {} if period_ms is None else {"period_ms": period_ms}
+        genesis, keys, validators = provision(world, receipt_keys=native_keys, **period)
         genesis.update(version=VERSION, policy=POLICY)
         genesis, validators = hybrid_votes(genesis, validators)
         genesis, keys = hybrid_transactions(genesis, keys)
@@ -121,7 +123,7 @@ def offer_payload(world, site_id, now, version=1, *, status="available", capacit
 
 
 @contextmanager
-def demo(root, *, interval_ms=500, port=0, serve=True):
+def demo(root, *, interval_ms=500, port=0, serve=True, period_ms=None):
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     require(not root.is_symlink() and not root.stat().st_mode & 0o077, "owner_only_state_required")
     world = load_world()
@@ -132,7 +134,7 @@ def demo(root, *, interval_ms=500, port=0, serve=True):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         path = root / "runtime"
         runtime = ClusterState(path) if path.exists() else ClusterState.provision(path)
-        config = configure(root, world, runtime)
+        config = configure(root, world, runtime, period_ms)
 
         def keys(group):
             result = {}
