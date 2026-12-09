@@ -41,6 +41,10 @@ def digest(value, salt=""):
 
 
 class OrganizationIdentityRegistry(HybridRegistry):
+    # Optional confidential-audit intake (confidential_audit.outbox.AuditSink). When set, every
+    # execution intent and terminal state writes an audit-outbox event in the same transaction.
+    audit_sink = None
+
     def __init__(self, path, network, orgs):
         super().__init__(path)
         self.network, self.orgs = network, frozenset(orgs)
@@ -173,7 +177,7 @@ class OrganizationIdentityRegistry(HybridRegistry):
             validate_payload=validate,
         )
 
-    def start_outgoing(self, org, job, attempt, key_id, *, workload=None):
+    def start_outgoing(self, org, job, attempt, key_id, *, workload=None, audit=None):
         with self._transaction() as db:
             self._active(db, org, key_id=key_id)
             try:
@@ -183,14 +187,25 @@ class OrganizationIdentityRegistry(HybridRegistry):
                                (org, attempt, *workload))
             except sqlite3.IntegrityError:
                 raise Rejected("duplicate_job_or_attempt") from None
+            if self.audit_sink is not None:
+                # Intent is durable before dispatch, or the work is refused.
+                self.audit_sink.intent(db, org, job, attempt, workload, audit)
 
     def reject_outgoing(self, org, attempt):
         with self._transaction() as db:
-            db.execute(
+            changed = db.execute(
                 "UPDATE runtime_outgoing SET state='rejected' "
                 "WHERE origin=? AND attempt=? AND state='unknown'",
                 (org, attempt),
-            )
+            ).rowcount
+            if changed and self.audit_sink is not None:
+                self.audit_sink.outcome(db, org, attempt, "rejected")
+
+    def note_outcome(self, org, attempt, state, routing=None):
+        """Record an observed non-completed outcome for the audit intake. No effect without a sink."""
+        if self.audit_sink is not None:
+            with self._transaction() as db:
+                self.audit_sink.outcome(db, org, attempt, state, routing)
 
     @staticmethod
     def require_workload_authorization(db, binding):
@@ -250,7 +265,7 @@ class OrganizationIdentityRegistry(HybridRegistry):
             db.execute("INSERT INTO runtime_reconciliations VALUES (?,?,?,?,?)",
                        (origin, attempt, executor, reference, int(time.time())))
 
-    def accept_receipt(self, wire, payload, fingerprint, recipient_key):
+    def accept_receipt(self, wire, payload, fingerprint, recipient_key, *, audit=None):
         origin, executor = payload["origin"], payload["executor"]
         job, attempt = payload["job"], payload["attempt"]
         with self._transaction() as db:
@@ -288,4 +303,6 @@ class OrganizationIdentityRegistry(HybridRegistry):
             # The leaf, replay marker, outgoing state and receipt uniqueness share one COMMIT.
             db.execute("INSERT INTO events VALUES (?,?)", (leaf, ledger_canonical(event)))
             db.execute("INSERT INTO runtime_receipts VALUES (?,?,?,?)", (origin, job, attempt, leaf))
+            if self.audit_sink is not None:
+                self.audit_sink.receipt(db, payload, leaf, accepted_at, audit)
             return leaf

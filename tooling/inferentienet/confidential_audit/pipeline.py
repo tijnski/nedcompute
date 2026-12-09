@@ -1,0 +1,359 @@
+"""Asynchronous audit pipeline: delivery, interval closing, proving and ledger admission.
+
+Every stage is an idempotent step over durable state, so the pipeline can be
+stopped at any point and resumed:
+
+    outbox event -> registered -> interval closed -> source attested on ledger
+                 -> proved -> audit transition finalized
+
+These are separate states on purpose. A registered receipt is not a proof, a
+verified proof is not a finalized transition, and none of them is financial
+settlement. Proof verification never releases escrow.
+
+Proving runs outside the request path and outside every admission lock. The
+queue is bounded: when the number of registered but unproven events exceeds its
+limit, or the pipeline stops refreshing its health gate, the gateway refuses new
+work instead of executing it without a guaranteed audit trail. A proof backlog
+is never a reason to keep private evidence longer: an opening that expires
+before its proof is deleted and the interval is re-attested with a declared gap.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+
+from ..onchain_market.protocol import MarketRejected, digest, transaction
+from . import fieldhash as fh
+from .journal import FINAL, AuditError, WitnessUnavailable, idempotency
+from .outbox import compact
+from .profile import MAX_RETENTION_S, PROFILE
+from .prover import ProverError
+
+RECOVERABLE = {"validator_unavailable", "validator_timeout", "quorum_unavailable", "verifier_unavailable"}
+
+
+class LedgerClient:
+    """Signs and submits the audit transactions of one organisation's actors."""
+
+    def __init__(self, network, keys):
+        self.network, self.keys = network, keys
+        self.chain = digest(network.genesis)
+
+    def state(self):
+        return self.network.state()
+
+    def send(self, actor, kind, payload):
+        nonce = self.state()["nonces"].get(actor, 0) + 1
+        return self.network.finalize(
+            [transaction(self.keys[actor], self.network.genesis, actor, nonce, kind, payload)]
+        )
+
+
+class Pipeline:
+    def __init__(
+        self,
+        *,
+        org,
+        registrar,
+        sink,
+        vault,
+        ledger,
+        worker,
+        signer,
+        circuit,
+        tariff_rows,
+        max_unproven=None,
+        gate_ttl_s=120.0,
+        generation_started_at=None,
+        generation_limit_s=MAX_RETENTION_S,
+        staged_grace_s=900,
+    ):
+        self.org, self.registrar, self.sink, self.vault = org, registrar, sink, vault
+        self.ledger, self.worker, self.signer, self.circuit = ledger, worker, signer, circuit
+        self.field, self.domain, self.clock = registrar.field, registrar.domain, registrar.clock
+        self.policy_root = self.field.policy_root(registrar.policy, tariff_rows)
+        self.max_unproven = max_unproven if max_unproven is not None else 4 * registrar.rows
+        self.gate_ttl_s, self.staged_grace_s = gate_ttl_s, staged_grace_s
+        self.generation_started_at = generation_started_at
+        self.generation_limit_s = generation_limit_s
+        self.gate = (None, "audit_pipeline_not_started")
+        self.last_purge = None
+        self.last_error = None
+        self.timings = []
+
+    # --- health gate consulted by the gateway at intent ---------------------------
+    def unavailable(self):
+        """A stable reason while durable audit intake cannot be guaranteed. No I/O."""
+        refreshed, reason = self.gate
+        if refreshed is None or time.monotonic() - refreshed > self.gate_ttl_s:
+            return reason or "audit_pipeline_stalled"
+        return reason
+
+    def refresh_gate(self):
+        reason = None
+        health = self.vault.health()
+        status = self.registrar.status()
+        if not health.get("intake_ok", False):
+            reason = "evidence_vault_unavailable"
+        elif status["unproven_events"] > self.max_unproven:
+            reason = "proof_backlog_exceeded"
+        elif (
+            self.generation_started_at is not None
+            and self.clock() >= self.generation_started_at + self.generation_limit_s
+        ):
+            # The native runtime ledger can only be purged as a whole generation.
+            reason = "runtime_generation_expired"
+        self.gate = (time.monotonic(), reason)
+        return reason
+
+    # --- stages ------------------------------------------------------------------
+    def deliver(self, limit=256):
+        """At-least-once delivery; the registrar applies each event exactly once."""
+        applied = {}
+        while True:
+            events = self.sink.drain(self.org, limit)
+            if not events:
+                return applied
+            done = []
+            for identifier, kind, body in events:
+                disposition = self.registrar.apply(kind, body)
+                applied[disposition] = applied.get(disposition, 0) + 1
+                done.append(identifier)
+            self.sink.acknowledge(done)
+
+    def retain(self):
+        """Enforce expiry everywhere this pipeline manages private material."""
+        self.registrar.purge()
+        self.sink.reap_staged(self.org, self.vault, self.clock(), self.staged_grace_s)
+        report = self.vault.sweep()
+        report["complete"] = not (report.get("purge_pending") or report.get("purge_failed"))
+        self.last_purge = report
+        return report
+
+    def attest(self, interval):
+        stream = self.ledger.state()["streams"][self.org]
+        epoch = interval["epoch"]
+        if stream["epoch"] != epoch:
+            raise AuditError("ledger_epoch_mismatch")
+        source = stream["source"]
+        if source and source["root"] == interval["root"]:
+            # Accepted earlier; only the acknowledgement was lost.
+            self.registrar.update(epoch, state="registered", revision=source["revision"])
+            return "registered"
+        revision = source["revision"] + 1 if source else 0
+        now = int(time.time())  # ledger freshness uses the validators' wall clock
+        claim = {
+            "profile": PROFILE,
+            "stream": self.org,
+            "epoch": epoch,
+            "revision": revision,
+            "source_root": interval["root"],
+            "verification": interval["verification"],
+        }
+        wire = self.signer.sign(
+            kind="checkpoint",
+            audience="audit/" + self.ledger.chain,
+            message_id=f"{self.org}.{epoch}.{revision}",
+            sequence=0,
+            payload=claim,
+            issued_at=now,
+            expires_at=now + 90,
+        ).decode("ascii")
+        self.ledger.send(
+            f"registrar-{self.org}",
+            "source",
+            {"stream": self.org, "epoch": epoch, "revision": revision, "root": interval["root"],
+             "verification": interval["verification"], "attestation": wire},
+        )  # fmt: skip
+        self.registrar.update(epoch, state="registered", revision=revision)
+        return "registered"
+
+    def prove(self, interval):
+        epoch = interval["epoch"]
+        if not self.registrar.available(interval):
+            self.registrar.reclose(epoch)
+            return "reclosed"
+        blindings = {"new": self.field.random(), "batch": self.field.random()}
+        try:
+            witness, projected = self.registrar.witness(interval, self.circuit, blindings)
+        except WitnessUnavailable:
+            self.registrar.reclose(epoch)
+            return "reclosed"
+        previous = self.registrar.opening()
+        first, gap, count = interval["first_seq"], interval["gap"], interval["count"]
+        totals = fh.batch_totals(self.registrar.policy, projected, gap)
+        opening = {
+            "next_seq": first + gap + count,
+            "batches": previous["batches"] + 1,
+            "totals": [a + b for a, b in zip(previous["totals"], totals, strict=True)],
+            "blinding": blindings["new"],
+        }
+        expected = [
+            self.domain,
+            self.policy_root,
+            int(interval["root"]),
+            self.field.acc(self.domain, previous),
+            self.field.acc(self.domain, opening),
+            self.field.batch_commitment(self.domain, first, gap, count, totals, blindings["batch"]),
+            int(gap > 0),
+        ]
+        # Write ahead: the candidate opening is durable before any external effect, so a
+        # lost acknowledgement can always be reconciled against the ledger.
+        self.registrar.update(
+            epoch, state="proving", new_opening=compact(opening), tries=interval["tries"] + 1, error=None
+        )
+        started = time.perf_counter()
+        result = self.worker.call("prove", witness, circuit=self.circuit)["result"]
+        elapsed = (time.perf_counter() - started) * 1000
+        del witness
+        if [int(value) for value in result["public"]] != expected:
+            raise AuditError("prover_statement_mismatch")
+        self.timings.append(
+            {"epoch": epoch, "records": count, "round_trip_ms": elapsed, **result["timings_ms"]}
+        )
+        # The batch opening is private evidence of one interval and expires with its records.
+        batch = {"first_seq": first, "gap": gap, "count": count, "totals": [str(value) for value in totals],
+                 "blinding": str(blindings["batch"])}  # fmt: skip
+        item = self.vault.put(
+            "opening",
+            compact(batch).encode(),
+            group=self.registrar_group(epoch),
+            aad={"stream": self.org, "epoch": epoch, "part": "batch"},
+            source_deadline=interval["deadline"],
+        )
+        statement = {"proof": result["proof"], "new_acc": result["public"][4],
+                     "batch_commitment": result["public"][5], "gap": int(result["public"][6])}  # fmt: skip
+        self.registrar.update(
+            epoch,
+            state="proved",
+            proof=compact(statement),
+            batch_item=item.item_id if item.state == "retained" else None,
+        )
+        return "proved"
+
+    def registrar_group(self, epoch):
+        return idempotency("batch", self.org, str(epoch))
+
+    def accepted(self, epoch, statement):
+        stream = self.ledger.state()["streams"][self.org]
+        return stream["epoch"] == epoch + 1 and stream["acc"] == statement["new_acc"]
+
+    def submit(self, interval):
+        epoch = interval["epoch"]
+        statement = json.loads(interval["proof"])
+        opening = json.loads(interval["new_opening"])
+        if not self.accepted(epoch, statement):
+            if not self.registrar.available(interval):
+                # Erased or expired after proving: the pending witness use is cancelled.
+                self.registrar.reclose(epoch)
+                return "reclosed"
+            try:
+                self.ledger.send(
+                    f"prover-{self.org}",
+                    "batch",
+                    {"stream": self.org, "epoch": epoch, "circuit": self.circuit, **statement},
+                )
+            except MarketRejected as error:
+                if not self.accepted(epoch, statement):
+                    if str(error) in RECOVERABLE:
+                        raise
+                    # The statement no longer matches authenticated state: prove again.
+                    self.registrar.update(epoch, state="registered", error=str(error), proof=None)
+                    return "rejected"
+        self.registrar.finalize(epoch, opening, self.clock())
+        return FINAL
+
+    def step(self, *, close=False):
+        """Advance the current interval by one stage. Returns the stage reached, or None."""
+        interval = self.registrar.current()
+        if interval is None or interval["state"] == FINAL:
+            return "closed" if self.registrar.close(force=close) is not None else None
+        state = interval["state"]
+        if state == "closed":
+            return self.attest(interval)
+        if state in ("registered", "proving"):
+            return self.prove(interval)
+        if state == "proved":
+            return self.submit(interval)
+        raise AuditError("unknown_interval_state")
+
+    def tick(self, *, close=False, budget=16):
+        """One bounded pass over every stage. Safe to repeat and to interrupt."""
+        delivered = self.deliver()
+        self.registrar.sweep_abandoned()
+        self.retain()
+        stages = []
+        try:
+            for _ in range(budget):
+                stage = self.step(close=close)
+                if stage is None:
+                    break
+                stages.append(stage)
+                close = False
+            self.last_error = None
+        except (AuditError, ProverError, MarketRejected) as error:
+            # Stable codes only. The next tick resumes from durable state.
+            self.last_error = str(error)
+        self.refresh_gate()
+        return {"delivered": delivered, "stages": stages, "error": self.last_error}
+
+    def pending(self):
+        """Work that still has to reach a finalized transition."""
+        interval = self.registrar.current()
+        backlog = self.sink.backlog(self.org)
+        return bool(
+            backlog["outbox"]
+            or self.registrar.status()["unproven_events"]
+            or (interval is not None and interval["state"] != FINAL)
+        )
+
+    def drain(self, *, limit=64):
+        """Run until every registered event is finalized. Used by demonstrations and tests."""
+        result = self.tick(close=False)
+        for _ in range(limit):
+            if result["error"] is not None or not self.pending():
+                break
+            result = self.tick(close=True)
+        return result
+
+    # --- disclosure --------------------------------------------------------------
+    def disclose(self):
+        """Publish cumulative totals when the cohort policy allows it. Returns the epoch or None."""
+        state = self.ledger.state()
+        stream = state["streams"][self.org]
+        opening = self.registrar.opening()
+        if stream["epoch"] == 0 or stream["source"] is not None or opening["batches"] != stream["epoch"]:
+            return None
+        last = stream["disclosure"]
+        attempts = opening["totals"][fh.T["attempts"]]
+        if attempts - (int(last["totals"][fh.T["attempts"]]) if last else 0) < state["min_cohort"]:
+            # Small cohorts stay protected: the totals remain committed, not published.
+            return None
+        epoch = stream["epoch"] - 1
+        self.ledger.send(
+            f"auditor-{self.org}",
+            "disclose",
+            {"stream": self.org, "epoch": epoch,
+             "opening": {"next_seq": str(opening["next_seq"]), "batches": str(opening["batches"]),
+                         "totals": [str(value) for value in opening["totals"]],
+                         "blinding": str(opening["blinding"])}},
+        )  # fmt: skip
+        return epoch
+
+    def status(self):
+        refreshed, reason = self.gate
+        interval = self.registrar.current()
+        return {
+            **self.registrar.status(),
+            "current_interval": None
+            if interval is None
+            else {
+                key: interval[key] for key in ("epoch", "revision", "gap", "count", "state", "tries", "error")
+            },
+            "vault": self.vault.health(),
+            "last_purge": self.last_purge,
+            "intake": {"accepting": self.unavailable() is None, "reason": self.unavailable()},
+            "backlog": self.sink.backlog(self.org),
+            "last_error": self.last_error,
+        }
