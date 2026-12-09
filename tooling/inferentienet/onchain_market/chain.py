@@ -381,6 +381,7 @@ class Validator:
     def store_sidecar(self, digest, data):
         """Accept a sidecar that a committed block names and this validator did not receive in time."""
         self.prune()
+        require(type(digest) is str and type(data) is bytes, "sidecar_mismatch")
         with self.transaction():
             row = self.db.execute("SELECT size, data FROM sidecars WHERE digest=?", (digest,)).fetchone()
             require(row is not None, "sidecar_unknown_or_expired")
@@ -403,6 +404,11 @@ class Validator:
             ).fetchone()
             if old:
                 require(read_json(old[0]) == block, "already_voted_for_different_block")
+                # The vote said this validator holds the blobs. It is repeated only while it does.
+                require(
+                    all(self.holds(item["digest"]) for item in self.required_sidecars(block)),
+                    "sidecar_unavailable",
+                )
                 return old[1] if self.pq_key is None else read_json(old[1])
             require(abs(clock_ms() - header["time_ms"]) <= 5_000, "vote_clock_outside_bound")
             self.validate(block)
@@ -412,13 +418,23 @@ class Validator:
                 require(
                     type(data) is bytes
                     and len(data) == item["size"]
-                    and hashlib.sha256(data).hexdigest() == item["digest"],
+                    and hashlib.sha256(data).hexdigest() == item["digest"]
+                    # The bytes say which transaction they belong to; they fit no other one.
+                    and data.startswith(bytes.fromhex(item.get("prefix", "")))
+                    and item["expires_ms"] > clock_ms(),
                     "sidecar_unavailable",
                 )
-                self.db.execute(
-                    "INSERT OR REPLACE INTO sidecars VALUES (?, ?, ?, ?, ?)",
-                    (item["digest"], data, item["size"], item["expires_ms"], header["height"]),
-                )
+                known = self.db.execute(
+                    "SELECT data FROM sidecars WHERE digest=?", (item["digest"],)
+                ).fetchone()
+                if known is None:
+                    self.db.execute(
+                        "INSERT INTO sidecars VALUES (?, ?, ?, ?, ?)",
+                        (item["digest"], data, item["size"], item["expires_ms"], header["height"]),
+                    )
+                elif known[0] is None:
+                    # Known from a committed block, not held yet. Its expiry is never rewritten.
+                    self.db.execute("UPDATE sidecars SET data=? WHERE digest=?", (data, item["digest"]))
             if self.pq_key is None:
                 vote = stored = sign(self.key, "block-vote", self.chain, header)
             else:
@@ -501,9 +517,13 @@ def worker(connection, db_path, world, genesis, name, private_key, pq_seed=None)
                         raise MarketRejected("unsupported_operation")
                     validator.housekeeping()
                     connection.send((True, getattr(validator, method)(*args)))
-                except (ValueError, KeyError, TypeError) as error:
+                except (ValueError, KeyError, TypeError, ArithmeticError) as error:
                     code = str(error) if isinstance(error, MarketRejected) else "invalid_protocol_input"
                     connection.send((False, code))
+                except sqlite3.Error:
+                    # A full disk or a value SQLite cannot bind refuses this request. The
+                    # transaction was rolled back; the validator keeps serving the others.
+                    connection.send((False, "validator_storage_error"))
         validator.close()
     except EOFError:
         return
@@ -586,7 +606,10 @@ class Network:
         return latest
 
     def repair_sidecars(self):
-        """Give every validator the unexpired sidecars it lacks, from one that holds them."""
+        """Give every validator the unexpired sidecars it lacks, from one that holds them.
+
+        Like every use of the sequencer connection, callers serialize it with their client lock.
+        """
         repaired = 0
         for name in self.nodes:
             for item in self.call(name, "sidecar_status")["missing"]:

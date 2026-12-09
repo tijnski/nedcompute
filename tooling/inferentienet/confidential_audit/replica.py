@@ -31,7 +31,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 
 MAGIC = b"OGAR1\x00"
-NONCE, TAG, KEY = 12, 16, 32
+NONCE, TAG, KEY, LABEL = 12, 16, 32, 32
 # One slot per circuit row. A private record with its hybrid receipt is about 6.5 kB.
 RECORD_BUDGET = 8192
 SLACK = 4096
@@ -46,12 +46,23 @@ def blob_size(rows):
     return rows * RECORD_BUDGET + SLACK
 
 
+def label(chain, stream, epoch):
+    """The first bytes of every replica: which chain, stream and interval it belongs to.
+
+    A validator checks them against the transaction it votes for. The ciphertext of one
+    interval can therefore not be committed for another stream or another interval, which
+    would let someone else shorten or prolong how long the validators keep it.
+    """
+    context = "\0".join((chain, stream, str(epoch))).encode()
+    return hashlib.sha256(b"OneGov/audit-replica-label/v1\x00" + context).digest()
+
+
 def pack(entries, size):
     """Frame ``[(sequence, sealed record)]`` and pad to the fixed plaintext length."""
     body = MAGIC + struct.pack(">I", len(entries))
     for sequence, data in entries:
         body += struct.pack(">QI", sequence, len(data)) + data
-    room = size - NONCE - TAG
+    room = size - LABEL - NONCE - TAG
     if len(body) > room:
         raise ReplicaError("replica_too_large")
     return body + bytes(room - len(body))
@@ -87,21 +98,24 @@ def binding(chain, stream, epoch, size, expires_ms):
 
 
 def seal(key, entries, *, chain, stream, epoch, size, expires_ms):
-    """Return the sidecar: nonce, ciphertext and tag, exactly ``size`` bytes."""
+    """Return the sidecar: label, nonce, ciphertext and tag, exactly ``size`` bytes."""
     nonce = os.urandom(NONCE)
     aad = binding(chain, stream, epoch, size, expires_ms)
-    blob = nonce + ChaCha20Poly1305(key).encrypt(nonce, pack(entries, size), aad)
+    blob = (
+        label(chain, stream, epoch) + nonce + ChaCha20Poly1305(key).encrypt(nonce, pack(entries, size), aad)
+    )
     if len(blob) != size:
         raise ReplicaError("replica_size_mismatch")
     return blob
 
 
 def unseal(key, blob, *, chain, stream, epoch, size, expires_ms):
-    if type(blob) is not bytes or len(blob) != size:
+    if type(blob) is not bytes or len(blob) != size or blob[:LABEL] != label(chain, stream, epoch):
         raise ReplicaError("replica_unreadable")
     aad = binding(chain, stream, epoch, size, expires_ms)
+    body = blob[LABEL:]
     try:
-        plain = ChaCha20Poly1305(key).decrypt(blob[:NONCE], blob[NONCE:], aad)
+        plain = ChaCha20Poly1305(key).decrypt(body[:NONCE], body[NONCE:], aad)
     except (InvalidTag, ValueError):
         raise ReplicaError("replica_unreadable") from None
     return unpack(plain)

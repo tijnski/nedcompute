@@ -51,3 +51,33 @@ The documentation pass separately found, and the code now fixes: adjustments sta
 - At most eight verification keys per chain (M6).
 - The trusted setup is a development setup. The proof system is classical. Consensus, gateways, registrar and prover share one host.
 - No external or legal review has taken place.
+
+## Second review: ledger signatures and blob ledger
+
+**What this is.** On 9 December 2026 a second automated reviewer, with no part in writing the code, reviewed the opt-in hybrid signatures on votes and transactions and the optional [blob ledger](BLOB_LEDGER.md), and demonstrated its findings with in-process scripts against real validator, registrar, vault and pipeline objects. It is not an external audit. The dispositions refer to the commit that adds this section.
+
+**Result.** No Critical finding. The reviewer could not get a vote or transaction accepted with one valid signature, with a signature of another key, or for another chain, scope or body, found no downgrade from hybrid to classical, and confirmed by a differential run that a genesis without the new keys gives byte-identical chain identifier, state roots, transactions, block digests and votes. It did find two High and seven Medium issues in the blob ledger and in liveness under hybrid signatures.
+
+| | Finding | Disposition |
+|---|---|---|
+| H1 | Erasing an attempt revoked only the replica of its own interval. An adjustment of that attempt in another interval stayed readable through its replica | **Fixed.** Every sequence position of the attempt is marked in the erasing transaction and every replica that covers one loses its key. `test_erasure_revokes_every_replica_that_holds_a_record_of_the_attempt` |
+| H2 | A blob block prepared by some validators could not be completed: the retry was sealed again with a fresh nonce, so it was another transaction. With hybrid signatures the same held for every transaction kind, because ML-DSA signing is randomized | **Fixed for both causes.** The sealed bytes are kept and offered again unchanged, and the sequencer completes a prepared block when the resubmitted transactions do the same thing, whatever their signature bytes. `test_a_failed_round_is_completed_with_the_same_bytes_and_never_blocks_proving`, `test_a_prepared_block_is_completed_although_a_hybrid_signature_never_repeats`. **Residual:** a prepared block that nobody completes still halts the ledger, and a vote now includes receiving and storing up to a megabyte (H6 of the first review) |
+| M1 | Sidecars were keyed by digest and replaced on a second commitment, so another registrar could shorten, or anyone could prolong, how long validators keep a blob | **Fixed.** Every replica starts with a label of its chain, stream and interval, which the validator checks against the transaction; an existing expiry is never rewritten. `test_validators_vote_only_for_a_blob_they_hold_and_the_ledger_bounds_what_it_commits_to`, `test_validators_delete_the_blob_at_its_expiry_and_the_commitment_stays` |
+| M2 | A lost acknowledgement made the pipeline seal again, be refused and destroy the key of a replica that was in fact committed | **Fixed.** The ledger is asked first; the digest is stored before anything is sent. `test_a_lost_acknowledgement_and_a_restart_do_not_destroy_or_repeat_a_replica` |
+| M3 | Once the replica's row was purged, a later erasure could not find the key any more | **Fixed.** The key is destroyed before its row is dropped. `test_chain_retention_shorter_than_the_records_destroys_the_key_with_the_replica_row` |
+| M4 | A revocation that failed could not be repeated | **Fixed.** The marks are durable and are worked off on every pass and before any replica is read or placed. `test_a_revocation_that_fails_is_finished_before_any_replica_is_read_or_placed` |
+| M5 | The `blob` transaction showed which intervals were empty and dated the earliest event through its expiry | **Narrowed.** On a cadence every interval gets a replica; the expiry is rounded down to the hour or the cadence period. `test_on_a_fixed_cadence_every_interval_gets_a_replica_whether_or_not_it_held_work`. **Residual:** without a cadence an interval with no remaining record has no `blob` transaction, and the expiry still dates the earliest event to the hour |
+| M6 | A block could be certified for a blob that expired a millisecond later | **Fixed.** The ledger requires a minimum lifetime, by default a minute; a validator votes only with the expiry ahead on its own clock and repeats a stored vote only while it holds the blob |
+| M7 | A malformed request or a storage error could stop a validator process; nothing bounded what one stream could make validators store | **Fixed.** Such a request is refused and the validator keeps running; a per-stream quota per retention period. `test_a_validator_that_missed_the_blob_gets_it_from_its_peers`, `test_a_quota_bounds_what_one_stream_can_make_the_validators_store` |
+| L1 | Too many hybrid transactions for one block failed at vote time as a missing quorum | **Fixed.** Refused at proposal as `block_too_large`. `test_a_block_that_would_exceed_the_canonical_limit_is_refused_before_any_vote` |
+| L2 | One unreadable record stopped every later replica; a sealed replica was offered without limit | **Fixed.** Reported and skipped; at most eight offers. `test_an_interval_that_cannot_be_replicated_is_reported_and_does_not_hold_up_the_next` |
+| L3 | Rows of skipped replicas were never purged and the latest interval was replicated again after its row was purged | **Fixed.** Every row has an expiry; a cursor remembers the last decided interval |
+| L4 | An erasure arriving while a replica is being placed can find the bytes already on their way | **Narrowed.** Marks are worked off and the row is checked again just before the bytes leave. In the remaining window the validators receive ciphertext whose key is destroyed |
+| L5 | Upper-case hexadecimal verified in hybrid signatures; a digest with whitespace was accepted | **Fixed.** One encoding only |
+| L6 | An interval of large records was silently skipped | **Fixed.** Reported as `replica_too_large` |
+| L7 | Sealing takes measurably longer for a full interval | **Accepted.** Stated as a limit |
+| L8 | Repair had no caller and took no lock | **Fixed.** The pipeline calls it through its ledger client |
+
+Documents were corrected where the reviewer found them ahead of the code: what a replica survives, when a certificate attests availability, and what the `blob` transaction reveals.
+
+**Still open after this review:** the items marked residual above; the points under "Still open after both reviews"; and that neither the hybrid mode nor the blob ledger has been reviewed by an external party.
