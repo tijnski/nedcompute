@@ -600,3 +600,13 @@ tr.is-target>:first-child{box-shadow:inset 4px 0 0 var(--focus)}
   .live-step{grid-template-columns:1.5rem minmax(0,1fr);padding-inline:var(--s2)}
   #job-form .button{inline-size:100%;justify-content:center}
 }
+.compute-page { padding-block: 2rem 4rem; }
+.compute-grid, .compute-run { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.25rem; }
+.compute-grid article, .compute-run { border: 1px solid #cbd6e0; border-top: 4px solid #01689b; padding: 1.2rem; }
+.compute-run { margin-top: 1.5rem; }
+.compute-facts { display: grid; grid-template-columns: minmax(7rem, 0.9fr) minmax(0, 1.4fr); gap: .35rem 1rem; }
+.compute-facts dt { font-weight: 650; }
+.compute-facts dd { margin: 0; overflow-wrap: anywhere; }
+.compute-answer { min-height: 7rem; background: #e8f1f7; border-left: 4px solid #01689b; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+#compute-form { display: grid; gap: .5rem; max-width: 24rem; }
+#compute-token { padding: .45rem; }

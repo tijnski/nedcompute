@@ -69,19 +69,19 @@ def chat(url, token, classification, task, *, job=None, attempt=None, tier="inte
     return job, attempt, status, response
 
 
-def export(world, network, **extra):
+def export(world, network, *, execution="secure_loopback_mock", **extra):
     history = network.call(next(iter(network.nodes)), "history", 0)
     return {
         "profile": PROFILE,
         "genesis_hash": digest(network.genesis),
         "genesis": network.genesis,
         "chain": history,
-        "summary": public_summary(world, network.genesis, history),
+        "summary": public_summary(world, network.genesis, history, execution=execution),
         **extra,
     }
 
 
-def verify_report(world, report, trusted_genesis):
+def verify_report(world, report, trusted_genesis, *, execution="secure_loopback_mock"):
     """Independent replay: certificates, state roots, every proof, and the summary."""
     head, state = audit_chain(world, report["genesis"], report["chain"], trusted_genesis)
     envelopes, replayed = ledger.envelopes(world, report["genesis"], report["chain"])
@@ -89,7 +89,8 @@ def verify_report(world, report, trusted_genesis):
     for envelope in envelopes:
         ledger.verify_envelope(envelope, state["circuits"])
     require(
-        public_summary(world, report["genesis"], report["chain"]) == report["summary"], "summary_mismatch"
+        public_summary(world, report["genesis"], report["chain"], execution=execution) == report["summary"],
+        "summary_mismatch",
     )
     return {
         "height": head[0],

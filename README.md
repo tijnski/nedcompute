@@ -53,6 +53,10 @@ export PYTHONPATH="$PWD/tooling:$PWD"
 | Confidential audit | Encrypted private job records, registrar attestations, Groth16 batches, organisation-scoped lookup and expiry | Separate audit-ledger profile; confidential financial settlement is unavailable. [Export and proof verification](submissions/fairshare/zk-audit/README.md#run-and-verify) |
 | Live demo | One submitted job followed across gateways, market ledger and audit ledger, with a block explorer | The only profile with one job path. Open classes settle on the market; sealed classes are proven only. [Guide](submissions/fairshare/netcompute-live/README.md) |
 
+## Physical compute demonstration
+
+The opt-in physical worker profile connects private Ollama and OpenAI-compatible engines to the existing secure gateway and credit market. Follow the [physical compute guide](docs/integration/PHYSICAL_COMPUTE.md) for the loopback dashboard, a two-machine rehearsal, and independent ledger and proof verification.
+
 ## Qualification
 
 Install Gitleaks and either a local Chrome browser or the matching Playwright Chromium with `.venv-secure/bin/python -m playwright install chromium`. On Linux, Chromium also needs its system libraries. Ensure `openssl`, `uv`, `gitleaks` and the required `go` are on `PATH`. The advisory audit needs network access.

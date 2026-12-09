@@ -45,6 +45,8 @@ VOTES_CLASSICAL = "ed25519"
 VOTES_HYBRID = "ed25519+mldsa65"
 BLOCK_LIMIT = 12
 AUDIT_VERSION = "onegov-audit/v1"
+WORKER_VERSION = "onegov-market-worker/v1"
+NODE_VERSION = "onegov-market-worker-node/v1"
 
 
 class Rules(NamedTuple):
@@ -69,11 +71,17 @@ def rules(genesis):
     transactions and votes can never be replayed on a market chain or vice versa.
     """
     version = genesis.get("version")
-    require(version in (VERSION, AUDIT_VERSION), "unsupported_ledger_profile")
+    require(version in (VERSION, AUDIT_VERSION, WORKER_VERSION, NODE_VERSION), "unsupported_ledger_profile")
     if version == AUDIT_VERSION:
         from ..confidential_audit import ledger
 
         return Rules(ledger.VERSION, ledger.initial_state, ledger.apply, ledger.expire, ledger.sidecars)
+    if version in (WORKER_VERSION, NODE_VERSION):
+        return MARKET._replace(version=version)
+    require(
+        not any("execution_profile" in row for row in genesis.get("actors", {}).values()),
+        "worker_profile_required",
+    )
     return MARKET
 
 
@@ -660,10 +668,12 @@ class Network:
             self.call(name, "commit", block, votes)
         return {"block": block, "votes": votes}
 
-    def state(self):
+    def certified_state(self):
+        """Read one coherent snapshot and the certificate for its state root."""
         node = self.synchronize()
         height, block_hash, _ = self.call(node, "head")
         state = self.call(node, "state")
+        certificate = None
         if height == 0:
             require(state == rules(self.genesis).initial_state(self.genesis), "genesis_state_mismatch")
         else:
@@ -677,4 +687,8 @@ class Network:
                 and header["state_root"] == digest(state),
                 "uncertified_state",
             )
-        return state
+            certificate = {"header": header, "votes": record["votes"]}
+        return {"certificate": certificate, "state": state}
+
+    def state(self):
+        return self.certified_state()["state"]

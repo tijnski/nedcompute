@@ -15,6 +15,7 @@ BASE_PAGES = (
 OPTIONAL_PAGES = (
     ("market", "/markt", "Computemarkt"),
     ("audit", "/audit", "Audit & privacy"),
+    ("compute", "/rekeninfrastructuur", "Rekeninfrastructuur"),
     ("live", "/demo", "Live demo"),
     ("explorer", "/verkenner", "Verkenner"),
 )

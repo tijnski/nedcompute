@@ -1,0 +1,122 @@
+{
+  "genesis_hash": "3f60a87917d2b763d655fc80b3d139351910fe7876acea2f60ff376784b889c4",
+  "summary": {
+    "schema_version": "onegov-confidential-audit/v1",
+    "audience": "public",
+    "execution": "compute_worker_v1",
+    "as_of_ms": 1796838101206,
+    "ledger": {
+      "profile": "onegov-audit/v1",
+      "chain": "3f60a87917d2b763d655fc80b3d139351910fe7876acea2f60ff376784b889c4",
+      "height": 2,
+      "validators": 4,
+      "finalized_by": [
+        "gemeenten",
+        "ministerie",
+        "provincie",
+        "uitvoering"
+      ]
+    },
+    "circuit": {
+      "id": "usage-batch-v1.bls12-381.groth16.n8.t64",
+      "curve": "bls12-381",
+      "scheme": "groth16",
+      "status": "active",
+      "setup": "dev-local-single-party",
+      "vk_sha256": "cd7850fc7edc7ce0efd1a73bd615e5b7f2816cbc644b356c6653adb1ee5ddd5a"
+    },
+    "min_cohort": 5,
+    "streams": [
+      {
+        "organisation": "gemeenten",
+        "epochs_finalized": 0,
+        "incomplete_intervals": 0,
+        "source_pending": false,
+        "proof_status": "none",
+        "disclosures": 0,
+        "disclosure": null
+      },
+      {
+        "organisation": "ministerie",
+        "epochs_finalized": 1,
+        "incomplete_intervals": 0,
+        "source_pending": false,
+        "proof_status": "verified",
+        "disclosures": 0,
+        "disclosure": null
+      },
+      {
+        "organisation": "provincie",
+        "epochs_finalized": 0,
+        "incomplete_intervals": 0,
+        "source_pending": false,
+        "proof_status": "none",
+        "disclosures": 0,
+        "disclosure": null
+      },
+      {
+        "organisation": "uitvoering",
+        "epochs_finalized": 0,
+        "incomplete_intervals": 0,
+        "source_pending": false,
+        "proof_status": "none",
+        "disclosures": 0,
+        "disclosure": null
+      }
+    ],
+    "envelopes": [
+      {
+        "stream": "ministerie",
+        "epoch": 0,
+        "height": 2,
+        "circuit": "usage-batch-v1.bls12-381.groth16.n8.t64",
+        "gap": 0,
+        "source_revision": 0,
+        "proof_bytes": 244,
+        "verified": true
+      }
+    ],
+    "retention": null
+  },
+  "verified": {
+    "height": 2,
+    "proofs_verified": 1,
+    "streams": {
+      "ministerie": 1,
+      "uitvoering": 0,
+      "provincie": 0,
+      "gemeenten": 0
+    },
+    "disclosed": []
+  },
+  "physical_execution": {
+    "runtime": {
+      "model": "smollm2:360m-instruct-q4_K_M",
+      "model_digest": "4ca41655e80ee494d564982eb1480e01af4ca817575c149b54f4c2aa0d225cc8",
+      "runtime": "ollama",
+      "runtime_version": "0.40.6",
+      "started_ms": 1796838100073,
+      "finished_ms": 1796838100467,
+      "ttft_ms": 47.07,
+      "elapsed_ms": 393.492,
+      "runtime_ns": 384646834,
+      "load_ns": 8584834,
+      "generation_ns": 340859000,
+      "tokens_per_second": 187.761,
+      "throughput_source": "runtime_generation_clock"
+    },
+    "usage": {
+      "prompt_tokens": 69,
+      "completion_tokens": 64,
+      "total_tokens": 133,
+      "usage_source": "provider_reported",
+      "input_tokens_estimate": 52,
+      "max_output_tokens": 64
+    },
+    "receipt_verified": true,
+    "proof_verified": true,
+    "organisation": "ministerie",
+    "registered_ms": 1796838101376
+  },
+  "full_export_sha256": "cf78d033484fc9fd80a3ddb95953116d0866b08043cc57bf898896ba1688953b"
+}

@@ -114,6 +114,9 @@ class SecureGateway(StrictGateway):
             "workload": workload,
         }
 
+    def peer_execution_mode(self, site):
+        return "mock"
+
     def peer_chat(self, org, url, body, headers):
         salt = secrets.token_hex(32)
         data = {"body": body, "headers": headers, "salt": salt}
@@ -124,7 +127,7 @@ class SecureGateway(StrictGateway):
             headers["X-Attempt-Id"],
             headers["X-Target-Site"],
             body["model"],
-            "mock",
+            self.peer_execution_mode(headers["X-Target-Site"]),
             digest(data, salt),
             self.workload(headers),
         )
@@ -307,7 +310,7 @@ class SecureGateway(StrictGateway):
             headers["X-Attempt-Id"],
             headers["X-Target-Site"],
             body["model"],
-            "mock",
+            self.peer_execution_mode(headers["X-Target-Site"]),
             digest(data, salt),
             self.workload(headers),
         )

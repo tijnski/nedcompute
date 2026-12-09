@@ -1,0 +1,502 @@
+{
+  "genesis_hash": "c84cb21d4ca66504148d1e952f55d0de93bec87fa09740e677f960e46daec235",
+  "head": [
+    41,
+    "30fdc78cae50dd1c2f44e138dcfe25c085ff7ed2a68448b6ba975d3e8f6f2173",
+    1796838188795
+  ],
+  "issued": 100000,
+  "balances": {
+    "onderzoek-ai": 0,
+    "eu-cloud": 0,
+    "ministerie": 40021,
+    "uitvoering": 25021,
+    "provincie": 20000,
+    "gemeenten": 14958
+  },
+  "snapshot": {
+    "workers": [
+      {
+        "worker_id": "min-rc1",
+        "runtime": "ollama",
+        "model": "smollm2:360m-instruct-q4_K_M",
+        "runtime_version": "0.40.6",
+        "hardware": {
+          "accelerator": "Apple Metal",
+          "chip": "Apple M3 Pro",
+          "accelerator_count": 1,
+          "unified_memory_bytes": 19327352832,
+          "source": "system_profiler + sysctl"
+        },
+        "model_digest": "4ca41655e80ee494d564982eb1480e01af4ca817575c149b54f4c2aa0d225cc8",
+        "context_limit": 2048,
+        "operations": [
+          "health",
+          "discover_models",
+          "stream",
+          "execute",
+          "usage",
+          "model_placement"
+        ],
+        "observed_ms": 1796838188843,
+        "expires_ms": 1796838203843,
+        "online": true,
+        "admitted_limit": 1,
+        "active_requests": 0,
+        "available_slots": 0,
+        "queue_depth": null,
+        "telemetry": {
+          "source": "ollama_api_ps",
+          "model_loaded_bytes": 378389134,
+          "model_gpu_bytes": 378389134,
+          "context_tokens": 2048
+        },
+        "quantization": "Q4_K_M",
+        "organisation": "ministerie",
+        "hybrid_verified": true,
+        "outstanding_reservations": 1
+      },
+      {
+        "worker_id": "uvo-rc1",
+        "runtime": "llama.cpp",
+        "model": "smollm2:360m-instruct-q4_K_M",
+        "runtime_version": "b13101 (882eca0e0)",
+        "hardware": {
+          "accelerator": "Apple Metal",
+          "chip": "Apple M4",
+          "accelerator_count": 1,
+          "unified_memory_bytes": 17179869184,
+          "source": "system_profiler + sysctl; GGUF digest verified on the worker over SSH"
+        },
+        "model_digest": "9ab1ce2cb2faca2f83ec775648ae5bb5493184469d1efd3efdd8191ff78b4d8e",
+        "context_limit": 2048,
+        "operations": [
+          "health",
+          "discover_models",
+          "stream",
+          "execute",
+          "usage"
+        ],
+        "observed_ms": 1796838188851,
+        "expires_ms": 1796838203851,
+        "online": true,
+        "admitted_limit": 1,
+        "active_requests": 0,
+        "available_slots": 1,
+        "queue_depth": null,
+        "telemetry": {
+          "source": "unavailable"
+        },
+        "quantization": "Q4_K - Medium",
+        "organisation": "uitvoering",
+        "hybrid_verified": true,
+        "outstanding_reservations": 0
+      }
+    ],
+    "latest": {
+      "request_id": "143a7b92-d6cf-4749-8826-b5be906efb0a",
+      "organisation": "gemeenten",
+      "classification": "openbaar",
+      "priority": "interactief",
+      "site": "uvo-rc1",
+      "state": "SETTLED",
+      "escrow": 8,
+      "receipt_verified": true,
+      "audit": "separate_profile",
+      "dispatch_height": 39,
+      "receipt_digest": "d741f87d553aba7003465d991bc7593e73259fabb0402f4b65d4f1e827c53e1e",
+      "measurements": {
+        "model": "smollm2:360m-instruct-q4_K_M",
+        "model_digest": "9ab1ce2cb2faca2f83ec775648ae5bb5493184469d1efd3efdd8191ff78b4d8e",
+        "runtime": "llama.cpp",
+        "runtime_version": "b13101 (882eca0e0)",
+        "started_ms": 1796838188224,
+        "finished_ms": 1796838188751,
+        "ttft_ms": 132.148,
+        "elapsed_ms": 527.255,
+        "runtime_ns": null,
+        "load_ns": null,
+        "generation_ns": null,
+        "tokens_per_second": 161.981,
+        "throughput_source": "gateway_after_first_fragment"
+      },
+      "usage": {
+        "prompt_tokens": 69,
+        "completion_tokens": 64,
+        "total_tokens": 133,
+        "usage_source": "provider_reported",
+        "input_tokens_estimate": 52,
+        "max_output_tokens": 64
+      },
+      "charge": 7,
+      "refund": 1,
+      "settlement_height": 40,
+      "reservation_height": 38,
+      "tariff": 15,
+      "tariff_profile": "onegov-market-worker/v1",
+      "timings_ms": {
+        "offer_refresh": 137.847,
+        "reservation_and_dispatch": 31.152,
+        "secure_execution_and_receipt": 549.028,
+        "settlement": 27.357
+      }
+    },
+    "counts": {
+      "accepted": 6,
+      "settled": 6,
+      "rejected": 0,
+      "reconciliation_required": 0
+    }
+  },
+  "jobs": [
+    {
+      "request_id": "3be95e64-6b6b-4eb9-a099-0908ef64b506",
+      "organisation": "gemeenten",
+      "classification": "openbaar",
+      "priority": "interactief",
+      "site": "min-rc1",
+      "state": "SETTLED",
+      "escrow": 8,
+      "receipt_verified": true,
+      "audit": "separate_profile",
+      "dispatch_height": 11,
+      "receipt_digest": "3d2207a49bfaf9dacefcf71fa1cdf0516e579baed772945b779a516e281a5cde",
+      "measurements": {
+        "model": "smollm2:360m-instruct-q4_K_M",
+        "model_digest": "4ca41655e80ee494d564982eb1480e01af4ca817575c149b54f4c2aa0d225cc8",
+        "runtime": "ollama",
+        "runtime_version": "0.40.6",
+        "started_ms": 1796838183187,
+        "finished_ms": 1796838183476,
+        "ttft_ms": 7.844,
+        "elapsed_ms": 289.201,
+        "runtime_ns": 287356083,
+        "load_ns": 344458,
+        "generation_ns": 281256000,
+        "tokens_per_second": 227.551,
+        "throughput_source": "runtime_generation_clock"
+      },
+      "usage": {
+        "prompt_tokens": 69,
+        "completion_tokens": 64,
+        "total_tokens": 133,
+        "usage_source": "provider_reported",
+        "input_tokens_estimate": 52,
+        "max_output_tokens": 64
+      },
+      "charge": 7,
+      "refund": 1,
+      "settlement_height": 12,
+      "reservation_height": 10,
+      "tariff": 15,
+      "tariff_profile": "onegov-market-worker/v1",
+      "timings_ms": {
+        "offer_refresh": 114.922,
+        "reservation_and_dispatch": 22.889,
+        "secure_execution_and_receipt": 301.782,
+        "settlement": 22.244
+      }
+    },
+    {
+      "request_id": "2af42ef7-215a-4c79-b62f-51d08f7b96d6",
+      "organisation": "gemeenten",
+      "classification": "openbaar",
+      "priority": "interactief",
+      "site": "min-rc1",
+      "state": "SETTLED",
+      "escrow": 8,
+      "receipt_verified": true,
+      "audit": "separate_profile",
+      "dispatch_height": 16,
+      "receipt_digest": "4be0d9fc1c7290a9d7da0b18a2df0f20465769ede0b8323db86a24bcb3e1c0eb",
+      "measurements": {
+        "model": "smollm2:360m-instruct-q4_K_M",
+        "model_digest": "4ca41655e80ee494d564982eb1480e01af4ca817575c149b54f4c2aa0d225cc8",
+        "runtime": "ollama",
+        "runtime_version": "0.40.6",
+        "started_ms": 1796838183953,
+        "finished_ms": 1796838184250,
+        "ttft_ms": 7.9,
+        "elapsed_ms": 296.667,
+        "runtime_ns": 294620333,
+        "load_ns": 333541,
+        "generation_ns": 288749000,
+        "tokens_per_second": 221.646,
+        "throughput_source": "runtime_generation_clock"
+      },
+      "usage": {
+        "prompt_tokens": 69,
+        "completion_tokens": 64,
+        "total_tokens": 133,
+        "usage_source": "provider_reported",
+        "input_tokens_estimate": 52,
+        "max_output_tokens": 64
+      },
+      "charge": 7,
+      "refund": 1,
+      "settlement_height": 17,
+      "reservation_height": 15,
+      "tariff": 15,
+      "tariff_profile": "onegov-market-worker/v1",
+      "timings_ms": {
+        "offer_refresh": 121.114,
+        "reservation_and_dispatch": 23.657,
+        "secure_execution_and_receipt": 311.482,
+        "settlement": 15.297
+      }
+    },
+    {
+      "request_id": "e02f3ee5-07e1-4b1c-a423-b4a50c7385f8",
+      "organisation": "gemeenten",
+      "classification": "openbaar",
+      "priority": "interactief",
+      "site": "min-rc1",
+      "state": "SETTLED",
+      "escrow": 8,
+      "receipt_verified": true,
+      "audit": "separate_profile",
+      "dispatch_height": 21,
+      "receipt_digest": "8e483cf36c0630fb849a2602f1fc89ebdf2678bf64ee64b8874ce268571c7a88",
+      "measurements": {
+        "model": "smollm2:360m-instruct-q4_K_M",
+        "model_digest": "4ca41655e80ee494d564982eb1480e01af4ca817575c149b54f4c2aa0d225cc8",
+        "runtime": "ollama",
+        "runtime_version": "0.40.6",
+        "started_ms": 1796838184712,
+        "finished_ms": 1796838185014,
+        "ttft_ms": 8.228,
+        "elapsed_ms": 301.859,
+        "runtime_ns": 299646209,
+        "load_ns": 375125,
+        "generation_ns": 293210000,
+        "tokens_per_second": 218.274,
+        "throughput_source": "runtime_generation_clock"
+      },
+      "usage": {
+        "prompt_tokens": 69,
+        "completion_tokens": 64,
+        "total_tokens": 133,
+        "usage_source": "provider_reported",
+        "input_tokens_estimate": 52,
+        "max_output_tokens": 64
+      },
+      "charge": 7,
+      "refund": 1,
+      "settlement_height": 22,
+      "reservation_height": 20,
+      "tariff": 15,
+      "tariff_profile": "onegov-market-worker/v1",
+      "timings_ms": {
+        "offer_refresh": 111.564,
+        "reservation_and_dispatch": 23.793,
+        "secure_execution_and_receipt": 315.81,
+        "settlement": 20.392
+      }
+    },
+    {
+      "request_id": "9ae0463a-c808-4b4a-b3d4-4669fa4dfdfe",
+      "organisation": "gemeenten",
+      "classification": "openbaar",
+      "priority": "interactief",
+      "site": "uvo-rc1",
+      "state": "SETTLED",
+      "escrow": 8,
+      "receipt_verified": true,
+      "audit": "separate_profile",
+      "dispatch_height": 31,
+      "receipt_digest": "cb1483410df9a89430b21b0aefc3283cfc5d79dd50270d578c29eef9f8cabaea",
+      "measurements": {
+        "model": "smollm2:360m-instruct-q4_K_M",
+        "model_digest": "9ab1ce2cb2faca2f83ec775648ae5bb5493184469d1efd3efdd8191ff78b4d8e",
+        "runtime": "llama.cpp",
+        "runtime_version": "b13101 (882eca0e0)",
+        "started_ms": 1796838185911,
+        "finished_ms": 1796838186384,
+        "ttft_ms": 118.001,
+        "elapsed_ms": 472.833,
+        "runtime_ns": null,
+        "load_ns": null,
+        "generation_ns": null,
+        "tokens_per_second": 180.367,
+        "throughput_source": "gateway_after_first_fragment"
+      },
+      "usage": {
+        "prompt_tokens": 69,
+        "completion_tokens": 64,
+        "total_tokens": 133,
+        "usage_source": "provider_reported",
+        "input_tokens_estimate": 52,
+        "max_output_tokens": 64
+      },
+      "charge": 7,
+      "refund": 1,
+      "settlement_height": 32,
+      "reservation_height": 30,
+      "tariff": 15,
+      "tariff_profile": "onegov-market-worker/v1",
+      "timings_ms": {
+        "offer_refresh": 137.051,
+        "reservation_and_dispatch": 28.301,
+        "secure_execution_and_receipt": 491.957,
+        "settlement": 31.873
+      }
+    },
+    {
+      "request_id": "951493df-2271-423b-b02d-97fcf6feb34f",
+      "organisation": "gemeenten",
+      "classification": "openbaar",
+      "priority": "interactief",
+      "site": "uvo-rc1",
+      "state": "SETTLED",
+      "escrow": 8,
+      "receipt_verified": true,
+      "audit": "separate_profile",
+      "dispatch_height": 35,
+      "receipt_digest": "994067891ea8efd5f8b830d8ea886d9bbc595430285c3ad73623fdbf57efbeb2",
+      "measurements": {
+        "model": "smollm2:360m-instruct-q4_K_M",
+        "model_digest": "9ab1ce2cb2faca2f83ec775648ae5bb5493184469d1efd3efdd8191ff78b4d8e",
+        "runtime": "llama.cpp",
+        "runtime_version": "b13101 (882eca0e0)",
+        "started_ms": 1796838187046,
+        "finished_ms": 1796838187586,
+        "ttft_ms": 122.778,
+        "elapsed_ms": 539.809,
+        "runtime_ns": null,
+        "load_ns": null,
+        "generation_ns": null,
+        "tokens_per_second": 153.466,
+        "throughput_source": "gateway_after_first_fragment"
+      },
+      "usage": {
+        "prompt_tokens": 69,
+        "completion_tokens": 64,
+        "total_tokens": 133,
+        "usage_source": "provider_reported",
+        "input_tokens_estimate": 52,
+        "max_output_tokens": 64
+      },
+      "charge": 7,
+      "refund": 1,
+      "settlement_height": 36,
+      "reservation_height": 34,
+      "tariff": 15,
+      "tariff_profile": "onegov-market-worker/v1",
+      "timings_ms": {
+        "offer_refresh": 135.634,
+        "reservation_and_dispatch": 31.821,
+        "secure_execution_and_receipt": 561.611,
+        "settlement": 28.373
+      }
+    },
+    {
+      "request_id": "143a7b92-d6cf-4749-8826-b5be906efb0a",
+      "organisation": "gemeenten",
+      "classification": "openbaar",
+      "priority": "interactief",
+      "site": "uvo-rc1",
+      "state": "SETTLED",
+      "escrow": 8,
+      "receipt_verified": true,
+      "audit": "separate_profile",
+      "dispatch_height": 39,
+      "receipt_digest": "d741f87d553aba7003465d991bc7593e73259fabb0402f4b65d4f1e827c53e1e",
+      "measurements": {
+        "model": "smollm2:360m-instruct-q4_K_M",
+        "model_digest": "9ab1ce2cb2faca2f83ec775648ae5bb5493184469d1efd3efdd8191ff78b4d8e",
+        "runtime": "llama.cpp",
+        "runtime_version": "b13101 (882eca0e0)",
+        "started_ms": 1796838188224,
+        "finished_ms": 1796838188751,
+        "ttft_ms": 132.148,
+        "elapsed_ms": 527.255,
+        "runtime_ns": null,
+        "load_ns": null,
+        "generation_ns": null,
+        "tokens_per_second": 161.981,
+        "throughput_source": "gateway_after_first_fragment"
+      },
+      "usage": {
+        "prompt_tokens": 69,
+        "completion_tokens": 64,
+        "total_tokens": 133,
+        "usage_source": "provider_reported",
+        "input_tokens_estimate": 52,
+        "max_output_tokens": 64
+      },
+      "charge": 7,
+      "refund": 1,
+      "settlement_height": 40,
+      "reservation_height": 38,
+      "tariff": 15,
+      "tariff_profile": "onegov-market-worker/v1",
+      "timings_ms": {
+        "offer_refresh": 137.847,
+        "reservation_and_dispatch": 31.152,
+        "secure_execution_and_receipt": 549.028,
+        "settlement": 27.357
+      }
+    }
+  ],
+  "benchmark": {
+    "min-rc1": {
+      "direct_samples": [
+        {
+          "ttft_ms": 57.8344170935452,
+          "elapsed_ms": 351.6827500425279,
+          "input_tokens": 69,
+          "output_tokens": 64
+        },
+        {
+          "ttft_ms": 6.489916006103158,
+          "elapsed_ms": 297.04750003293157,
+          "input_tokens": 69,
+          "output_tokens": 64
+        },
+        {
+          "ttft_ms": 6.674207979813218,
+          "elapsed_ms": 296.57999996561557,
+          "input_tokens": 69,
+          "output_tokens": 64
+        }
+      ],
+      "mediated_samples_ms": [
+        301.782,
+        311.482,
+        315.81
+      ],
+      "median_direct_ms": 297.04750003293157,
+      "median_mediated_execution_ms": 311.482
+    },
+    "uvo-rc1": {
+      "direct_samples": [
+        {
+          "ttft_ms": 77.04812497831881,
+          "elapsed_ms": 438.4685829281807,
+          "input_tokens": 69,
+          "output_tokens": 64
+        },
+        {
+          "ttft_ms": 44.45129097439349,
+          "elapsed_ms": 441.8122499482706,
+          "input_tokens": 69,
+          "output_tokens": 64
+        },
+        {
+          "ttft_ms": 46.20187496766448,
+          "elapsed_ms": 419.9027079157531,
+          "input_tokens": 69,
+          "output_tokens": 64
+        }
+      ],
+      "mediated_samples_ms": [
+        491.957,
+        561.611,
+        549.028
+      ],
+      "median_direct_ms": 438.4685829281807,
+      "median_mediated_execution_ms": 549.028
+    }
+  },
+  "full_export_sha256": "5ab0aca5590de10e902acee34b6a2e82bc29f82224333f7ee755a270f2e8e28f"
+}
