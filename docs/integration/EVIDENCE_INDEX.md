@@ -21,3 +21,5 @@
 | GreenPT EU | [Sanitised HTTP 402 receipt](../../submissions/fairshare/runtime/evidence/424edb91-d8b7-4479-895d-43590949159f.json), [bounded profile](../../submissions/fairshare/runtime/README.md). Live generation remains unverified. |
 
 The jury's potential differentiators are explainable local control, hard receiver limits, reproducibility of trade-offs and a concrete administrative design. Lead with the actual mock routes and benchmark evidence. The synthetic audit and PQ work are supporting proofs. [Official criteria](../judging-criteria.md) · [Three-minute flow](../team/DEMO.md)
+
+Agent 13 independently reviewed five earlier integration milestones. The internal review found prototype/design support for M1–M4 and recorded M5 as open while the repository is private. Official review and Alkemio acceptance remain unobserved. [Private internal assessment](https://github.com/tijnski/onegov3-inferentie-netwerk/blob/9d827c1d79c7fa275c4c906550c86a2835ba289a/docs/techscan-audit/README.md)

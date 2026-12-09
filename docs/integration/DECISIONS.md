@@ -13,3 +13,5 @@
 10. **Treat entirely unresolved execution slots as degraded.** Keep their reservations intact and report a provider diagnostic under the existing snapshot schema. Make Agent 10’s ordinary backend-failure check required alongside the performance tests.
 
 11. **Require the secure mock profile in release qualification.** Preserve strict legacy HTTP for an explicit demo option and use the Agent 9 hybrid profile by default for the jury dashboard. Its native receipt leaves include full hybrid evidence. Python 3.15 and hybrid TLS support are required. The dashboard reports the gateway's status under the existing schema, and the CLI verifies receipts and checkpoint proofs.
+
+12. **Use Agent 13's criterion findings in the release evidence.** The full TechScan rehearsal, scoring and private research pointers stay on `hackathon/techscan-audit` at `9d827c1`. Rehearsal estimates are internal and Alkemio acceptance remains unobserved. Incorporate the supported four-way result, tail-cost caveat, timed rehearsal script and exact artifact links in the release materials.

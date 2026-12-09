@@ -16,5 +16,5 @@ Remote branch inventory fetched 9 December 2026. A short commit identifies a rev
 | 10 · Independent red team | `13309d9` | `13309d9` via `fbc881f` | Independent review on `25d2191` and `aef7b9a`. Three High production findings open. RT-06 fix passes the inherited test; independent retest pending. |
 | 11 · Economics and sustainability | No dedicated ref found | — | Fictional tariff and settlement examples from Agents 4/5. Physical energy, GPU utilisation and savings remain unmeasured. |
 | 12 · Governance and compliance | No dedicated ref found | — | Agent 4 pilot covenant/SLA and decision rights integrated. Roles and classification remain proposals for participant approval. |
-| 13 · Jury and AI Techscan | No dedicated ref found | — | Official criterion mapping in [evidence index](EVIDENCE_INDEX.md). Independent scoring and review remain open. |
+| 13 · Jury and AI Techscan | `9d827c1` | Criterion findings and improvements incorporated | Private audit validates M1–M4 for prototype/design scope and identifies M5 as blocked. Rehearsal scores are internal estimates. Official intake remains open. |
 | 14 · Demonstration and presentation | No dedicated implementation ref found | — | Canonical demo and six-slide PDF prepared for review. Private third-party slide reference `a65647e` stays on its private branch. |
