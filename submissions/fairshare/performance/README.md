@@ -28,6 +28,10 @@ a configuration for `--scenario` or the holdout. Add `--seed` to a single
 scenario to reproduce a particular perturbation. For programmatic use, call
 `replay(world, scenario, "fair-share", policy=CONFIGS[name], seed=seed)` and
 read the native `SimResult` plus request counts and planner counters.
+To time local replay processing, use `time.process_time()` around each
+`replay` call after loading the world. Alternate `policy=None` and
+`policy=CONFIGS["deadline-spread"]` five times per scenario, then compare the
+medians. Keep the evaluator outside this measurement.
 
 ## Scheduling and protections
 
@@ -39,8 +43,8 @@ read the native `SimResult` plus request counts and planner counters.
   delay of every critical chunk against the corresponding fair-share run.
 - **Deadline-aware weighted planning.** Within each remaining tier, weighted
   least charged offered work selects the next organisation. Charge increments
-  by immutable default-model reference work. A candidate for the current
-  deadline band leads each retry-only band. A missed chunk remains eligible
+  by immutable default-model reference work. Offers with a full slot of
+  deadline headroom lead near-deadline and overdue retries. A missed chunk remains eligible
   for eventual completion and counts in the denominator. The replay has a
   slot-relative norm. The band is a scheduling heuristic, and destination
   scoring also models time within the next slot where an older chunk may
