@@ -91,8 +91,8 @@ def test_a_reachable_engine_writes_the_answer_and_the_accounting_stays_the_mock_
     (call,) = seen
     assert call["path"] == "/v1/chat/completions" and call["auth"] == "Bearer sleutel"
     assert call["body"]["model"] == "qwen-test" and call["body"]["top_p"] == 0.9
-    brief = {"role": "system", "content": BRIEF + " Antwoord in hooguit twee korte zinnen."}
-    assert call["body"]["messages"] == [brief, *QUESTION] and 16 <= call["body"]["max_tokens"] <= 48
+    brief = {"role": "system", "content": BRIEF + " Antwoord in een enkele korte zin."}
+    assert call["body"]["messages"] == [brief, *QUESTION] and 16 <= call["body"]["max_tokens"] <= 36
     (shown,) = backend.status()
     assert shown == {
         "id": "gpu0",
@@ -266,6 +266,49 @@ def test_a_watched_engine_is_skipped_while_it_is_gone_and_used_again_when_it_is_
         assert wrong.status()[0]["status"] == "paused" and wrong.engines[0].reachable is False
     finally:
         wrong.close()
+
+
+def test_an_urgent_request_that_waited_for_its_turn_leaves_the_engine_less_time_or_none():
+    with fake_engine("op tijd", delay=0.3) as (url, seen):
+        backend = DemoEngine([engine(url)], "elders")
+        backend.hint(QUESTION, "kritiek")
+        assert ask(backend).content == "op tijd"
+        # Submitted four seconds ago: of its five seconds nothing is left for an engine.
+        backend.hints[backend.key(QUESTION)] = ("kritiek", time.monotonic() - 4.0)
+        started = time.monotonic()
+        assert ask(backend).content.startswith("[gesimuleerd]") and time.monotonic() - started < 0.2
+        assert len(seen) == 1 and backend.status()[0]["failed"] == 0  # not asked, so not blamed
+        # A class without such a deadline is not hurried by its wait.
+        backend.hints[backend.key(QUESTION)] = ("laag", time.monotonic() - 60.0)
+        assert ask(backend).content == "op tijd"
+
+
+def test_an_answer_that_arrives_after_its_deadline_is_still_delivered():
+    """A job is UNKNOWN between its deadline and its late receipt; the caller keeps waiting."""
+    from threading import Condition, RLock
+    from types import SimpleNamespace
+
+    from inferentienet.netcompute.auction import Auction
+
+    views = [
+        {"id": "h", "state": "DISPATCHED"},
+        {"id": "h", "state": "UNKNOWN"},
+        {
+            "id": "h",
+            "state": "SETTLED",
+            "completion": {"choices": [{"message": {"content": "laat maar goed"}}]},
+        },
+    ]
+    lock = RLock()
+    service = SimpleNamespace(
+        submit=lambda profile, body, headers: "h",
+        status=lambda profile, handle, completion=False: views.pop(0) if len(views) > 1 else views[0],
+    )
+    auction = object.__new__(Auction)
+    auction.service, auction.profile, auction.wait_s = service, None, 5
+    auction.seq = SimpleNamespace(changed=Condition(lock), lock=lock)
+    completion, job = auction.bid({"model": "auto", "messages": QUESTION, "max_tokens": 8}, "kritiek")
+    assert job["state"] == "SETTLED" and completion["choices"][0]["message"]["content"] == "laat maar goed"
 
 
 def test_the_api_names_the_engine_and_says_once_where_a_real_answer_came_from(tmp_path):

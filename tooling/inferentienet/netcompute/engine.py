@@ -52,7 +52,7 @@ BRIEF = (
 )
 # How long an engine may take and how much it may write, per priority of the request.
 BUDGETS = {
-    "kritiek": (3.2, 48, " Antwoord in hooguit twee korte zinnen."),
+    "kritiek": (2.6, 36, " Antwoord in een enkele korte zin."),
     "interactief": (8.0, 130, " Antwoord in hooguit vier zinnen."),
     "laag": (8.5, 160, " Antwoord beknopt."),
     "batch": (8.5, 160, " Antwoord beknopt."),
@@ -62,6 +62,10 @@ DEFAULT = BUDGETS["interactief"]
 THINK = re.compile(r"<think>.*?</think>", re.S)
 SENTENCE = re.compile(r"[.!?](?=\s|$)")
 PAUSE_S = 20  # an engine that failed is left alone this long
+# A class with a deadline this short counts it from the moment the request was submitted:
+# the time it waited for its block and its turn is the engine's time no longer.
+DEADLINES = {"kritiek": 5.0}
+SETTLE_S = 1.2  # what remains to be done after the engine: receipt and a block
 PROBE_S = 30  # how often a watched engine is asked whether it is there
 
 
@@ -200,7 +204,7 @@ class DemoEngine:
         with self.lock:
             if len(self.hints) > 512:
                 self.hints.clear()
-            self.hints[self.key(messages)] = priority
+            self.hints[self.key(messages)] = (priority, time.monotonic())
 
     def forget(self, messages):
         with self.lock:
@@ -217,9 +221,12 @@ class DemoEngine:
     def generate(self, request, timeout_s):
         try:
             with self.lock:
-                priority = self.hints.get(self.key(request.messages))
+                priority, submitted = self.hints.get(self.key(request.messages), (None, None))
             budget, tokens, brevity = BUDGETS.get(priority, DEFAULT)
-            end = time.monotonic() + min(budget, max(0.0, timeout_s - 1.0))
+            now = time.monotonic()
+            if priority in DEADLINES:
+                budget = min(budget, submitted + DEADLINES[priority] - SETTLE_S - now)
+            end = now + min(budget, max(0.0, timeout_s - 1.0))
             for engine in self.order(request.provider_id):
                 left = end - time.monotonic()
                 if left < 1.5:

@@ -39,7 +39,9 @@ MODELS = {
     PREFIX + "batch": "batch",
 }
 ORDER = ("batch", "laag", "interactief", "kritiek")
-FINAL = {"SETTLED", "EXPIRED", "CANCELLED", "REJECTED", "REFUNDED", "DISPUTED", "UNKNOWN"}
+# States after which nothing more happens to a job. UNKNOWN is not one of them: a job whose
+# deadline passed while it ran is unknown until its receipt arrives, and then settles.
+FINAL = {"SETTLED", "EXPIRED", "CANCELLED", "REJECTED", "REFUNDED", "DISPUTED"}
 JOB_FIELDS = ("tier", "state", "submitted_ms", "allocation_height", "terminal_ms", "cost", "refund", "site")
 
 
@@ -139,6 +141,7 @@ class Auction:
             state = view["state"]
             if state == "REJECTED":
                 raise Refused(str(view.get("reason") or "rejected"), view)
+            # SETTLED without a completion: the answer is no longer in the vault.
             raise Refused("still_waiting" if state not in FINAL else state.lower(), view)
         return view["completion"], view
 
