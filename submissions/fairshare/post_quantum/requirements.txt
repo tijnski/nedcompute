@@ -1,0 +1,2 @@
+# Self-contained Agent 6 dependency, pending integrator approval for shared manifest/CI.
+cryptography==50.0.2
