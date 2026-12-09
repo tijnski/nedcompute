@@ -1,0 +1,35 @@
+{
+  "agent5_integration": "read-only archived source on PYTHONPATH; no combined runtime deployment or merge",
+  "agent5_readonly_revision": "c09a243038777c97bc7afbf9d6c8f5d36fe99477",
+  "commands": [
+    "python -m pytest -q -rs tooling/tests/test_post_quantum*.py",
+    "ruff check tooling/inferentienet/post_quantum tooling/tests/test_post_quantum*.py",
+    "python -m inferentienet.post_quantum.demo",
+    "python -m inferentienet.post_quantum.benchmark --iterations 500",
+    "python -m inferentienet.post_quantum.tls_demo",
+    "python -m pytest -q -rs tooling/tests"
+  ],
+  "executed_code_commit": "cd5c09b08cc7c61b6ca2d9447d7b2aa2424b36b8",
+  "file_sha256": {
+    "benchmark.json": "15b7eb378a353da8a85bd30b476280dcb1b8699fbe5c50c66ecfe3ca67b021c4",
+    "focused-tests.txt": "5049dee6c00f88a028529fc91716742c8c4aa429a98c9be0267b367e0a3f0d1c",
+    "lint.txt": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "starter-and-pq-tests.txt": "e9963fb104f78769b8fa6c7f17f5931fbdf40f3ad205a3d7a0c7b79330b828ab",
+    "tampered-receipt.json": "915ce478707944d425a2ff18fea0c0b24ac71fe34210a3ca81b1c21839adc284",
+    "tls.json": "8cd6e324131be272f9bdd68597406b878442ddbd512235b8b3660416463e3458"
+  },
+  "pythonpath": "Agent 5 read-only tree + checkout/tooling + checkout",
+  "results": {
+    "focused_tests_passed": 54,
+    "full_suite_exit": 0,
+    "full_tooling_tests_passed": 110,
+    "greenpt_live_test": false,
+    "lint": "passed",
+    "production_qualification": false,
+    "skipped": 0,
+    "tls": "verified_loopback"
+  },
+  "schema_version": "1.0",
+  "status": "verified_local_synthetic",
+  "utc": "2026-12-09T09:54:31.745871+00:00"
+}
