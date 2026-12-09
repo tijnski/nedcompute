@@ -1,35 +1,43 @@
 # Integration status
 
-[Draft PR #1](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1) tracks `hackathon/integration`. All twelve implementation workstreams are integrated: the ten ordinary contributions plus the compute market and confidential audit. Promotion to `main`, public submission and production use remain gated by the [release checklist](RELEASE_CHECKLIST.md). Official upstream remains `govtechnl/onegov3-inferentie-netwerk@c81608da3e368592b72e409346fea0f96d481634`.
+[Draft PR #1](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1) tracks `hackathon/integration`, which stands at `b413677` with all twelve original workstreams integrated: the ten ordinary contributions plus the compute market and confidential audit. The **release candidate** `hackathon/release-candidate` adds every open pull request (#5 to #12) on top of it and is proposed as the next integration head; nothing was merged on GitHub. [What was combined and how](RELEASE_CANDIDATE.md). Promotion to `main`, public submission and production use remain gated by the [release checklist](RELEASE_CHECKLIST.md). Official upstream remains `govtechnl/onegov3-inferentie-netwerk@c81608da3e368592b72e409346fea0f96d481634`.
 
 ## Current combined qualification
 
-The complete local qualification of the portal/backend alignment source **`711e3fe37bb38b4d4c399a20e139e2e652d7b1fe`** passed with exit status 0 in **333.7 seconds**. The resulting evidence and status commit adds documentation and evidence only; the `tooling`, `submissions`, `data`, `gateways` and `.github` trees remain those recorded in the manifest. [Current portal evidence](../../evidence/integration/20261209-portal/README.md)
+The complete local qualification of release candidate **`38257951ed12d2d911f8dace09833c444d4e3970`** passed with exit status 0 on 9 December 2026, from a clean checkout. [Observed results](RELEASE_CANDIDATE.md#observed-results)
 
 | Local stage | Recorded result |
 |---|---|
-| Python suite | 475 passed, no failures or skips |
+| Python suite | 552 passed, no failures or skips |
+| OpenAI-compatible gateway suite | 14 passed, no skips |
 | Separate trust suite | 22 passed |
-| Scenario replay | All 18 scenario/mode reports reproduced byte for byte |
+| Scenario replay | All comparison scores and evaluation artifacts reproduced byte for byte |
 | Backend and UI alignment | Capability discovery, actual market response, profile navigation, fixed report timestamps and source failure/recovery passed |
-| Browser and accessibility | Gateway and audit pages, keyboard/focus, responsive layouts and automated axe checks passed |
+| Browser and accessibility | Gateway, audit, live demo and explorer pages: keyboard/focus, responsive layouts and automated axe checks passed |
 | Actual runtime/browser | Displayed security status and request counts match the secure mock gateway snapshot |
 | Audit replay | 7 certified blocks and 3 proofs independently verified |
+| Live profile selftest | An open and a sealed job each finished with a verified proof; the replica was held by 4 validators |
 | Static, Go, dependency and history checks | Passed; no known dependency vulnerabilities or secret leaks found |
 
 The portal now links the configured market and audit modules, separates active borrowing from completed work, distinguishes chosen routes from completed requests, and treats live configuration separately from a completed provider response. Recorded reports preserve their own timestamps. [Discovery contract](../../submissions/fairshare/contracts/portal.md)
 
-The local environment uses Python 3.15.2, OpenSSL 3.5.10 1 Dec 2026 and go1.26.8. Current-head Google Cloud and hosted validation states are tracked on [PR #1](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1). This macOS record does not establish a current Linux pass. Earlier remote runs were constrained by runner capacity and hosted account payment/spending restrictions; no infrastructure limit or unrelated job was changed by this patch.
+The local environment uses Python 3.15.2, OpenSSL 3.5.10 1 Dec 2026 and go1.26.8. This macOS record does not establish a Linux pass for the release candidate. The Google Cloud workflow last passed on the integration head `b413677` ([run 48350783703](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48350783703)); it runs only on a push to `hackathon/integration` and has not seen the release candidate. Hosted validation is still refused by the account's payment/spending restriction before the first step; a re-run on 9 December at 21:14 CET was refused again ([run 48385948163](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48385948163)). No infrastructure limit or unrelated job was changed.
 
-The earlier [combined run](../../evidence/integration/20261209-combined/README.md) remains historical evidence for `33d2d891` and its documented code-equivalent revisions.
+The [portal/backend qualification](../../evidence/integration/20261209-portal/README.md) of `711e3fe3` (475 Python tests) and the earlier [combined run](../../evidence/integration/20261209-combined/README.md) of `33d2d891` remain historical evidence for those revisions.
 
 ## Integrated profiles and remaining boundaries
 
 - **Ordinary federation:** four strict mock gateways, local and peer routes, local-only refusal, receiver protection, authenticated capacity, listener outage/restart and the seven-page runtime dashboard. Hybrid mTLS and signed native receipts remain connected to actual mock dispatch. Manual assistive-technology qualification remains open.
 - **Compute market:** a separate launch profile adds four local validators, signed offers, internal credit escrow and receipt-based settlement over mock government routes. The simplified quorum log has one sequencer and no view-change protocol.
-- **Confidential audit:** another launch profile adds encrypted local records, registrar attestations, Groth16 batch proofs, an organisation-scoped auditor API and managed-record expiry. Confidential financial settlement is unavailable. The vault lifecycle does not erase native runtime receipt copies or legacy market transactions; automatic runtime generation teardown is still open. The requested temporary on-chain encrypted blobledger is not implemented.
+- **Physical compute:** a worker profile of the market runs one approved synthetic chat workload on enrolled Apple Silicon workers, and market validators can run as separately enrolled nodes. Both need hardware and operator configuration and are outside the gate's default path. [Physical compute](PHYSICAL_COMPUTE.md) · [Distributed validators](DISTRIBUTED_VALIDATORS.md)
+- **Confidential audit:** another launch profile adds encrypted local records, registrar attestations, Groth16 batch proofs, an organisation-scoped auditor API and managed-record expiry. Confidential financial settlement is unavailable. The vault lifecycle does not erase native runtime receipt copies or legacy market transactions; automatic runtime generation teardown is still open. An opt-in blob ledger commits to an encrypted replica of each audit interval on the audit ledger and keeps the ciphertext as a prunable sidecar at the validators for at most 720 hours. Ciphertext is not stored inside blocks. [Design and limits](../../submissions/fairshare/zk-audit/BLOB_LEDGER.md)
+- **Live profile:** one command follows a synthetic job from a portal form through the gateways, the market ledger and the audit ledger, with a block explorer. Open classes settle per job on the market ledger; sealed classes are audited only. [Live profile](../../submissions/fairshare/netcompute-live/README.md)
+- **OpenAI-compatible gateway:** one organisation's API with mandatory auditing, credit reservation and provider payouts on its own ledgers. It runs the secure mock runtime only and can be started inside the live portal with `--api`. [Gateway](../../submissions/fairshare/openai-audit/README.md)
+- **Not on any runtime path:** the two rented vLLM workers are measured and shown but not enrolled, and their host is outside the EU. The HELD adapter is a fixture-tested client seam. [Rented workers](DUAL_GPU_VLLM.md) · [HELD adapter](../../submissions/fairshare/held-adapter/README.md)
 
-Native receipts and registrar attestations use Ed25519 + ML-DSA-65; peer key establishment uses hybrid TLS. Outer market/audit transactions and validator votes remain classical Ed25519, and Groth16 is classical with a development trusted setup. Integration does not establish post-quantum security for the entire network. [Current architecture](CURRENT_ARCHITECTURE.md)
+These are separate job paths in one codebase and one portal. They pass one gate; they are not one system. [What is still separate](RELEASE_CANDIDATE.md#what-is-still-separate)
+
+Native receipts and registrar attestations use Ed25519 + ML-DSA-65; peer key establishment uses hybrid TLS. Outer market/audit transactions and validator votes are classical Ed25519 by default and Ed25519 + ML-DSA-65 when the genesis asks for it; the live profile asks for it, the gateway's credit clearing and the distributed validator nodes do not support it. Groth16 is classical with a development trusted setup. Integration does not establish post-quantum security for the entire network. [Current architecture](CURRENT_ARCHITECTURE.md)
 
 The bounded GreenPT EU smoke test remains separate live evidence: HTTP 200 on `glm-5.3-flash` at `25d27e6a53bb08bf609b0121243d82f6179a2c68`, with 29 input and 64 output tokens reported for the public synthetic fixture. No new live-provider result is claimed by this combined mock qualification. [Sanitised provider evidence](../../submissions/fairshare/runtime/evidence/55d293f9-e311-4880-a052-34521d4a6efb.json)
 

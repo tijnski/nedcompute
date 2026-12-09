@@ -4,7 +4,7 @@ This opt-in profile runs the OneGov 3-of-4 notarized log continuously, including
 
 ## Run locally
 
-Use the repository's Python 3.15 and hybrid TLS qualification environment.
+Use the repository's Python 3.15 and hybrid TLS qualification environment. Fresh v2 enrollments require dual Ed25519 and ML-DSA-65 signatures on transactions and validator votes. Existing v2 pilot state retains its genesis and signature scheme.
 
 ```sh
 export PYTHONPATH="$PWD/tooling:$PWD"
@@ -58,7 +58,7 @@ Job states include a private `SUBMITTED` state, certified `PENDING`, `RESERVED` 
 
 This is a new genesis profile and key domain. The v1 market, the older three-tier policy, the legacy simulator contracts and the confidential-audit ledger keep their previous semantics and replay. Do not copy v1 balances directly into a v2 genesis while commitments remain unresolved. Reconcile and authorize the opening distribution first. The v2 portal reuses the established government portal’s visual system and uses separate routes on the v2 loopback listener.
 
-The confidential-audit Groth16 profile stays available independently. V2 can seal classes out of per-job bids through genesis and uses the existing encrypted vault and native hybrid receipt registry. End-to-end Groth16 market settlement, hybrid validator votes and external provider clearing require separate integration. GreenPT, HELD and physical GPU providers are excluded from demo offers until their authorization, capacity measurement, usage and settlement adapters are qualified. No hidden mock fallback or paid calls are configured.
+The confidential-audit Groth16 profile stays available independently. V2 can seal classes out of per-job bids through genesis and uses the existing encrypted vault and native hybrid receipt registry. End-to-end Groth16 settlement through this priority API and external provider clearing require separate integration. GreenPT, HELD and physical GPU providers are excluded from demo offers until their authorization, capacity measurement, usage and settlement adapters are qualified. No hidden mock fallback or paid calls are configured.
 
 ```sh
 export PYTHONPATH="$PWD/tooling:$PWD"

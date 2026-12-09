@@ -15,6 +15,12 @@ PRICE = 10
 WORK_SCALE = 1000
 PRICE_UNIT = 100
 MAX_OFFER_CAPACITY = 100_000
+WORKER_USAGE = "runtime_reported_v1"
+WORKER_OFFER_MS = 15_000
+
+
+def worker_profile(state, site):
+    return state["actors"].get(f"provider-{site}", {}).get("execution_profile")
 
 
 def accounting_units(model, inputs, outputs):
@@ -41,7 +47,8 @@ def eligible(state, world, demand, site_id):
         demand["org"], demand["tier"], demand["class"], demand["task"], demand["input"], demand["output"]
     )
     return (
-        site_id not in state["disabled"]
+        (worker_profile(state, site_id) != WORKER_USAGE or demand["class"] == "openbaar")
+        and site_id not in state["disabled"]
         and not state["restrictions"].get(demand["org"], {}).get(demand["class"], {}).get(relation)
         and world.network.model_for(site, demand["model"]) is not None
         and not hard_exclusions(request, site, relation, world)
@@ -66,6 +73,8 @@ def publish_offer(state, world, actor, data, now):
     )
     start = integer(data["start"], max(0, now - 3_600_000), now + 300_000)
     integer(data["expires"], max(now, start) + 1, start + 3_600_000)
+    if actor.get("execution_profile") == WORKER_USAGE:
+        require(data["expires"] - start <= WORKER_OFFER_MS, "worker_offer_lifetime")
     capacity = integer(data["capacity"], 1, MAX_OFFER_CAPACITY)
     if timed:
         integer(data["regular_capacity"], 1, capacity)
@@ -209,6 +218,10 @@ def pick(state, world, demand, now):
     affordable = {}
     for site_id in candidates:
         offer = state["offers"][site_id]
+        if worker_profile(state, site_id) == WORKER_USAGE and any(
+            held.get("site") == site_id and held["state"] in HOLDING for held in state["jobs"].values()
+        ):
+            continue
         tariff = price(world, demand["tier"], offer["price"])
         if not offer["start"] <= now < offer["expires"] or tariff > demand["max_price"]:
             continue

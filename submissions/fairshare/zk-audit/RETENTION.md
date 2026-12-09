@@ -104,6 +104,18 @@ Every connection to `audit.db` sets `PRAGMA secure_delete=ON`, so deleted rows a
 | Unmanaged backups | Any copy of `audit.db`, `runtime.db`, replicas, validator stores, key files, or of the keystore | Not managed by this code | None | n/a | n/a |
 | The audit ledger itself | Commitments, proofs, attestations, governance, disclosed aggregates | Immutable and replicated to every validator | None, by design | n/a | n/a |
 
+### 4e. Validator sidecars: only on a chain with the blob ledger enabled
+
+| Tier | Holds | Rule | Enforced bound | On failure | Evidence |
+|---|---|---|---|---|---|
+| `sidecars` table in each validator store | Ciphertext of one encrypted bundle per finalized interval: the interval's private records, zero-padded to the chain's one replica size. No key | The expiry stated in the `blob` transaction: the earliest record deadline of the bundle rounded down to the hour, never more than 720 hours after the block (ledger rule `blob_retention_out_of_bounds`) and never rewritten by a later transaction | A at the expiry, on every read, by the validator's wall clock. B at that validator's next request of any kind, at most once a second, with `secure_delete` and a truncating checkpoint of the write-ahead log. An honest validator is assumed for both | A validator that does not delete keeps ciphertext it cannot read once the key is destroyed. Nothing reports it | `test_validators_delete_the_blob_at_its_expiry_and_the_commitment_stays` |
+| Replica key: vault item of kind `replica_key` | The 256-bit key of one bundle | Formula of section 1 with the earliest record deadline of the bundle as source deadline. Destroyed earlier when the replica's row is purged at the replica's expiry | A, B and C as for any vault item. On erasure of any record the bundle holds, adjustments included: A in the same call | A failed destruction leaves a durable mark; the pipeline finishes it on its next pass and before any replica is read | `test_erasure_revokes_every_replica_that_holds_a_record_of_the_attempt`, `test_a_revocation_that_fails_is_finished_before_any_replica_is_read_or_placed`, `test_chain_retention_shorter_than_the_records_destroys_the_key_with_the_replica_row` |
+| Sealed bytes kept for placing: vault item of kind `replica_blob` | The same ciphertext the validators receive | From sealing until the validators hold it; deadline the replica's expiry | Erased by vault group when the replica is placed, dropped, revoked or purged, so that a copy without a reference goes too; otherwise as any vault item | As for any vault item | `test_finalized_interval_is_replicated_at_one_fixed_size_and_recovered_from_a_validator` |
+| `replicas` and `replica_revocations` tables in `audit.db` | Per interval: sequence range, blob digest, key and blob item references, expiry, state. Sequence positions of erased attempts whose replica keys still have to be destroyed | A row is deleted at its expiry, after its key; skipped rows expire at once. A mark is deleted when the keys it concerns are gone | B: `Registrar.purge()`, `Registrar.revoke_pending()` | As for the journal | Same tests |
+| `blob` transaction | Stream, interval, digest, size, expiry | Immutable, as every transaction | None, by design | n/a | n/a |
+
+Details and limits: [BLOB_LEDGER.md](BLOB_LEDGER.md).
+
 ## 5. The runtime generation: an open deployment gate
 
 The pre-existing secure runtime keeps per-attempt rows and an append-only ledger of full receipts. The audit profile cannot delete from them.

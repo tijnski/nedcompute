@@ -18,6 +18,10 @@ The shared portal now discovers its supplied profile and validated optional summ
 
 The GreenPT adapter belongs to the ordinary runtime and has [one recorded, bounded live EU request](../../submissions/fairshare/runtime/evidence/55d293f9-e311-4880-a052-34521d4a6efb.json). That receipt is separate evidence from the mock demonstrations. The market and audit flows do not establish live external-provider settlement or physical GPU savings.
 
+## Opt-in physical compute profile
+
+Registered worker sites can execute the approved synthetic workload on dedicated private inference runtimes. The independent profile enrolls public worker keys and makes the worker validate certified dispatch, persist its own replay fence and sign settlement locally. The [distributed validator profile](DISTRIBUTED_VALIDATORS.md) extends this with four node-local voting keys, independent replicas and authenticated private sequencer RPC. The physical market uses the same receiver admission and hybrid receipts with its own replayable genesis profile. A separate path registers real runtime counters in the Groth16 audit pipeline. See the [physical compute operations guide](PHYSICAL_COMPUTE.md) for the trust boundary, independent replay, Linux adapter and evidence.
+
 ## Cryptographic boundaries
 
 | Layer | Implemented mechanism | What it establishes |
@@ -25,7 +29,7 @@ The GreenPT adapter belongs to the ordinary runtime and has [one recorded, bound
 | Secure peer transport | TLS 1.3 hybrid `X25519MLKEM768` key establishment and mutual authentication | The configured local peer transport profile; independent cross-host custody remains unqualified. |
 | Native execution receipts | Ed25519 + ML-DSA-65 dual signatures | An authorised issuer signed the accepted receipt. It is not independent proof of physical model execution. |
 | Registrar source attestations | Ed25519 + ML-DSA-65 dual signatures | The registrar attested the source interval bound to the audit statement. |
-| Outer market/audit transactions and validator votes | Ed25519 | Classical actor authentication and a 3-of-4 certificate over the proposed block. These signatures are not post-quantum secure. |
+| Outer market/audit transactions and validator votes | Ed25519 by default; Ed25519 + ML-DSA-65 when the genesis asks for it | Actor authentication and a 3-of-4 certificate over the proposed block. The default signatures are not post-quantum secure. The [opt-in hybrid mode](../../submissions/fairshare/onchain-market/README.md#hybrid-signatures-on-the-ledger-opt-in) requires both signatures on every vote and transaction and is used by the live profile; the recorded market and audit demonstrations keep the default. |
 | Confidential usage proof | Groth16, default BLS12-381, development trusted setup | The specified bounded usage/accounting relation for the committed inputs. The proof system is classical and the production ceremony has not run. |
 
 The ledger is a simplified quorum log with one sequencer and four local validator processes. Each validator replays transitions and signs its matching commitments. A partially prepared conflicting proposal can stop progress; there is no view-change protocol or general Byzantine-liveness qualification. A hybrid receipt inside a classically signed transaction does not make the entire blockchain post-quantum secure. See the [market protocol](../../submissions/fairshare/onchain-market/README.md#block-protocol-and-operational-limits) and [audit trust decisions](../../submissions/fairshare/zk-audit/ADR.md).

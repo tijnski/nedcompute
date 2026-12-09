@@ -11,12 +11,13 @@ from pathlib import Path
 from threading import Event
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 
 from ..confidential_audit.vault import EvidenceVault
 from ..model import load_world
-from ..onchain_market.chain import clock_ms
+from ..onchain_market.chain import clock_ms, hybrid_transactions, hybrid_votes
 from ..onchain_market.demo import provision
-from ..onchain_market.protocol import require
+from ..onchain_market.protocol import pq_fingerprint, require
 from ..secure_runtime.cluster import ClusterState, cluster, read_private, write_private
 from .allocation import ceil_ratio
 from .policy import POLICY, SERVICES, VERSION
@@ -34,6 +35,8 @@ def configure(root, world, runtime):
         native_keys = {org: runtime.identity(org)[0].public_key for org in world.network.organisations}
         genesis, keys, validators = provision(world, receipt_keys=native_keys)
         genesis.update(version=VERSION, policy=POLICY)
+        genesis, validators = hybrid_votes(genesis, validators)
+        genesis, keys = hybrid_transactions(genesis, keys)
         for actor in genesis["actors"].values():
             if actor["role"] == "org_admin":
                 actor["tiers"] = sorted(SERVICES)
@@ -44,13 +47,16 @@ def configure(root, world, runtime):
                 tiers = sorted(SERVICES) if org == "ministerie" else sorted(SERVICES.keys() - {"kritiek"})
                 for level, amount in (("dept", 10_000), ("team", 4_000), ("worker", 2_000)):
                     name = f"{level}-{org}-{side}"
-                    key = keys[name] = Ed25519PrivateKey.generate()
+                    key = Ed25519PrivateKey.generate()
+                    pq_key = MLDSA65PrivateKey.generate()
+                    keys[name] = (key, pq_key)
                     delegations.append(
                         [
                             parent,
                             {
                                 "id": name,
                                 "key": key.public_key().public_bytes_raw().hex(),
+                                "pq": pq_fingerprint(pq_key),
                                 "limit": amount,
                                 "daily": amount,
                                 "per_request": min(amount, 400),
@@ -69,7 +75,7 @@ def configure(root, world, runtime):
                 }
 
         def private_keys(roster):
-            return {name: key.private_bytes_raw().hex() for name, key in roster.items()}
+            return {name: [part.private_bytes_raw().hex() for part in key] for name, key in roster.items()}
 
         temporary = config.with_suffix(".pending")
         require(not temporary.exists(), "incomplete_enrollment_requires_operator_review")
@@ -129,10 +135,17 @@ def demo(root, *, interval_ms=500, port=0, serve=True):
         config = configure(root, world, runtime)
 
         def keys(group):
-            return {
-                name: Ed25519PrivateKey.from_private_bytes(bytes.fromhex(value))
-                for name, value in config[group].items()
-            }
+            result = {}
+            for name, value in config[group].items():
+                if isinstance(value, str):
+                    result[name] = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(value))
+                else:
+                    ed, pq = value
+                    result[name] = (
+                        Ed25519PrivateKey.from_private_bytes(bytes.fromhex(ed)),
+                        MLDSA65PrivateKey.from_seed_bytes(bytes.fromhex(pq)),
+                    )
+            return result
 
         validators = stack.enter_context(CadenceNetwork(root, world, config["genesis"], keys("validators")))
         seq = stack.enter_context(

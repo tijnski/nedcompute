@@ -1,0 +1,50 @@
+{
+  "instance_id": 64968904,
+  "host_id": "vast-64968904",
+  "vast_host_id": 154620,
+  "machine_id": 39891,
+  "jurisdiction": "KR",
+  "jurisdiction_source": "Vast.ai instance geolocation",
+  "runtime": "vLLM",
+  "runtime_version": "0.32.0",
+  "pytorch": "2.13.0+cu130",
+  "cuda": "13.0",
+  "nvidia_driver": "620.73.04",
+  "compute_capability": "12.0",
+  "context_tokens": 8192,
+  "max_num_seqs": 8,
+  "gpu_memory_utilization": 0.78,
+  "artifact_format": "AWQ 4-bit",
+  "data_classifications": ["public"],
+  "workload": "synthetic-only",
+  "workers": [
+    {
+      "id": "vast-64968904-gpu0",
+      "gpu_uuid": "GPU-e8d79f58-af75-65de-3c5b-840fb69cd631",
+      "gpu_name": "NVIDIA GeForce RTX 5070 Ti",
+      "vram_mib": 16303,
+      "port": 18080,
+      "forwarded_port": 8000,
+      "model": "netcompute/qwen3-8b",
+      "checkpoint": "Qwen/Qwen3-8B-AWQ",
+      "revision": "4da05a8edb55c6046cce958586c33b61da07bb79",
+      "download_bytes": 6114538246,
+      "license": "Apache-2.0",
+      "reasoning_parser": "qwen3"
+    },
+    {
+      "id": "vast-64968904-gpu1",
+      "gpu_uuid": "GPU-67e94918-c583-d343-3d5d-6cdf9a80aec9",
+      "gpu_name": "NVIDIA GeForce RTX 5070 Ti",
+      "vram_mib": 16303,
+      "port": 8001,
+      "forwarded_port": 8001,
+      "model": "netcompute/qwen-coder-7b",
+      "checkpoint": "Qwen/Qwen2.5-Coder-7B-Instruct-AWQ",
+      "revision": "8e8ed243bbe6f9a5aff549a0924562fc719b2b8a",
+      "download_bytes": 5582381127,
+      "license": "Apache-2.0",
+      "reasoning_parser": null
+    }
+  ]
+}

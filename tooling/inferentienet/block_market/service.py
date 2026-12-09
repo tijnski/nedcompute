@@ -12,7 +12,7 @@ from threading import Event, Thread
 from types import SimpleNamespace
 
 from ..confidential_audit.vault import VaultError
-from ..onchain_market.chain import clock_ms
+from ..onchain_market.chain import clock_ms, transaction_profile, vote_profile
 from ..onchain_market.demo import SYNTHETIC_MESSAGES
 from ..onchain_market.protocol import MarketRejected, canonical, digest, integer, read_json, require
 from ..onchain_market.runtime import execute
@@ -335,7 +335,7 @@ class MarketService:
             mapped = {**current, "tier": tier}
             runtime_snapshot = {**snapshot, "jobs": {**snapshot["jobs"], job["job"]: mapped}}
             usage, response = execute(
-                SimpleNamespace(state=lambda: runtime_snapshot),
+                SimpleNamespace(state=lambda: runtime_snapshot, genesis=self.seq.network.genesis),
                 self.gateways[org],
                 self.audit,
                 token,
@@ -475,7 +475,11 @@ class MarketService:
     def summary(self, profile):
         with self.seq.lock:
             state = self.seq.state
-            head = dict(self.seq.view)
+            head = {
+                **self.seq.view,
+                "vote_profile": vote_profile(self.seq.network.genesis),
+                "transaction_profile": transaction_profile(self.seq.network.genesis),
+            }
             if head.get("as_of_ms") and clock_ms() - head["as_of_ms"] > max(1500, self.seq.interval_ms * 3):
                 head["status"] = "stale"
             jobs = list(state["jobs"].values())

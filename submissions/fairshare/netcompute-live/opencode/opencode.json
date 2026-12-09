@@ -1,0 +1,22 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "netcompute/nedcompute-auto",
+  "enabled_providers": ["netcompute"],
+  "providers": {
+    "netcompute": {
+      "name": "NetCompute (local synthetic gateway)",
+      "env": ["NETCOMPUTE_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "{env:NETCOMPUTE_BASE_URL}" },
+      "models": {
+        "nedcompute-auto": {
+          "name": "NetCompute auto",
+          "modelID": "nedcompute-auto",
+          "limit": { "context": 4096, "output": 256 },
+          "capabilities": { "tools": false, "input": ["text"], "output": ["text"] }
+        }
+      }
+    }
+  },
+  "permissions": [{ "action": "*", "resource": "*", "effect": "deny" }]
+}

@@ -11,12 +11,12 @@ from collections import Counter
 from pathlib import Path
 
 from ..httpjson import request_json
-from ..onchain_market.chain import audit_chain, clock_ms
+from ..onchain_market.chain import audit_chain, clock_ms, transaction_profile, vote_profile
 from ..onchain_market.demo import SYNTHETIC_MESSAGES
 from ..onchain_market.evaluate import percentile
 from ..onchain_market.market import accounting_units
 from ..onchain_market.protocol import digest
-from .__main__ import ROOT, demo
+from .__main__ import ROOT, SITES, demo
 from .policy import VERSION
 from .sequencer import worker_availability
 
@@ -85,6 +85,7 @@ def stage(service, name, seconds, rate, address, submitted, number):
     intervals = [after - before for before, after in zip(stamps, stamps[1:], strict=False)]
     return {
         "stage": name,
+        "empty_blocks": sum(not record["block"]["transactions"] for record in records),
         "seconds": round(elapsed, 3),
         "blocks": end - start_height,
         "requests_offered": throughput,
@@ -153,6 +154,9 @@ def run(directory, duration):
     submitted = []
     with demo(directory) as (address, service):
         seq = service.seq
+        with seq.changed:
+            if not seq.changed.wait_for(lambda: seq.state["offers"].keys() == SITES.keys(), timeout=10):
+                raise RuntimeError("initial provider offers did not certify")
         stages = []
         number = 0
 
@@ -210,6 +214,8 @@ def run(directory, duration):
             totals = dict(replay["totals"])
     return {
         "profile": VERSION,
+        "vote_profile": vote_profile(genesis),
+        "transaction_profile": transaction_profile(genesis),
         "commit_sha": revision,
         "scope": "single_host_secure_mock_runtime_and_four_local_validator_processes",
         "platform": platform.platform(),

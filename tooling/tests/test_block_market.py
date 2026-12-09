@@ -1,5 +1,6 @@
 """Regression cases for the block-driven profile and its normal entry points."""
 
+import json
 import time
 from copy import deepcopy
 
@@ -313,6 +314,18 @@ def test_http_runtime_receipt_quorum_and_restart(tmp_path):
         assert request_json(suffix + "/" + handle, headers=other)[0] == 404
         assert service.audit.proof(0, service.audit.checkpoint())
         seq = service.seq
+        with seq.lock:
+            (raw,) = seq.db.execute(
+                "SELECT tx FROM outbox WHERE id=(SELECT settlement FROM requests WHERE id=?)",
+                (handle,),
+            ).fetchone()
+            original = json.loads(raw)
+            assert "mldsa65" in original["signature"]
+            assert "validators_pq" in seq.network.genesis
+            before = dict(seq.state["totals"])
+            duplicate = seq.submit(original["actor"], "settle", original["payload"])
+        assert seq.wait(duplicate)[0] == "invalid_settlement_state"
+        assert seq.state["totals"] == before
         name = sorted(seq.network.nodes)[0]
         with worker_availability(seq, name):
             wait_for(lambda: seq.view.get("votes") == 3)
@@ -327,6 +340,7 @@ def test_http_runtime_receipt_quorum_and_restart(tmp_path):
             node = seq.network.synchronize()
             records = seq.network.call(node, "history", 0)
             genesis = seq.network.genesis
+            assert all("mldsa65" in vote for vote in records[-1]["votes"].values())
             _, replay = audit_chain(seq.network.world, genesis, records, digest(genesis))
             assert replay == seq.state
             assert all(seq.network.call(node, "state") == replay for node in seq.network.nodes)

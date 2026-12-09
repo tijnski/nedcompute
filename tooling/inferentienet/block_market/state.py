@@ -14,7 +14,7 @@ from ..onchain_market.protocol import (
     ident,
     integer,
     require,
-    verify,
+    verify_transaction,
 )
 from ..post_quantum.signing import HybridPublicKey, verify_signature
 from ..router import Request, resolve_model_class
@@ -47,6 +47,12 @@ def encode_storage(value):
 
 def initial_state(genesis):
     require(genesis["policy"] == POLICY, "unsupported_policy")
+    require(
+        "blob_ledger" not in genesis
+        and "audit_clearing" not in genesis
+        and not any("execution_profile" in row for row in genesis["actors"].values()),
+        "incompatible_market_profile",
+    )
     require(
         set(genesis.get("sealed_classes", [])) <= {"bijzonder", "vertrouwelijk", "intern", "openbaar"},
         "invalid_sealed_classes",
@@ -402,7 +408,7 @@ def apply(state, world, chain, signed, now):
         "actor_revoked",
     )
     body = {key: value for key, value in signed.items() if key != "signature"}
-    verify(actor["key"], "transaction", chain, body, signed["signature"])
+    verify_transaction(actor, chain, body, signed["signature"])
     nonce = integer(body["nonce"], 1)
     require(nonce == state["nonces"].get(name, 0) + 1, "invalid_nonce")
     kind, args = body["kind"], body["payload"]

@@ -1,0 +1,75 @@
+# Worklog: NetCompute live demo
+
+Branch `hackathon/netcompute-demo`, based on `hackathon/integration` at `b413677`. Draft PR against `hackathon/integration`. Not merged, not deployed, nothing submitted.
+
+## Assignment
+
+Owner's priority list of 9 December 2026, P0: one joint end-to-end demonstration; an interactive compute job from the front-end; a blockchain explorer with transactions and blocks; market, receipts and ZK audit connected. P1 items (encrypted blob ledger, post-quantum validator signatures, HELD provider adapter) are not part of this branch.
+
+## What was added
+
+| Path | Content |
+|---|---|
+| `tooling/inferentienet/netcompute/session.py` | `LiveSession`: four secure mock gateways, a market ledger and an audit ledger with four validator processes each, the registrar, vault and prover of every organisation, one job queue. Calls `state()`, `submit()`, `job()`, `explorer()` |
+| `tooling/inferentienet/netcompute/__main__.py` | Launcher `python -m inferentienet.netcompute` with `--selftest` |
+| `tooling/tests/test_netcompute_live.py` | Eight tests on the real path, no mocks beyond the mock inference backend |
+| `submissions/fairshare/dashboard/live_view.py`, `live.js`, `test_live_view.py` | Pages `/demo` and `/verkenner`, closed projection of every backend answer, browser test |
+| `submissions/fairshare/netcompute-live/README.md` | Guide, job path per data class, limits |
+
+No existing module's behaviour was changed. The session composes `onchain_market.demo.provision`, `Operator`, `runtime.execute`, `seal_settlement`, `secure_runtime.cluster` and `confidential_audit.deploy.install` as they are.
+
+## Design decisions
+
+- **One job, existing rules.** An open class is bid, dispatched and settled on the market ledger by the existing state machine; the registry's audit sink registers the same attempt for the confidential audit. A sealed class goes through the gateway's own ingress and is registered by the same sink. The market genesis is provisioned with `sealed_classes`, so the market ledger itself refuses a sealed bid.
+- **One price list.** Offers are published at `profile.base_price(site)`, the catalogue price that the governed audit tariff uses. The settled cost and the proven charge of a job are therefore equal, and the timeline checks it per job together with the receipt digest.
+- **Ledger mirrors.** Request handlers never touch a validator connection. One scheduler thread drives the audit pipelines, copies new certified blocks into bounded mirrors and follows the jobs that wait for a proof. One worker thread runs jobs in order.
+- **The timeline is not ledger data.** It is the submitter's local view. The explorer shows only what certified blocks contain, with a closed list of field names.
+- **No free text.** The request has four fixed choices; the prompt is the existing synthetic message. The single writable route requires the portal's own loopback origin.
+
+## Shared files changed: for the integrator and owners
+
+| File | Owner | Change | Reason |
+|---|---|---|---|
+| `submissions/fairshare/dashboard/server.py`, `portal_shell.py`, `app.js`, `index.html`, `style.css` | Dashboard | Optional `live=` argument of `make_handler`; two pages, three read routes and one writable route exist only when a session is mounted; navigation entries for them | The interactive job and the explorer. Without `live` every response is byte-for-byte what it was; the existing portal tests pass unchanged |
+| `submissions/fairshare/contracts/portal.md` | Integrator | New section "Live demonstration profile"; two sentences scoped to "recorded profiles" | The portal is no longer read-only in one, explicitly mounted profile |
+| `README.md` | Evaluation and docs | One section, one table row, one sentence in the introduction | Pointer to the launcher |
+| `tooling/scripts/qualify.sh` | Integrator | Two lines: the browser test of the live pages and the launcher selftest | So that the gate exercises the profile |
+
+Not changed and left to their owners: `docs/integration/STATUS.md`, `CURRENT_ARCHITECTURE.md`, `EVIDENCE_INDEX.md`, `docs/team/DEMO.md`, the pitch deck, both workflow files.
+
+## Open points
+
+1. The market ledger holds every job in its 64 KiB canonical state: about 45 open-class jobs per session. The session refuses further ones before the cap. A real fix is pruning of settled jobs in the market state machine, which is a consensus change for its owner.
+2. Intervals close one second after the first event so that a visitor sees a proof per job. This leaks activity timing by design of the demonstration; see review item M8 of the audit profile.
+3. The quorum log can halt on a partially prepared block (review item H6 of the audit profile). The live profile inherits it on both ledgers. A restart of the launcher starts new ledgers.
+4. Validator votes and ledger transactions are Ed25519 only on the `hackathon/netcompute-demo` branch. The stacked branch `hackathon/netcompute-pq-votes` makes both hybrid as a genesis option and turns it on for the live profile.
+5. GreenPT is not on the live job path. No paid inference was started for this work.
+6. The request named an "on-chain encrypted blob ledger with 30-day retention". The `hackathon/netcompute-demo` branch does not add one. The stacked branch `hackathon/netcompute-blob-ledger` adds it as a genesis option in the form the constraint allows: the ledger commits to digest, fixed size and expiry; the validators hold the ciphertext as a sidecar they delete at the expiry; the key stays in the organisation's vault. See `submissions/fairshare/zk-audit/BLOB_LEDGER.md`.
+
+## Observed results
+
+`tooling/scripts/qualify.sh` from a clean detached worktree of `d9fc4b3e45909b8bb111ca7e6127a31720793542`, exit status 0, on 9 December 2026 on an Apple M3 Pro with Python 3.15.2, Go 1.26.8 (selected by the module toolchain), OpenSSL 3.5.7 and Chromium 158. That commit holds all code and documents of this branch; the commit after it only adds this record.
+
+| Stage | Observed |
+|---|---|
+| Ruff on `tooling`, curated static checks on `submissions` | All checks passed |
+| Go module: `gofmt`, `go vet`, `go mod verify` | Clean |
+| Gitleaks | 105 commits scanned, no leaks |
+| `pip-audit` | No known vulnerabilities found |
+| Python tests | 483 passed, 0 skipped (475 on the base plus 8 in `test_netcompute_live.py`) |
+| Trust tests | 22 passed |
+| Scenario replay | Reproduced byte for byte |
+| Browser checks: dashboard, portal UI, security, audit, **live pages**, evaluation | All passed; live pages: axe-core 0 violations in 14 scans of 7 states at 1440 and 390 px |
+| Confidential-audit demonstration and independent verifier | "Verified 7 certified blocks and 3 proofs" |
+| Live profile selftest | "both job paths finished with a verified proof" |
+
+Further runs on the same code, outside the gate:
+
+- All 128 combinations of organisation, class, tier and task in one session of the 8-row circuit: 128 finished in 10.2 s; 56 sealed-class jobs completed, 8 refused by policy and audited, 41 open-class jobs completed with matching market cost, audit charge and receipt digest, and the remaining 23 open-class jobs refused with `market_ledger_capacity_reached` at the earlier budget of 58,000 bytes. No job failed. The budget is now 63,000 bytes.
+- The 64-row circuit in a browser against the real session: an open-class, a sealed-class and a policy-refused job each finished in 2.2 to 2.6 s from the click, with a proof time of about 0.9 to 1.0 s.
+- Without a live session, 110 responses of the portal (ten configurations of `/api/config`, the market and audit pages and APIs, 404 and 405 on the new routes) were identical in status, headers and body to the base.
+- The launcher leaves no process and no scratch directory behind after `SIGTERM`.
+
+Not run: the hosted `validate` workflow and the Google Cloud workflow. No workflow file was changed. Python 3.15.3 named in the quickstart was not obtainable here; 3.15.2 was used.
+
+Trial merges, local only: PR #5 (`hackathon/mock-validator-roster`) merges cleanly into this branch. PR #6 (`hackathon/physical-gpu-runtime`) conflicts in `dashboard/portal_shell.py`, `dashboard/server.py` and `dashboard/style.css`.

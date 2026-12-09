@@ -1,0 +1,33 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "netcompute/qwen3-8b",
+  "enabled_providers": ["netcompute"],
+  "providers": {
+    "netcompute": {
+      "name": "NetCompute Government AI Network",
+      "env": ["NETCOMPUTE_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "{env:NETCOMPUTE_BASE_URL}"
+      },
+      "models": {
+        "qwen3-8b": {
+          "name": "Qwen3 8B AWQ",
+          "modelID": "netcompute/qwen3-8b",
+          "limit": { "context": 8192, "output": 256 },
+          "capabilities": { "tools": false, "input": ["text"], "output": ["text"] }
+        },
+        "qwen-coder-7b": {
+          "name": "Qwen2.5 Coder 7B AWQ",
+          "modelID": "netcompute/qwen-coder-7b",
+          "limit": { "context": 8192, "output": 256 },
+          "capabilities": { "tools": false, "input": ["text"], "output": ["text"] }
+        }
+      }
+    }
+  },
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "deny" },
+    { "action": "read", "resource": "library.py", "effect": "allow" }
+  ]
+}

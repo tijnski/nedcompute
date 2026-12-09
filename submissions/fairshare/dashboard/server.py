@@ -1,9 +1,15 @@
-"""Loopback read-only snapshot viewer; no third-party runtime dependencies."""
+"""Loopback read-only snapshot viewer; no third-party runtime dependencies.
+
+Only a caller that mounts a live demonstration backend (``make_handler(..., live=...)``) adds
+the two live pages and the single writable endpoint, which accepts one synthetic job request.
+"""
 import argparse
 import datetime as dt
+import hmac
 import json
 import math
 import re
+import uuid
 from copy import deepcopy
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,6 +31,12 @@ PAGES = ("/", "/organisaties", "/capaciteit", "/routering", "/verrekening", "/ve
 ASSETS = {"/app.js": "text/javascript", "/lib.js": "text/javascript", "/network.js": "text/javascript",
           "/views.js": "text/javascript", "/style.css": "text/css", "/favicon.svg": "image/svg+xml"}
 UTC_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z")
+# Live demonstration profile: mounted only when a backend object is supplied to make_handler.
+LIVE_API = "/api/live/v1/"
+LIVE_SUBMIT = LIVE_API + "jobs"
+LIVE_REQUEST_KEYS = ("organisation", "class", "tier", "task")
+LIVE_MAX_BODY = 2048
+LIVE_UNAVAILABLE = {"error": {"code": "live_backend_unavailable"}}
 
 
 class InvalidSnapshot(ValueError):
@@ -146,8 +158,11 @@ def load_snapshot(source, endpoint=None):
     return snap
 
 
-def portal_configuration(source, market=None, audit=None):
-    """Describe only supplied, validated reports without extending snapshot v0.1.0."""
+def portal_configuration(source, market=None, audit=None, *, live=False):
+    """Describe only supplied, validated reports without extending snapshot v0.1.0.
+
+    ``live`` adds the two live demonstration capabilities; without it the response is unchanged.
+    """
     import audit_view
     import market_view
 
@@ -179,12 +194,27 @@ def portal_configuration(source, market=None, audit=None):
                else "market" if market is not None
                else "confidential_audit" if audit is not None
                else "federation")
-    return {"source": source, "profile": profile, "capabilities": {"market": market_cap, "audit": audit_cap}}
+    config = {"source": source, "profile": profile, "capabilities": {"market": market_cap, "audit": audit_cap}}
+    if live:
+        # The live session is not a recorded report: no as_of_ms, and its own data mode.
+        for name, page, endpoint in (("live", "/demo", LIVE_API + "state"),
+                                     ("explorer", "/verkenner", LIVE_API + "explorer")):
+            config["capabilities"][name] = {
+                "available": True, "status": "available", "page": page, "endpoint": endpoint,
+                "data_mode": "live_demo", "execution": "secure_loopback_mock",
+            }
+        config["profile"] = "live_demo"
+    return config
 
 
-def make_handler(source, endpoint, evaluation=None, security=None, *, market=None, audit=None):
+def make_handler(source, endpoint, evaluation=None, security=None, *, market=None, audit=None, live=None,
+                 compute=None, compute_token=None, inference=None):
     import audit_view
+    import live_view
     import market_view
+
+    if compute is not None and (not compute_token or len(compute_token) < 32 or not compute_token.isascii()):
+        raise ValueError("A local compute demo requires a bearer token")
 
     def freeze_report(data, validator):
         if data is None:
@@ -200,7 +230,11 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
 
     market = freeze_report(market, market_view.validate)
     audit = freeze_report(audit, audit_view.validate)
-    config = portal_configuration(source, market, audit)
+    config = portal_configuration(source, market, audit, live=live is not None)
+    if compute is not None:
+        config["capabilities"]["compute"] = {"available": True}
+    if inference is not None:
+        config["capabilities"]["inference"] = {"available": True}
     config_bytes = json.dumps(config, ensure_ascii=False).encode("utf-8")
     reports = {}
     for name, data, view in (("market", market, market_view), ("audit", audit, audit_view)):
@@ -210,6 +244,10 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                 json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8"),
                 view.page(data, config),
             )
+    assets, live_pages = ASSETS, {}
+    if live is not None:
+        assets = {**ASSETS, "/live.js": "text/javascript"}
+        live_pages = {"/demo": live_view.demo_page(config), "/verkenner": live_view.explorer_page(config)}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
@@ -230,18 +268,107 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
         def json(self, status, value):
             self.send_bytes(status, json.dumps(value, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
-        def do_GET(self):
+        def local_host(self):
             # Reject non-loopback Host headers (including DNS-rebinding origins).
             port = self.server.server_port
             allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
             if port == 80:
                 allowed_hosts.update({"127.0.0.1", "localhost"})
             hosts = self.headers.get_all("Host") or []
-            if len(hosts) != 1 or hosts[0].lower() not in allowed_hosts:
+            return len(hosts) == 1 and hosts[0].lower() in allowed_hosts
+
+        def loopback_host(self):
+            """The request's Host when it names this loopback origin; otherwise answer 403."""
+            if not self.local_host():
                 self.json(403, {"error": "Alleen lokale dashboardorigin toegestaan"})
+                return None
+            return self.headers.get_all("Host")[0].lower()
+
+        def live_read(self, name):
+            """Serve one live view, reduced to the closed v1 shape; a backend error is never echoed."""
+            if name == "state":
+                method, shape, arguments = "state", live_view.STATE, ()
+            elif name == "explorer":
+                method, shape, arguments = "explorer", live_view.EXPLORER, ()
+            elif name.startswith("jobs/") and live_view.HANDLE.fullmatch(name[5:]):
+                method, shape, arguments = "job", live_view.JOB, (name[5:],)
+            else:
+                self.json(404, {"error": "Niet beschikbaar"})
+                return
+            try:
+                value = getattr(live, method)(*arguments)
+                # Only a job lookup may answer "unknown"; every other missing answer is a backend fault.
+                body = None if value is None and method == "job" else json.dumps(
+                    live_view.project(value, shape), ensure_ascii=False, allow_nan=False).encode("utf-8")
+            except Exception:
+                self.json(502, LIVE_UNAVAILABLE)
+                return
+            if body is None:
+                self.json(404, {"error": "Niet beschikbaar"})
+            else:
+                self.send_bytes(200, body, "application/json; charset=utf-8")
+
+        def live_submit(self):
+            """The only writable route: one synthetic job request, every check failing closed."""
+            def refuse(status, code):
+                self.json(status, {"error": {"code": code}})
+
+            lengths = self.headers.get_all("Content-Length") or []
+            length = int(lengths[0]) if len(lengths) == 1 and re.fullmatch(r"[0-9]{1,9}", lengths[0]) else None
+            raw = b""
+            if length and length <= 32 * LIVE_MAX_BODY and "Transfer-Encoding" not in self.headers:
+                # Take a declared small body off the socket first, so that a refusal reaches the client intact.
+                try:
+                    self.connection.settimeout(5)
+                    raw = self.rfile.read(length)
+                except OSError:
+                    raw = b""
+            host = self.loopback_host()
+            if host is None:
+                return
+            origins = self.headers.get_all("Origin") or []
+            if len(origins) != 1 or origins[0] != "http://" + host:
+                return refuse(403, "cross_origin_refused")
+            kinds = self.headers.get_all("Content-Type") or []
+            if len(kinds) != 1 or kinds[0].split(";")[0].strip().lower() != "application/json":
+                return refuse(415, "unsupported_media_type")
+            if length is not None and length > LIVE_MAX_BODY:
+                return refuse(413, "request_too_large")
+            if not length or len(raw) != length:
+                return refuse(400, "invalid_request")
+            try:
+                def reject_constant(_):
+                    raise ValueError("Invalid JSON constant")
+                def unique_object(pairs):
+                    if len({key for key, _ in pairs}) != len(pairs):
+                        raise ValueError("Duplicate key")
+                    return dict(pairs)
+                request = json.loads(raw, parse_constant=reject_constant, object_pairs_hook=unique_object)
+            except (ValueError, UnicodeError, RecursionError):
+                return refuse(400, "invalid_request")
+            if (not isinstance(request, dict) or set(request) != set(LIVE_REQUEST_KEYS)
+                    or not all(isinstance(value, str) and len(value) <= 32 for value in request.values())):
+                return refuse(400, "invalid_request")
+            try:
+                status, result = live_view.submitted(*live.submit(request))
+            except Exception:
+                self.json(502, LIVE_UNAVAILABLE)
+                return
+            self.json(status, result)
+
+        def do_GET(self):
+            if self.loopback_host() is None:
                 return
             if self.path == "/api/config":
                 self.send_bytes(200, config_bytes, "application/json; charset=utf-8")
+            elif compute is not None and self.path == "/api/compute/v1":
+                self.json(200, compute.snapshot())
+            elif compute is not None and self.path == "/rekeninfrastructuur":
+                import compute_view
+
+                self.send_bytes(200, compute_view.page(config), "text/html; charset=utf-8")
+            elif compute is not None and self.path == "/compute.js":
+                self.send_bytes(200, (ROOT / "compute.js").read_bytes(), "text/javascript; charset=utf-8")
             elif self.path == "/api/evaluation":
                 self.json(502 if evaluation and "error" in evaluation else 200,
                           evaluation if evaluation is not None else {"source": "not_configured"})
@@ -263,6 +390,12 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                     self.send_bytes(200, reports[name][0], "application/json; charset=utf-8")
                 else:
                     self.send_bytes(200, reports[name][1], "text/html; charset=utf-8")
+            elif self.path in live_pages:
+                self.send_bytes(200, live_pages[self.path], "text/html; charset=utf-8")
+            elif live is not None and self.path.startswith(LIVE_API):
+                self.live_read(self.path[len(LIVE_API):])
+            elif inference is not None and inference.get(self, config):
+                return
             elif self.path == "/api/snapshot":
                 try:
                     snap = load_snapshot(source, endpoint)
@@ -274,16 +407,74 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
             else:
                 if self.path in PAGES:
                     name, kind = "index.html", "text/html"
-                elif self.path in ASSETS:
-                    name, kind = self.path[1:], ASSETS[self.path]
+                elif self.path in assets:
+                    name, kind = self.path[1:], assets[self.path]
                 else:
                     self.json(404, {"error": "Niet beschikbaar"})
                     return
                 self.send_bytes(200, (ROOT / name).read_bytes(), kind + "; charset=utf-8")
 
-        def do_POST(self):
+        def read_only(self):
             self.json(405, {"error": "Dashboard is uitsluitend lezend"})
-        do_PUT = do_PATCH = do_DELETE = do_POST
+
+        def do_POST(self):
+            # Three writable routes, each only when its backend is mounted: the live job request,
+            # the content request of the inference-audit page and the local compute run.
+            if live is not None and self.path == LIVE_SUBMIT:
+                self.live_submit()
+                return
+            if inference is not None and inference.post(self):
+                return
+            if compute is None or self.path != "/demo/compute/v1":
+                self.read_only()
+                return
+            origin = self.headers.get("Origin")
+            auth = self.headers.get("Authorization", "")
+            if (
+                not self.local_host()
+                or origin not in (None, "http://" + self.headers.get("Host", ""))
+                or not hmac.compare_digest(auth.encode(), ("Bearer " + compute_token).encode())
+            ):
+                self.json(403, {"error": "Lokale demoautorisatie vereist"})
+                return
+            self.connection.settimeout(4)
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 1 <= length <= 128 or self.headers.get_content_type() != "application/json":
+                    raise ValueError
+                body = json.loads(self.rfile.read(length))
+                identifier = body["request_id"]
+                if set(body) != {"request_id"} or str(uuid.UUID(identifier)) != identifier:
+                    raise ValueError
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                self.json(400, {"error": "Ongeldige demonstratieaanvraag"})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            connected = True
+
+            def emit(event, data):
+                nonlocal connected
+                if connected:
+                    try:
+                        self.wfile.write(f"event: {event}\ndata: {json.dumps(data)}\n\n".encode())
+                        self.wfile.flush()
+                    except OSError:
+                        # Keep consuming the bounded upstream stream so usage and
+                        # settlement remain accurate even when the browser leaves.
+                        connected = False
+
+            try:
+                compute.run(identifier, emit)
+            except Exception:
+                emit("job_error", {"message": "Uitvoering geweigerd of verrekening vereist controle."})
+            self.close_connection = True
+
+        do_PUT = do_PATCH = do_DELETE = read_only
 
     return Handler
 

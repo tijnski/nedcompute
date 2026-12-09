@@ -1,6 +1,6 @@
 // Portal entry: read-only data loading, freshness, page navigation.
 // The browser only ever issues GET requests to this same loopback origin.
-import {$, STATUSES, UNKNOWN, dl, isStale, labels, num, providerCurrent, reducedMotion, replace, setTag, time} from "./lib.js";
+import {$, STATUSES, UNKNOWN, append, dl, el, isStale, labels, num, providerCurrent, reducedMotion, replace, setTag, time} from "./lib.js";
 import {createNetwork} from "./network.js";
 import * as views from "./views.js";
 
@@ -89,11 +89,43 @@ function updateAutoRefresh() {
 }
 
 // ── Rendering ───────────────────────────────────────────────────────────────
-const context = () => ({snapshot, source, problem, fresh: Boolean(snapshot && !problem && !isStale(snapshot)), evaluation, security, portal, configProblem, modules});
+const context = () => ({snapshot, source, problem, fresh: Boolean(snapshot && !problem && !isStale(snapshot)), evaluation, security, portal: recordedPortal(), configProblem, modules});
+// ── Live demonstration profile ──────────────────────────────────────────────
+// The views name the four recorded profiles and call a module without a recorded summary
+// "not started". Under the live profile they receive the recorded profile of the same
+// summaries; the profile line and that wording are then corrected here, because both
+// ledgers do run in a live session and only their recorded summaries are absent.
+const LIVE_MODULES = {
+  market: ["market-settlement", "Het marktgrootboek draait in deze live sessie. Er is hier geen vastgelegd marktverslag aangeleverd; volg reserveringen en verrekeningen in de live demo en de verkenner."],
+  audit: ["audit-integration", "Het auditgrootboek draait in deze live sessie. Er is hier geen vastgelegd auditverslag aangeleverd; volg registraties en bewijzen in de live demo en de verkenner."],
+};
+function recordedPortal() {
+  if (portal?.profile !== "live_demo") return portal;
+  const market = portal.capabilities.market.status !== "not_configured", audit = portal.capabilities.audit.status !== "not_configured";
+  return {...portal, profile: market && audit ? "combined" : market ? "market" : audit ? "confidential_audit" : "federation"};
+}
+function renderLiveProfile() {
+  if (portal?.profile !== "live_demo") return;
+  setText($("portal-profile"), "Profiel: Live demonstratie");
+  for (const [name, [detail, sentence]] of Object.entries(LIVE_MODULES)) {
+    if (modules[name].status !== "not_configured") continue;
+    for (const [status, host] of [[$(name + "-status"), $(name + "-summary")], [$(detail).querySelector(".module-status"), $(detail)]]) {
+      // The views rewrite these parts only when their data changes; redo the correction only then.
+      if (!status || host.querySelector('a[href="/demo"]')) continue;
+      setText(status, "Draait in deze live sessie");
+      status.className = "module-status";
+      const links = append(el("p", null, "module-link"), Object.assign(el("a", "Live demo openen"), {href: "/demo"}), " · ",
+        Object.assign(el("a", "Verkenner openen"), {href: "/verkenner"}));
+      const placeholder = host === status.parentElement ? host.lastElementChild : null;
+      if (placeholder) placeholder.replaceWith(el("p", sentence, "sub"), links); else host.replaceChildren(el("p", sentence, "sub"), links);
+    }
+  }
+}
 function renderDerived() {
   views.renderLadder(context());
   views.renderSettlementSteps(context());
   views.renderModules(context());
+  renderLiveProfile();
 }
 function render(s) {
   network.render(s);
@@ -115,12 +147,20 @@ function renderUnknown() {
 
 // ── Data ────────────────────────────────────────────────────────────────────
 const MODULE_ROUTES = {market: ["/markt", "/api/market/v1", "onegov-market/v1"], audit: ["/audit", "/api/audit/v1", "onegov-confidential-audit/v1"]};
+// Pages of the live demonstration profile; they exist only when the server mounts that backend.
+const LIVE_ROUTES = {live: ["/demo", "/api/live/v1/state"], explorer: ["/verkenner", "/api/live/v1/explorer"]};
 const plainObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const safeInteger = value => Number.isSafeInteger(value) && value >= 0;
 function validateConfig(config) {
   if (!plainObject(config) || !["fixture", "runtime"].includes(config.source)
-      || !["federation", "market", "confidential_audit", "combined"].includes(config.profile)
+      || !["federation", "market", "confidential_audit", "combined", "live_demo"].includes(config.profile)
       || !plainObject(config.capabilities)) throw Error("Ongeldige profielconfiguratie");
+  // The live capabilities come as a pair, exactly with the live profile, or not at all.
+  for (const [name, [page, endpoint]] of Object.entries(LIVE_ROUTES)) {
+    const cap = config.capabilities[name];
+    if (config.profile !== "live_demo" ? cap !== undefined : !plainObject(cap) || cap.available !== true || cap.status !== "available"
+        || cap.page !== page || cap.endpoint !== endpoint || cap.data_mode !== "live_demo" || cap.execution !== "secure_loopback_mock") throw Error("Ongeldige profielconfiguratie");
+  }
   for (const [name, [page, endpoint]] of Object.entries(MODULE_ROUTES)) {
     const cap = config.capabilities[name];
     if (!plainObject(cap) || typeof cap.available !== "boolean"

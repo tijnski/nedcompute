@@ -73,7 +73,8 @@ async function refresh(version) {
     ["Blokhoogte", block.height || null], ["Streefinterval", value(block.target_ms) + " ms"],
     ["Laatste interval", block.interval_ms == null ? null : value(block.interval_ms) + " ms"],
     ["Finalisatie", block.finality_ms == null ? null : value(block.finality_ms) + " ms"],
-    ["Validatoren", block.votes == null ? null : block.votes + " / 4"], ["Openstaande biedingen", summary.pending],
+    ["Validatoren", block.votes == null ? null : block.votes + " / 4"],
+    ["Blokondertekening", block.vote_profile], ["Openstaande biedingen", summary.pending],
     ["Toegewezen (laatste blok)", clearing.allocated || 0], ["Uitgesteld (laatste blok)", clearing.deferred],
     ["Verlopen (totaal)", summary.totals.expired], ["Actieve reserveringen", summary.reservations],
     ["Gereserveerde credits", summary.reserved_credits], ["Verrekende credits", summary.totals.credits]
