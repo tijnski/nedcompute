@@ -274,7 +274,7 @@ class Gateway:
             raise APIError(403, "credits_not_allowed")
         if self.clearing is None:
             raise APIError(404, "credit_clearing_unavailable")
-        return {"organisation_id": self.org, **self.clearing.status}
+        return {"organisation_id": self.org, **self.clearing.view()}
 
     def status(self, grant):
         if not set(grant.roles) & {
@@ -298,7 +298,7 @@ class Gateway:
             "active_and_retained": stats,
             "audit": state,
             "financial_settlement": "audit_cohort" if self.clearing else "unavailable",
-            **({"credit_settlement": self.clearing.status} if self.clearing else {}),
+            **({"credit_settlement": self.clearing.view()} if self.clearing else {}),
             **({"validator_replica": self.replicas.status} if self.replicas else {}),
         }
 

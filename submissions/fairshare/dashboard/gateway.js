@@ -64,6 +64,8 @@ form.addEventListener("submit", async (event) => {
         ["Mislukte verwijderingen", data.audit.vault.purge_failed],
         ["Financiële verrekening", ({
           awaiting_cohort: "Wacht op een goedgekeurd cohort",
+          awaiting_provider_cohort: "Wacht op voldoende opdrachten per aanbieder",
+          audit_hold: "Wacht op beoordeling van het auditregister",
           settled: "Vastgelegd in het marktgrootboek",
           retry_pending: "Wacht op herstel",
         })[data.credit_settlement?.state] ?? "Niet beschikbaar"],
@@ -76,6 +78,18 @@ form.addEventListener("submit", async (event) => {
       }
       if (data.credit_settlement?.audit_hold) {
         facts([["Nieuwe verrekening", "Wacht op beoordeling van het auditregister"]]);
+      }
+      if (data.credit_settlement?.mode === "provider_escrow") {
+        const escrow = data.credit_settlement;
+        facts([
+          ["Gestort in escrow", escrow.funded],
+          ["Beschikbaar voor nieuwe opdrachten", escrow.available],
+          ["Gereserveerd voor opdrachten", escrow.reserved],
+          ["Geblokkeerd voor beoordeling", escrow.stranded],
+          ...Object.entries(escrow.payouts ?? {}).map(
+            ([provider, amount]) => [`Laatste uitbetaling aan ${provider}`, amount],
+          ),
+        ]);
       }
       if (data.validator_replica) {
         const replica = data.validator_replica;

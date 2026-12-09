@@ -21,16 +21,19 @@ def initial_state(genesis):
     clearing = {}
     if "audit_clearing" in genesis:
         config = genesis["audit_clearing"]
-        fields(config, "chain validators recipient")
+        providers = config.get("provider_escrow") is True
+        fields(config, "chain validators provider_escrow" if providers else "chain validators recipient")
         hex32(config["chain"])
         require(
-            ident(config["recipient"]) in allocations and type(config["validators"]) is dict
-            and set(config["validators"]) == set(allocations),
+            type(config["validators"]) is dict and set(config["validators"]) == set(allocations)
+            and (providers or ident(config["recipient"]) in allocations),
             "invalid_clearing_roster",
         )
         keys = [hex32(key) for key in config["validators"].values()]
         require(len(keys) == len(set(keys)), "invalid_clearing_roster")
         clearing = {"audit_clearing": deepcopy(config), "audit_invoices": {}}
+        if providers:
+            clearing["audit_escrow"] = {}
     return {
         **sealed,
         **clearing,
@@ -245,6 +248,8 @@ def apply(state, world, chain, signed, now):
             "window_ms": now,
             "window": now // (world.policy.fair_share.window_seconds * 1000),
         }
+    elif kind == "audit_fund":
+        fund_audit_escrow(state, actor, args)
     elif kind == "audit_settle":
         settle_audit_invoice(state, actor, args)
     elif kind in {"dispatch", "cancel", "settle", "dispute", "confirm_refund", "resolve"}:
@@ -253,11 +258,24 @@ def apply(state, world, chain, signed, now):
         raise MarketRejected("unsupported_transaction")
     state["nonces"][name] = nonce
     held = sum(job["escrow"] for job in state["jobs"].values() if job["state"] in HOLDING)
+    held += sum(pool["remaining"] for pool in state.get("audit_escrow", {}).values())
     require(
         all(value >= 0 for value in state["balances"].values())
         and sum(state["balances"].values()) + held == state["issued"],
         "credit_conservation",
     )
+
+
+def fund_audit_escrow(state, actor, args):
+    fields(args, "amount allocator")
+    require("audit_escrow" in state and actor["role"] == "org_admin", "escrow_funding_forbidden")
+    org, amount = actor["org"], integer(args["amount"], 1)
+    require(org not in state["audit_escrow"], "escrow_already_funded")
+    require(state["balances"][org] >= amount, "insufficient_balance")
+    state["balances"][org] -= amount
+    state["audit_escrow"][org] = {
+        "funded": amount, "remaining": amount, "allocator": hex32(args["allocator"]),
+    }
 
 
 def settle_audit_invoice(state, actor, args):
@@ -271,21 +289,41 @@ def settle_audit_invoice(state, actor, args):
     verify_header(config["validators"], config["chain"], AUDIT_VERSION, args["header"], args["votes"])
     require(includes_transaction(args["header"], args["inclusion"]), "invoice_inclusion_failed")
     invoice = args["inclusion"]["transaction"]
-    require(invoice["kind"] == "credit_invoice", "wrong_invoice_transaction")
+    providers = config.get("provider_escrow") is True
+    expected_kind = "provider_invoice" if providers else "credit_invoice"
+    require(invoice["kind"] == expected_kind, "wrong_invoice_transaction")
     data = invoice["payload"]
-    fields(data, "stream epoch cumulative")
+    invoice_fields = "stream epoch cumulative"
+    if providers:
+        invoice_fields += " previous payouts attestation"
+    fields(data, invoice_fields)
     payer = ident(data["stream"])
-    recipient = config["recipient"]
-    require(actor["role"] == "org_admin" and actor["org"] == payer and payer != recipient,
-            "invoice_settlement_forbidden")
+    require(actor["role"] == "org_admin" and actor["org"] == payer, "invoice_settlement_forbidden")
     previous = state["audit_invoices"].get(payer, {"epoch": -1, "cumulative": 0})
     epoch, cumulative = integer(data["epoch"]), integer(data["cumulative"], 1)
     require(epoch > previous["epoch"] and cumulative > previous["cumulative"], "invoice_already_settled")
     credits_due = cumulative - previous["cumulative"]
-    require(state["balances"][payer] >= credits_due, "insufficient_balance")
-    state["balances"][payer] -= credits_due
-    state["balances"][recipient] += credits_due
-    state["audit_invoices"][payer] = {"epoch": epoch, "cumulative": cumulative}
+    if providers:
+        require(data["previous"] == previous["cumulative"], "invoice_predecessor_mismatch")
+        payouts = data["payouts"]
+        require(type(payouts) is dict and payouts and payouts.keys() <= config["validators"].keys(),
+                "invalid_provider_payouts")
+        require(sum(integer(value, 1) for value in payouts.values()) == credits_due, "payout_total_mismatch")
+        pool = state["audit_escrow"].get(payer)
+        require(pool and pool["remaining"] >= credits_due, "insufficient_escrow")
+        pool["remaining"] -= credits_due
+        for recipient, amount in payouts.items():
+            state["balances"][recipient] += amount
+    else:
+        recipient = config["recipient"]
+        require(payer != recipient, "invoice_settlement_forbidden")
+        require(state["balances"][payer] >= credits_due, "insufficient_balance")
+        state["balances"][payer] -= credits_due
+        state["balances"][recipient] += credits_due
+    state["audit_invoices"][payer] = {
+        "epoch": epoch, "cumulative": cumulative,
+        **({"payouts": data["payouts"]} if providers else {}),
+    }
 
 
 def settlement_claim(job, usage):

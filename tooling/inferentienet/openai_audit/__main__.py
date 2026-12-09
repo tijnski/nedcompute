@@ -24,6 +24,7 @@ from .clearing import CreditClearing, market_for_audit
 from .gateway import Gateway, serve
 from .identity import load_config
 from .protocol import pack
+from .provider_clearing import ProviderClearing
 from .replicas import BlobPublisher, blob_ledger
 
 
@@ -94,6 +95,10 @@ def run(args, stop, reload_config):
         if args.settle_to not in world.network.organisations or args.settle_to == identity.org:
             raise ValueError("invalid_clearing_organisation")
         options["credit_invoices"] = True
+    if args.escrow_credits is not None:
+        if args.escrow_credits < 1:
+            raise ValueError("invalid_escrow_funding")
+        options.update(credit_invoices=True, provider_payouts=True)
     args.state.mkdir(mode=0o700)
     binary = prover.build_binary(args.state)
     os.environ[prover.BINARY_ENV] = str(binary)
@@ -124,12 +129,20 @@ def run(args, stop, reload_config):
         gateway = Gateway(identity, runtimes[identity.org], state, audits[identity.org])
         if args.replicate_blobs:
             gateway.replicas = BlobPublisher(gateway)
-        if args.settle_to:
+        if args.settle_to or args.escrow_credits is not None:
             market_dir = args.state / "market"
             market_dir.mkdir(mode=0o700)
-            market_genesis, market_keys, market_validators = market_for_audit(world, genesis, args.settle_to)
+            market_genesis, market_keys, market_validators = market_for_audit(
+                world,
+                genesis,
+                args.settle_to,
+                provider_escrow=args.escrow_credits is not None,
+            )
             market = extensions.enter_context(Network(market_dir, world, market_genesis, market_validators))
-            gateway.clearing = CreditClearing(gateway.audit.pipeline, market, market_keys)
+            if args.escrow_credits is not None:
+                ProviderClearing(gateway, market, market_keys, funding=args.escrow_credits)
+            else:
+                gateway.clearing = CreditClearing(gateway.audit.pipeline, market, market_keys)
         gateway.sink.recover(identity.org)
         public = gateway.runtime.signer.public_key
         (args.state / "receipt-key.json").write_bytes(
@@ -187,8 +200,12 @@ def main():
     parser.add_argument("--dashboard-port", type=int, default=8089)
     parser.add_argument("--rows", type=int, choices=(8, 64), default=8)
     parser.add_argument("--replicate-blobs", action="store_true", help="replicate encrypted MVIA evidence")
-    parser.add_argument(
+    settlement = parser.add_mutually_exclusive_group()
+    settlement.add_argument(
         "--settle-to", help="approve synthetic cohort disclosure and clear to this organisation"
+    )
+    settlement.add_argument(
+        "--escrow-credits", type=int, help="fund private request holds and provider payouts"
     )
     args = parser.parse_args()
     stop = threading.Event()

@@ -8,16 +8,45 @@ from ..onchain_market.demo import Operator, provision
 from ..onchain_market.protocol import digest, require
 
 
-def market_for_audit(world, audit_genesis, recipient, **options):
+def market_for_audit(world, audit_genesis, recipient=None, *, provider_escrow=False, **options):
     require(audit_genesis.get("credit_invoices") is True, "audit_invoices_disabled")
-    require(recipient in world.network.organisations, "unknown_clearing_organisation")
+    require(bool(audit_genesis.get("provider_payouts")) == provider_escrow, "clearing_profile_mismatch")
+    require(provider_escrow or recipient in world.network.organisations, "unknown_clearing_organisation")
     genesis, keys, validators = provision(world, **options)
     genesis["audit_clearing"] = {
         "chain": digest(audit_genesis),
         "validators": audit_genesis["validators"],
-        "recipient": recipient,
+        **({"provider_escrow": True} if provider_escrow else {"recipient": recipient}),
     }
     return genesis, keys, validators
+
+
+def recover_prepared(network, actor, kinds, *, required=True):
+    """Complete an unchanged proposal when interrupted between preparation and commit."""
+    network.synchronize()
+    for node in network.nodes:
+        pending = network.call(node, "pending")
+        if not pending:
+            continue
+        transactions = pending["transactions"]
+        owned = (
+            len(transactions) == 1 and transactions[0]["kind"] in kinds and transactions[0]["actor"] == actor
+        )
+        require(owned or not required, "clearing_pending_other_operation")
+        if owned:
+            network.finalize(transactions)
+        return
+
+
+def certified_invoice(client, kind, claim):
+    network = client.network
+    node = network.synchronize()
+    for record in reversed(network.call(node, "history", 0)):
+        block = record["block"]
+        for index, tx in enumerate(block["transactions"]):
+            if tx["kind"] == kind and all(tx["payload"].get(key) == value for key, value in claim.items()):
+                return {"header": block["header"], "votes": record["votes"], "inclusion": proof(block, index)}
+    require(False, "certified_invoice_missing")
 
 
 class CreditClearing:
@@ -32,19 +61,7 @@ class CreditClearing:
     def sync(self):
         """One operator-authorized disclosure and transfer pass. Commit state controls retries."""
         actor = f"admin-{self.org}"
-        self.market.synchronize()
-        for node in self.market.nodes:
-            pending = self.market.call(node, "pending")
-            if pending:
-                transactions = pending["transactions"]
-                require(
-                    len(transactions) == 1
-                    and transactions[0]["kind"] == "audit_settle"
-                    and transactions[0]["actor"] == actor,
-                    "clearing_pending_other_operation",
-                )
-                self.market.finalize(transactions)
-                break
+        recover_prepared(self.market, actor, {"audit_settle"})
         audit = self.pipeline.ledger
         with audit.lock:
             stream = audit.state()["streams"][self.org]
@@ -78,7 +95,7 @@ class CreditClearing:
             }
             if last is None or last["epoch"] <= settled["epoch"]:
                 return None
-            evidence = self.certified_invoice(last)
+            evidence = certified_invoice(audit, "credit_invoice", {"stream": self.org, **last})
         record = self.operator.send(actor, "audit_settle", evidence)
         updated = self.market.state()
         self.status = {
@@ -94,16 +111,5 @@ class CreditClearing:
             "height": record["block"]["header"]["height"],
         }
 
-    def certified_invoice(self, invoice):
-        network = self.pipeline.ledger.network
-        node = network.synchronize()
-        for record in reversed(network.call(node, "history", 0)):
-            block = record["block"]
-            for index, tx in enumerate(block["transactions"]):
-                if tx["kind"] == "credit_invoice" and tx["payload"] == {"stream": self.org, **invoice}:
-                    return {
-                        "header": block["header"],
-                        "votes": record["votes"],
-                        "inclusion": proof(block, index),
-                    }
-        require(False, "certified_invoice_missing")
+    def view(self):
+        return self.status

@@ -186,6 +186,8 @@ class SecureGateway(StrictGateway):
         except Rejected as exc:
             if str(exc) == "duplicate_job_or_attempt":
                 return error(409, "duplicate_attempt")
+            if str(exc) == "insufficient_credits":
+                return error(429, "insufficient_credits")
             return error(403, "security_rejected")
         response = super().dispatch(parsed, body, headers)
         state = response[1].get("state")

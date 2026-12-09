@@ -12,6 +12,7 @@ from contextvars import ContextVar
 
 from ..confidential_audit.journal import idempotency
 from ..confidential_audit.outbox import SALT, AuditSink, content_manifest, metering
+from ..confidential_audit.profile import TARIFF_VERSION
 from ..post_quantum.signing import Rejected, verify_signature
 from .protocol import completion, frames, pack
 
@@ -58,6 +59,7 @@ class MandatorySink(AuditSink):
     def __init__(self, registry, intakes):
         super().__init__(registry, intakes)
         self.finalization_lock = threading.Lock()
+        self.credit_escrow = {}
         with registry._transaction() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS mvia_jobs (
                 org TEXT NOT NULL, attempt TEXT NOT NULL, replay TEXT, grp TEXT NOT NULL,
@@ -78,8 +80,11 @@ class MandatorySink(AuditSink):
         group = secrets.token_hex(16)
         with self.registry._transaction() as db:
             db.execute("INSERT INTO audit_staged VALUES (?,?,?)", (group, origin, intake.clock()))
+        escrow = self.credit_escrow.get(origin)
+        reservation = escrow.ceiling(parsed) if escrow else None
         raw = salted(
             {
+                **({"credit_reservation": reservation} if escrow else {}),
                 "original_request": work.original,
                 "original_json": work.original_json,
                 "effective_messages": parsed[3],
@@ -101,6 +106,7 @@ class MandatorySink(AuditSink):
             intake.refuse("input_not_retained")
         return {
             "group": group,
+            "credit_reservation": reservation,
             "content": {
                 "purpose": PURPOSE,
                 "request": item.item_id,
@@ -138,6 +144,9 @@ class MandatorySink(AuditSink):
             )
         except sqlite3.IntegrityError:
             raise Rejected("duplicate_job_or_attempt") from None
+        escrow = self.credit_escrow.get(origin)
+        if escrow:
+            escrow.reserve(db, attempt, staged["credit_reservation"], content["deadline"])
         super().intent(db, origin, job, attempt, workload, staged)
 
     def stage_result(self, binding, data):
@@ -197,6 +206,9 @@ class MandatorySink(AuditSink):
         ).rowcount
         if updated != 1:
             raise Rejected("mvia_intent_required")
+        escrow = self.credit_escrow.get(payload["origin"])
+        if escrow:
+            escrow.complete(db, payload, staged["metering"])
         super().receipt(db, payload, leaf, accepted_at, staged)
 
     def outcome(self, db, origin, attempt, state, routing=None):
@@ -208,6 +220,9 @@ class MandatorySink(AuditSink):
             "SELECT result,result_hash FROM mvia_jobs WHERE org=? AND attempt=? AND result IS NOT NULL",
             (origin, attempt),
         ).fetchone()
+        escrow = self.credit_escrow.get(origin)
+        if escrow:
+            escrow.outcome(db, attempt, state)
         super().outcome(
             db,
             origin,
@@ -260,6 +275,9 @@ class MandatorySink(AuditSink):
             self.outcome(db, org, attempt, "unknown")
 
     def prune(self, org):
+        escrow = self.credit_escrow.get(org)
+        if escrow:
+            escrow.prune(self.intakes[org].clock())
         with self.registry._transaction() as db:
             db.execute("PRAGMA secure_delete=ON")
             return db.execute(
@@ -291,8 +309,12 @@ class MandatorySink(AuditSink):
         native = result["provider_response"] if result and row["state"] == "completed" else {}
         usage = metering(native)
         context = source["context"]
-        # The encrypted registrar can later compute and prove accounting charges from these
-        # counters. Financial reservation and settlement are separate from audit accounting.
+        escrow = self.credit_escrow.get(row["org"])
+        estimate = (
+            escrow.charge(context["priority"], result["provider"], result["effective_model"], usage)
+            if escrow and result
+            else None
+        )
         payload = {
             "schema": PROFILE,
             "receipt_id": "rec_" + row["attempt"],
@@ -315,9 +337,9 @@ class MandatorySink(AuditSink):
                 "output_tokens": usage.get("out"),
                 "provenance": usage["source"],
             },
-            "credits_reserved": None,
-            "credits_consumed": None,
-            "tariff": None,
+            "credits_reserved": source.get("credit_reservation"),
+            "credits_consumed": estimate,
+            "tariff": TARIFF_VERSION if escrow else None,
             "settlement_amount": None,
             "status": row["state"],
             "blob_reference": row["grp"],

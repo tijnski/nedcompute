@@ -102,7 +102,7 @@ paths:
     get:
       operationId: getClearedCredits
       tags: [NEDcompute extensions]
-      summary: Read the last certified organisation balance and aggregate settlement state
+      summary: Read organisation credit balances, active reservations and aggregate settlement
       responses:
         '200':
           description: Restricted to organisation administrators and FinOps in the settlement profile.
@@ -110,13 +110,22 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [organisation_id, recipient, state]
+                required: [organisation_id, state]
                 properties:
                   organisation_id: {type: string}
+                  mode: {const: provider_escrow}
                   recipient: {type: string}
-                  state: {enum: [awaiting_cohort, settled, retry_pending]}
+                  state: {enum: [awaiting_cohort, awaiting_provider_cohort, audit_hold, settled, retry_pending]}
                   balance: {type: integer, minimum: 0}
                   cumulative: {type: integer, minimum: 0}
+                  funded: {type: integer, minimum: 0}
+                  available: {type: integer, minimum: 0}
+                  reserved: {type: integer, minimum: 0}
+                  stranded: {type: integer, minimum: 0}
+                  payouts:
+                    description: Provider organisation amounts in the most recent certified payout.
+                    type: object
+                    additionalProperties: {type: integer, minimum: 1}
                   epoch: {type: integer, minimum: -1}
                   reason: {type: string}
                   audit_hold: {enum: [audit_gap, audit_adjustment]}
