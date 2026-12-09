@@ -1,0 +1,153 @@
+openapi: 3.1.0
+info:
+  title: OneGov synthetic compute-market interfaces
+  version: 1.0.0
+  description: The inference ingress and portal run on separate ephemeral loopback ports.
+paths:
+  /v1/chat/completions:
+    post:
+      summary: Submit the approved synthetic fixture through an authenticated market gateway
+      security:
+        - localGrant: []
+      parameters:
+        - in: header
+          name: X-Data-Class
+          required: true
+          schema:
+            type: string
+            enum: [openbaar, intern, vertrouwelijk, bijzonder]
+        - in: header
+          name: X-Tier
+          schema:
+            type: string
+            enum: [kritiek, interactief, batch]
+            default: interactief
+        - in: header
+          name: X-Task
+          schema:
+            type: string
+            default: chat
+        - in: header
+          name: X-Request-Id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [model, messages, max_tokens]
+              properties:
+                model:
+                  const: auto
+                messages:
+                  type: array
+                  minItems: 1
+                  maxItems: 1
+                  items:
+                    type: object
+                    required: [role, content]
+                    properties:
+                      role:
+                        const: user
+                      content:
+                        type: string
+                max_tokens:
+                  const: 256
+      responses:
+        '200':
+          description: A simulated OpenAI-compatible completion and finalized credit settlement.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [object, id, choices, model, simulated]
+                properties:
+                  object:
+                    const: chat.completion
+                  id:
+                    type: string
+                  model:
+                    type: string
+                  simulated:
+                    const: true
+                  choices:
+                    type: array
+        '400':
+          description: Invalid synthetic fixture or metadata.
+        '403':
+          description: Missing or invalid authorization, classification or tier permission.
+        '409':
+          description: This request identifier was already recorded.
+        '429':
+          description: Eligible capacity is unavailable or the recorded bid was refused.
+        '503':
+          description: Quorum or execution confirmation is unavailable. An uncertain execution stays reserved.
+  /api/market/v1:
+    get:
+      summary: Read the sanitized finalized market demonstration
+      responses:
+        '200':
+          description: Finalized historical demo data from the local portal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketSummary'
+        '404':
+          description: The market demonstration is disabled on this portal.
+components:
+  securitySchemes:
+    localGrant:
+      type: http
+      scheme: bearer
+  schemas:
+    MarketSummary:
+      type: object
+      required: [schema_version, execution, as_of_ms, issued, balances, jobs, height, validators, finalized_by, tx_root, state_root]
+      properties:
+        schema_version:
+          const: onegov-market/v1
+        execution:
+          const: secure_loopback_mock
+        as_of_ms:
+          type: integer
+        issued:
+          type: integer
+          minimum: 0
+        balances:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+        jobs:
+          type: array
+          items:
+            type: object
+            required: [job, org, class, tier, site, reason, state, escrow, cost]
+        height:
+          type: integer
+          minimum: 1
+        validators:
+          type: array
+          minItems: 4
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+        finalized_by:
+          type: array
+          minItems: 3
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+        tx_root:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        state_root:
+          type: string
+          pattern: '^[a-f0-9]{64}$'

@@ -145,7 +145,7 @@ def load_snapshot(source, endpoint=None):
     return snap
 
 
-def make_handler(source, endpoint, evaluation=None, security=None):
+def make_handler(source, endpoint, evaluation=None, security=None, *, market=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             # No URLs, payloads, tokens or upstream error bodies in logs.
@@ -183,6 +183,12 @@ def make_handler(source, endpoint, evaluation=None, security=None):
             elif self.path == "/api/security":
                 self.json(502 if security and "error" in security else 200,
                           security if security is not None else {"source": "not_configured"})
+            elif market is not None and self.path == "/api/market/v1":
+                self.json(200, market)
+            elif market is not None and self.path == "/markt":
+                from market_view import page
+
+                self.send_bytes(200, page(market), "text/html; charset=utf-8")
             elif self.path == "/api/snapshot":
                 try:
                     snap = load_snapshot(source, endpoint)
