@@ -21,6 +21,7 @@ before its proof is deleted and the interval is re-attested with a declared gap.
 from __future__ import annotations
 
 import json
+import threading
 import time
 
 from ..onchain_market.protocol import MarketRejected, digest, transaction
@@ -34,20 +35,27 @@ RECOVERABLE = {"validator_unavailable", "validator_timeout", "quorum_unavailable
 
 
 class LedgerClient:
-    """Signs and submits the audit transactions of one organisation's actors."""
+    """Signs and submits the audit transactions of one organisation's actors.
+
+    The local sequencer connection is not safe for concurrent use, so every client of
+    one network shares a lock. Pipelines of several organisations may run in threads.
+    """
 
     def __init__(self, network, keys):
         self.network, self.keys = network, keys
         self.chain = digest(network.genesis)
+        self.lock = network.__dict__.setdefault("audit_client_lock", threading.RLock())
 
     def state(self):
-        return self.network.state()
+        with self.lock:
+            return self.network.state()
 
     def send(self, actor, kind, payload):
-        nonce = self.state()["nonces"].get(actor, 0) + 1
-        return self.network.finalize(
-            [transaction(self.keys[actor], self.network.genesis, actor, nonce, kind, payload)]
-        )
+        with self.lock:
+            nonce = self.network.state()["nonces"].get(actor, 0) + 1
+            return self.network.finalize(
+                [transaction(self.keys[actor], self.network.genesis, actor, nonce, kind, payload)]
+            )
 
 
 class Pipeline:
@@ -133,6 +141,7 @@ class Pipeline:
         """Enforce expiry everywhere this pipeline manages private material."""
         self.registrar.purge()
         self.sink.reap_staged(self.org, self.vault, self.clock(), self.staged_grace_s)
+        self.sink.reap_open(self.org, self.clock(), self.registrar.abandon_after_s)
         self.last_report = self.vault.sweep()
         complete = not (
             self.last_report.get("purge_pending")
@@ -339,6 +348,16 @@ class Pipeline:
             self.last_error = str(error)
         self.refresh_gate()
         return {"delivered": delivered, "stages": stages, "error": self.last_error}
+
+    def run(self, stop, *, interval_s=1.0):
+        """Drive the pipeline until ``stop`` is set. This is the scheduler a deployment runs.
+
+        Expiry on read never depends on it, but physical deletion, proving and the health
+        gate do: when this loop stops, the gateway starts refusing work after ``gate_ttl_s``.
+        """
+        while not stop.is_set():
+            self.tick()
+            stop.wait(interval_s)
 
     def pending(self):
         """Work that still has to reach a finalized transition."""

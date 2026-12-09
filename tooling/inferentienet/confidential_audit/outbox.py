@@ -29,6 +29,7 @@ from ..post_quantum.signing import Rejected
 from .profile import MAX_RETENTION_S, SEALED_CLASSES
 
 MAX_OUTBOX = 1024
+SALT = 32
 
 
 def compact(value):
@@ -107,7 +108,9 @@ class AuditSink:
         staged = {"group": secrets.token_hex(16), "content": None}
         rule = intake.content((classification, tier, task)) if intake.content else None
         if rule:
-            raw = compact({"messages": messages}).encode()
+            # The digest is salted, and the salt exists only inside the encrypted item. When the
+            # content expires, the digest that outlives it can no longer confirm a guessed prompt.
+            raw = secrets.token_bytes(SALT) + compact({"messages": messages}).encode()
             with self.registry._transaction() as db:
                 db.execute(
                     "INSERT INTO audit_staged VALUES (?,?,?)", (staged["group"], origin, intake.clock())
@@ -143,7 +146,7 @@ class AuditSink:
         if row and row[1]:
             content = json.loads(row[1])
             try:
-                raw = data["choices"][0]["message"]["content"].encode("utf-8")
+                raw = secrets.token_bytes(SALT) + data["choices"][0]["message"]["content"].encode("utf-8")
             except (KeyError, TypeError, IndexError, AttributeError):
                 return staged
             # A derived item inherits the first persistence and deadline of its source.
@@ -250,3 +253,14 @@ class AuditSink:
             with self.registry._transaction() as db:
                 db.executemany("DELETE FROM audit_staged WHERE grp=?", [(group,) for group in groups])
         return len(groups)
+
+    def reap_open(self, origin, now, older_than_s):
+        """Drop in-flight markers of attempts that never reported a terminal state.
+
+        The registrar registers such an attempt as unknown after the same delay, so the
+        marker, which holds an attempt identifier, has no further use.
+        """
+        with self.registry._transaction() as db:
+            return db.execute(
+                "DELETE FROM audit_open WHERE origin=? AND created_at + ? <= ?", (origin, older_than_s, now)
+            ).rowcount

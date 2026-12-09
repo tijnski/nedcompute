@@ -23,6 +23,7 @@ survives to tell an expired job from one that never existed.
 from __future__ import annotations
 
 import base64
+import hashlib
 import hmac
 import json
 import re
@@ -34,12 +35,14 @@ from ..secure_runtime.registry import digest as grant_digest
 from . import fieldhash as fh
 from . import records
 from .journal import FINAL
+from .outbox import SALT
 from .profile import MAX_RETENTION_S, MIN_COHORT, PROFILE
 
 ROLES = ("observer", "auditor", "content_auditor", "erasure_officer")
 PURPOSE = re.compile(r"[a-z0-9_]{1,48}\Z")
 HEADERS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
 GONE = (410, {"error": {"code": "unavailable_or_expired"}})
+ENDPOINT_WORDS = frozenset({"status", "attempts", "epochs", "content", "erase"})
 
 
 def provision_grants():
@@ -231,10 +234,13 @@ class AuditService:
         if row is None or not row[0]:
             return None
         reference = json.loads(row[0])
-        out = {"retention_purpose": reference["purpose"], "access_purpose": purpose}
+        out = {"retention_purpose": reference["purpose"], "access_purpose": purpose, "digests_match": True}
         for part in ("request", "result"):
             if part in reference:
-                out[part] = self.vault.get(reference[part], purpose=purpose).decode("utf-8")
+                blob = self.vault.get(reference[part], purpose=purpose)
+                # The first bytes are the digest salt, which expires together with the content.
+                out["digests_match"] &= hashlib.sha256(blob).hexdigest() == reference[part + "_sha256"]
+                out[part] = blob[SALT:].decode("utf-8")
         return out
 
     def batch_opening(self, epoch):
@@ -265,8 +271,16 @@ class AuditService:
 
     # --- HTTP --------------------------------------------------------------------
     def route(self, method, path, body, headers):
-        """Versioned, role-scoped endpoints. Returns (status, payload)."""
+        """Versioned, role-scoped endpoints. Returns (status, payload). Every call is logged."""
         role = self.role(headers)
+        status, payload = self._route(role, method, path, body)
+        parts = path.strip("/").split("/")
+        # Only fixed endpoint words are logged. Identifiers and unknown segments become "*".
+        action = "/".join(part if part in ENDPOINT_WORDS else "*" for part in parts[2:5])
+        self.registrar.log_access(role, f"{method} {action}"[:64], status)
+        return status, payload
+
+    def _route(self, role, method, path, body):
         if role is None:
             return 403, {"error": {"code": "unauthorized"}}
         parts = path.strip("/").split("/")
@@ -308,7 +322,9 @@ class AuditService:
         with self.registrar.tx() as db:
             rows = db.execute(
                 "SELECT j.seq, j.attempt, a.job, j.deadline FROM journal j "
-                "LEFT JOIN attempts a USING(attempt) WHERE j.item IS NOT NULL ORDER BY j.seq"
+                "LEFT JOIN attempts a USING(attempt) "
+                "WHERE j.item IS NOT NULL AND j.deadline>? ORDER BY j.seq",
+                (self.registrar.clock(),),
             ).fetchall()
         return [
             {"sequence": seq, "attempt": attempt, "job": job, "available_until": deadline}

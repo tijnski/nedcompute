@@ -59,6 +59,7 @@ The verify command needs only the exported report and the prover binary. It repl
 | [`bench/measured/`](bench/measured/) | Raw measurement output |
 | [`tooling/inferentienet/confidential_audit/`](../../../tooling/inferentienet/confidential_audit/) | Python integration: intake, registrar, vault, pipeline, ledger profile, auditor API, demo |
 | [`dashboard/audit_view.py`](../dashboard/audit_view.py) | Read-only Dutch **Audit & privacy** page, mounted at `/audit` |
+| [`openapi.yaml`](openapi.yaml) | The organisation-scoped auditor API |
 
 Integration hooks in existing code are small and explicit: the audit sink calls in `secure_runtime/registry.py` and `runtime.py`, the profile selector `rules()` in `onchain_market/chain.py`, and the sealed-class guard in `onchain_market/state.py` and `runtime.py`. Without an installed sink or a sealed-class genesis key, existing behaviour is unchanged.
 

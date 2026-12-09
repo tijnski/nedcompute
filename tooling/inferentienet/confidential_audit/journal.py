@@ -136,6 +136,8 @@ class Registrar:
                 "CREATE TABLE IF NOT EXISTS opening (id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT)"
             )
             db.execute("CREATE TABLE IF NOT EXISTS counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL)")
+            db.execute("""CREATE TABLE IF NOT EXISTS access_log (
+                at INTEGER NOT NULL, role TEXT NOT NULL, action TEXT NOT NULL, status INTEGER NOT NULL)""")
             identity = compact({"org": org, "chain": chain, "curve": curve, "schema": RECORD_SCHEMA})
             db.execute("INSERT OR IGNORE INTO meta VALUES ('identity', ?)", (identity,))
             db.execute("INSERT OR IGNORE INTO meta VALUES ('next_seq', '0')")
@@ -352,8 +354,10 @@ class Registrar:
                 receipt = {"wire": wire, "key_id": key_id, "claim": claim, "accepted_at": body["accepted_at"]}
                 outcome, extra = OUTCOME["completed"], {"receipt": receipt, "metering": body["metering"]}
                 if body["content"]:
-                    merged = {**json.loads(row[4] or "{}"), **body["content"]}
-                    row = (*row[:4], compact(merged), *row[5:])
+                    merged = compact({**json.loads(row[4] or "{}"), **body["content"]})
+                    row = (*row[:4], merged, *row[5:])
+                    with self.tx() as db:
+                        db.execute("UPDATE attempts SET content=? WHERE attempt=?", (merged, attempt))
             else:
                 require(
                     body["state"] in ("rejected", "failed", "cancelled", "unknown"), "unsupported_outcome"
@@ -454,15 +458,17 @@ class Registrar:
         now = self.clock()
         with self.tx() as db:
             target = db.execute(
-                "SELECT j.attempt, a.job, j.grp, a.workload FROM journal j JOIN attempts a USING(attempt) "
-                "WHERE j.seq=?",
+                "SELECT j.attempt, a.job, j.grp, a.workload, a.intent_at, a.deadline "
+                "FROM journal j JOIN attempts a USING(attempt) WHERE j.seq=?",
                 (ref_seq,),
             ).fetchone()
-            require(target is not None, "adjustment_target_unavailable")
+            require(target is not None and target[5] > now, "adjustment_target_unavailable")
             seq = int(db.execute("SELECT value FROM meta WHERE name='next_seq'").fetchone()[0])
             db.execute("UPDATE meta SET value=? WHERE name='next_seq'", (str(seq + 1),))
         classification, tier, task = json.loads(target[3])
-        deadline = now + self.retention_s
+        # An adjustment copies identifiers of the attempt it corrects, so it inherits that
+        # attempt's first persistence and deadline. It never starts a clock of its own.
+        first_persisted, deadline = target[4], target[5]
         record = {
             "network": self.registry.network, "origin": self.org, "requester": None, "job": target[1],
             "attempt": target[0], "kind": 1, "first_attempt": 0, "executor": None, "site": None,
@@ -471,13 +477,15 @@ class Registrar:
             "relation": 0, "policy_version": self.world.policy.version, "tariff_version": TARIFF_VERSION,
             "outcome": 0, "source": 0, "in_tokens": None, "out_tokens": None, "units": None, "charge": None,
             "adj_credit": credit, "adj_debit": debit, "ref_seq": ref_seq, "evidence_kind": 2, "receipt": None,
-            "receipt_key": None, "accepted_at": None, "first_persisted_at": now, "deadline": deadline,
+            "receipt_key": None, "accepted_at": None, "first_persisted_at": first_persisted,
+            "deadline": deadline,
             "content_manifest": None, "content_purpose": None, "content_blinding": None,
         }  # fmt: skip
         blinding = self.field.random()
         item = self.vault.put(
             "record", records.seal(record, blinding), group=target[2], aad={"stream": self.org},
-            first_persisted_at=now, source_deadline=deadline, idempotency_key=idempotency("adjust", str(seq)),
+            first_persisted_at=first_persisted, source_deadline=deadline,
+            idempotency_key=idempotency("adjust", str(seq)),
         )  # fmt: skip
         projection = records.circuit_record(record, self.codes, self.curve, self.domain, blinding)
         fh.check_record(self.policy, projection)
@@ -661,6 +669,10 @@ class Registrar:
     def finalize(self, epoch, opening, now):
         """Rotate the accumulator opening: the superseded one is deleted with the transition."""
         with self.tx() as db:
+            gap = db.execute("SELECT gap FROM intervals WHERE epoch=?", (epoch,)).fetchone()[0]
+            if gap:
+                self.count(db, "gap_events", gap)
+                self.count(db, "incomplete_intervals")
             db.execute("UPDATE opening SET value=? WHERE id=1", (compact(opening),))
             db.execute(
                 "UPDATE intervals SET state=?, finalized_at=?, proof=NULL, new_opening=NULL, "
@@ -693,7 +705,10 @@ class Registrar:
                     (seq, attempt, group, deadline, now),
                 )
                 db.execute("DELETE FROM meta WHERE name=?", (f"first:{seq}",))
-            db.execute("UPDATE journal SET leaf=NULL, item=NULL WHERE attempt=?", (attempt,))
+            # Only the sequence position survives. Identifiers and locators are blanked now.
+            db.execute(
+                "UPDATE journal SET leaf=NULL, item=NULL, attempt='', grp='' WHERE attempt=?", (attempt,)
+            )
             db.execute("DELETE FROM attempts WHERE attempt=?", (attempt,))
             if not db.execute("SELECT 1 FROM attempts WHERE job=?", (job,)).fetchone():
                 db.execute("DELETE FROM jobs WHERE job=?", (job,))
@@ -712,9 +727,37 @@ class Registrar:
                 "WHERE deadline IS NOT NULL AND deadline<=?",
                 (now,),
             )
+            # Per-interval counts and times of expired intervals are not kept either. Only the
+            # latest interval stays, because the cursor continues from it.
+            db.execute(
+                "DELETE FROM intervals WHERE state=? AND epoch < (SELECT MAX(epoch) FROM intervals) "
+                "AND (deadline IS NULL OR deadline<=?)",
+                (FINAL, now),
+            )
+            db.execute("DELETE FROM access_log WHERE at<=?", (now - MAX_RETENTION_S,))
             if removed:
                 self.count(db, "private_rows_purged", removed)
         return removed
+
+    def log_access(self, role, action, status):
+        """Security log of the audit API: time, role, action and outcome. No identifiers.
+
+        Purpose: detect misuse of audit roles. Entries are pruned after the retention maximum.
+        """
+        with self.tx() as db:
+            db.execute(
+                "INSERT INTO access_log VALUES (?,?,?,?)", (self.clock(), role or "none", action, status)
+            )
+
+    def access_summary(self):
+        with self.tx() as db:
+            return [
+                {"role": role, "action": action, "status": status, "count": count}
+                for role, action, status, count in db.execute(
+                    "SELECT role, action, status, COUNT(*) FROM access_log GROUP BY role, action, status "
+                    "ORDER BY role, action, status"
+                )
+            ]
 
     def status(self):
         with self.tx() as db:
@@ -724,7 +767,6 @@ class Registrar:
                 "SELECT COALESCE(MAX(first_seq + gap + count), 0) FROM intervals WHERE state=?", (FINAL,)
             ).fetchone()[0]
             states = dict(db.execute("SELECT state, COUNT(*) FROM intervals GROUP BY state"))
-            gaps = db.execute("SELECT COALESCE(SUM(gap), 0), COUNT(*) FROM intervals WHERE gap>0").fetchone()
             open_attempts = db.execute("SELECT COUNT(*) FROM attempts WHERE state!='registered'").fetchone()[
                 0
             ]
@@ -736,7 +778,7 @@ class Registrar:
             "open_attempts": open_attempts,
             "retained_records": retained,
             "intervals": states,
-            "gap_events": gaps[0],
-            "incomplete_intervals": gaps[1],
+            "gap_events": counters.get("gap_events", 0),
+            "incomplete_intervals": counters.get("incomplete_intervals", 0),
             "counters": counters,
         }

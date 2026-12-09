@@ -5,6 +5,7 @@ Retention time is an injected clock, so thirty days pass without waiting.
 
 from __future__ import annotations
 
+import threading
 import time
 import uuid
 
@@ -513,3 +514,66 @@ def test_adjustments_need_authorization_and_are_appended_not_rewritten(tmp_path)
         assert status == 200 and kinds == ["attempt", "adjustment"]
         assert detail["events"][1]["record"]["adjustment"] == {"credit": 1, "debit": 0, "of_event": 0}
         assert stream(d)["epoch"] == 2
+        # The adjustment copies identifiers of the attempt, so it inherits that attempt's clock.
+        attempt_clock, adjustment_clock = (event["record"]["retention"] for event in detail["events"])
+        assert adjustment_clock == attempt_clock
+        d.clock.advance(MAX_RETENTION_S)
+        assert lookup(audit, job.attempt)[0] == 410
+        with pytest.raises(AuditError, match="^adjustment_target_unavailable$"):
+            audit.registrar.adjust(ref_seq=0, credit=1, authorization="provider-and-administrator")
+
+
+def test_scheduler_loop_finalizes_work_reaps_markers_and_logs_api_access_without_identifiers(tmp_path):
+    with deployment(tmp_path, max_batch_delay_s=0) as d:
+        audit = d.audits[ORG]
+        ledger_view = audit.pipeline.ledger  # shares the lock with the running pipeline
+
+        def wait_for_epoch(number):
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                if ledger_view.state()["streams"][ORG]["epoch"] >= number:
+                    return True
+                time.sleep(0.05)
+            return False
+
+        stop = threading.Event()
+        worker = threading.Thread(target=audit.pipeline.run, args=(stop,), kwargs={"interval_s": 0.05})
+        worker.start()
+        try:
+            job = chat(d, ORG, "intern")
+            # Proving happens asynchronously, outside the request path.
+            assert wait_for_epoch(1) and audit.pipeline.unavailable() is None
+            # An intent that never reports a terminal state leaves a marker with its attempt id.
+            abandoned = (str(uuid.uuid4()), str(uuid.uuid4()))
+            d.state.registry.start_outgoing(
+                ORG, *abandoned, d.runtime[ORG].key_id, workload=("intern", "batch", "samenvatten")
+            )
+            assert audit.pipeline.sink.backlog(ORG)["in_flight"] == 1
+            d.clock.advance(601)
+            assert wait_for_epoch(2)
+        finally:
+            stop.set()
+            worker.join()
+        assert totals(audit)["unknown_outcome"] == 1
+        assert audit.pipeline.sink.backlog(ORG) == {"outbox": 0, "in_flight": 0}
+
+        # The audit API keeps a security log of role, action and outcome only.
+        assert lookup(audit, job.attempt)[0] == 200
+        assert lookup(audit, job.attempt, "observer")[0] == 403
+        with deploy.serve(audit.service) as api:
+            assert call(api, "/audit/v1/attempts/not-a-uuid", audit.tokens["auditor"])[0] == 410
+            assert call(api, f"/audit/v1/{job.job}", "wrong-token")[0] == 403
+            # The listing is gated by the deadline itself, before any purge has run.
+            assert len(call(api, "/audit/v1/attempts", audit.tokens["auditor"])[1]["attempts"]) == 2
+            d.clock.advance(MAX_RETENTION_S)
+            assert call(api, "/audit/v1/attempts", audit.tokens["auditor"])[1] == {"attempts": []}
+        log = audit.registrar.access_summary()
+        assert {"role": "auditor", "action": "GET attempts/*", "status": 200, "count": 1} in log
+        assert {"role": "observer", "action": "GET attempts/*", "status": 403, "count": 1} in log
+        assert {"role": "none", "action": "GET *", "status": 403, "count": 1} in log
+        text = str(log)
+        assert job.attempt not in text and job.job not in text and "not-a-uuid" not in text
+        # Expired intervals leave no per-batch metadata behind; only the latest one stays.
+        audit.pipeline.retain()
+        with audit.registrar.tx() as db:
+            assert db.execute("SELECT COUNT(*) FROM intervals").fetchone()[0] == 1

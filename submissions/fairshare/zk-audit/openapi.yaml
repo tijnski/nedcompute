@@ -1,0 +1,309 @@
+openapi: 3.0.3
+info:
+  title: OneGov confidential audit API (synthetic prototype)
+  version: 1.0.0
+  description: >-
+    Loopback-only, organisation-scoped audit endpoints served by
+    `inferentienet.confidential_audit.deploy.serve`. Every call needs a bearer
+    token of an audit role of that organisation; workload, provider and
+    validator credentials are refused. An identifier is never an authorization.
+    During retention (at most 720 hours from first persistence) an auditor can
+    inspect jobs and attempts. Afterwards the same calls answer
+    `unavailable_or_expired`, which is also the answer for an identifier that
+    never existed. All data is synthetic.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: http://127.0.0.1:{port}
+    variables:
+      port:
+        default: "0"
+        description: Ephemeral loopback port printed by the launcher.
+security:
+  - auditRole: []
+paths:
+  /audit/v1/status:
+    get:
+      summary: Aggregate status of this organisation's audit pipeline
+      description: Roles observer, auditor, content_auditor, erasure_officer. Counts only, no identifiers.
+      responses:
+        "200":
+          description: Aggregate retention, proof and intake status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /audit/v1/attempts:
+    get:
+      summary: List attempts whose private record is still retained
+      description: Role auditor.
+      responses:
+        "200":
+          description: Retained attempts in sequence order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attempts]
+                properties:
+                  attempts:
+                    type: array
+                    items:
+                      type: object
+                      required: [sequence, attempt, job, available_until]
+                      properties:
+                        sequence: {type: integer, minimum: 0}
+                        attempt: {type: string, format: uuid}
+                        job: {type: string, format: uuid, nullable: true}
+                        available_until: {type: integer, description: UTC seconds}
+        "403":
+          $ref: "#/components/responses/Refused"
+  /audit/v1/attempts/{attempt}:
+    get:
+      summary: Inspect one attempt, its evidence and its batch status
+      description: >-
+        Role auditor. Returns the decoded private record of every event of the
+        attempt (the attempt itself and any appended adjustment), a check that
+        its commitment matches the journal, a re-verification of the native
+        hybrid receipt under its historical key, and the separate lifecycle
+        states. Content is never part of this response.
+      parameters:
+        - $ref: "#/components/parameters/Attempt"
+      responses:
+        "200":
+          description: Events of the attempt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attempt, events]
+                properties:
+                  attempt: {type: string, format: uuid}
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Event"
+        "403":
+          $ref: "#/components/responses/Refused"
+        "410":
+          $ref: "#/components/responses/Gone"
+  /audit/v1/attempts/{attempt}/content:
+    post:
+      summary: Read retained prompt and output content
+      description: >-
+        Role content_auditor only, with a stated access purpose. Content exists
+        only when a content rule with an explicit audit purpose was configured,
+        and it has its own shorter deadline.
+      parameters:
+        - $ref: "#/components/parameters/Attempt"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose]
+              additionalProperties: false
+              properties:
+                purpose:
+                  type: string
+                  pattern: "^[a-z0-9_]{1,48}$"
+      responses:
+        "200":
+          description: Retained content
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [retention_purpose, access_purpose]
+                properties:
+                  retention_purpose: {type: string}
+                  access_purpose: {type: string}
+                  request: {type: string, description: Canonical JSON of the request messages}
+                  result: {type: string}
+        "400":
+          description: No purpose stated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Refused"
+        "410":
+          $ref: "#/components/responses/Gone"
+  /audit/v1/attempts/{attempt}/erase:
+    post:
+      summary: Request earlier erasure of one attempt
+      description: >-
+        Role erasure_officer. Access is revoked in the same call; physical
+        deletion follows at the next sweep. A pending proof that would use the
+        record is cancelled and the interval is re-attested with a declared gap.
+      parameters:
+        - $ref: "#/components/parameters/Attempt"
+      responses:
+        "200":
+          description: Access revoked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_revoked_items, state]
+                properties:
+                  access_revoked_items: {type: integer, minimum: 0}
+                  state: {type: string, enum: [erasure_requested]}
+        "403":
+          $ref: "#/components/responses/Refused"
+  /audit/v1/epochs/{epoch}:
+    get:
+      summary: Private opening of one batch statement
+      description: >-
+        Role auditor. Returns the batch totals and blinding so the auditor can
+        recompute the batch commitment that the ledger holds. Available while
+        the records of that interval are retained.
+      parameters:
+        - name: epoch
+          in: path
+          required: true
+          schema: {type: integer, minimum: 0}
+      responses:
+        "200":
+          description: Batch opening
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [epoch, state, source_root, domain, curve, opening, totals, batch_commitment]
+                properties:
+                  epoch: {type: integer}
+                  state: {type: string}
+                  source_root: {type: string}
+                  source_revision: {type: integer}
+                  domain: {type: string}
+                  curve: {type: string, enum: [bls12-381, bn254]}
+                  opening: {type: object}
+                  totals:
+                    type: object
+                    additionalProperties: {type: string, pattern: "^(0|[1-9][0-9]*)$"}
+                  batch_commitment: {type: string}
+        "403":
+          $ref: "#/components/responses/Refused"
+        "410":
+          $ref: "#/components/responses/Gone"
+components:
+  securitySchemes:
+    auditRole:
+      type: http
+      scheme: bearer
+      description: Organisation-scoped token of one audit role.
+  parameters:
+    Attempt:
+      name: attempt
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  responses:
+    Refused:
+      description: Missing, foreign or insufficient role
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Gone:
+      description: Expired, erased, purged or never existed. These are indistinguishable.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+              enum: [unauthorized, role_forbidden, purpose_required, invalid_identifier, unknown_endpoint,
+                     unavailable_or_expired, invalid_host, unexpected_query]
+    Status:
+      type: object
+      required: [organisation, max_retention_hours, registered_events, proven_events, unproven_events,
+                 gap_events, retained_records, open_attempts, content_items_retained, vault, intake]
+      properties:
+        organisation: {type: string}
+        max_retention_hours: {type: integer, enum: [720]}
+        registered_events: {type: integer, minimum: 0}
+        proven_events: {type: integer, minimum: 0}
+        unproven_events: {type: integer, minimum: 0}
+        gap_events: {type: integer, minimum: 0}
+        retained_records: {type: integer, minimum: 0}
+        open_attempts: {type: integer, minimum: 0}
+        content_items_retained: {type: integer, minimum: 0}
+        vault:
+          type: object
+          required: [retained, expired, purge_pending, purge_failed, missed_bound]
+          properties:
+            retained: {type: integer, minimum: 0}
+            expired: {type: integer, minimum: 0}
+            purge_pending: {type: integer, minimum: 0}
+            purge_failed: {type: integer, minimum: 0}
+            missed_bound: {type: integer, minimum: 0}
+        last_purge:
+          type: object
+          nullable: true
+          properties:
+            observed_at: {type: integer}
+            purged: {type: integer}
+            purge_pending: {type: integer}
+            purge_failed: {type: integer}
+            complete: {type: boolean}
+        intake:
+          type: object
+          required: [accepting, reason]
+          properties:
+            accepting: {type: boolean}
+            reason: {type: string, nullable: true}
+    Event:
+      type: object
+      required: [sequence, record, evidence_check, status]
+      properties:
+        sequence: {type: integer, minimum: 0}
+        record:
+          type: object
+          description: >-
+            Organisation, job, attempt, kind, destination, model, classification,
+            tier, task, relation, policy and tariff version, outcome, usage with
+            measurement source (unknown usage is null, never zero), charge,
+            adjustment, evidence summary, retention clock and content reference.
+        evidence_check:
+          type: object
+          required: [commitment_matches_journal, receipt]
+          properties:
+            commitment_matches_journal: {type: boolean}
+            receipt:
+              type: object
+              required: [verified, basis]
+              properties:
+                verified: {type: boolean, nullable: true}
+                basis: {type: string}
+        status:
+          type: object
+          required: [receipt_registered, proof_pending, proof_verified, audit_transition_finalized,
+                     financial_settlement_finalized, declared_as_gap, inclusion]
+          properties:
+            receipt_registered: {type: boolean}
+            proof_pending: {type: boolean}
+            proof_verified: {type: boolean}
+            audit_transition_finalized: {type: boolean}
+            financial_settlement_finalized:
+              type: boolean
+              description: Always false. Confidential financial settlement is unavailable in this profile.
+            declared_as_gap: {type: boolean}
+            epoch: {type: integer, nullable: true}
+            inclusion: {type: string}
+            source_root: {type: string}

@@ -7,7 +7,9 @@ The run uses four secure loopback mock gateways, four local validator processes,
 synthetic requests and a development trusted setup. It makes no paid call.
 Retention time is an injected clock so that 30 days pass in seconds; the ledger
 keeps real time. The exported report holds only public material: the genesis,
-the certified chain and the approved summary.
+the certified chain and the approved summary. What an authorized auditor saw
+during the run is private, even though it is synthetic here, so it goes to a
+separate transcript (standard error, or ``--transcript``), never into the report.
 """
 
 from __future__ import annotations
@@ -254,12 +256,11 @@ def demonstrate(directory, binary, artifact_dir, *, curve="bls12-381", rows=64, 
             "trusted_setup": "development_only_not_a_ceremony",
             "retention_clock": "injected_for_demonstration",
             "sealed_classes_for_legacy_market": list(SEALED_CLASSES),
-            "demonstration": steps,
         }
         if observe:
             history = after["chain"]
             observe(urls[ORG], public_summary(world, genesis, history, retention=retention))
-        return report
+        return report, steps
 
 
 def portal_handler(runtime_url, summary):
@@ -290,6 +291,7 @@ def main():
     parser.add_argument("--rows", type=int, default=64, help="batch capacity of the circuit")
     parser.add_argument("--artifacts", type=Path, help="reuse a directory of development setup artifacts")
     parser.add_argument("--dashboard", action="store_true", help="keep the local portal open after the run")
+    parser.add_argument("--transcript", type=Path, help="write the private demonstration transcript here")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="onegov-audit-") as scratch:
         scratch = Path(scratch)
@@ -304,7 +306,7 @@ def main():
                 f"disclosed totals: {', '.join(result['disclosed']) or 'none'}."
             )
             return
-        report = demonstrate(
+        report, steps = demonstrate(
             scratch / "run",
             binary,
             args.artifacts or scratch / "artifacts",
@@ -313,6 +315,11 @@ def main():
             observe=show_portal if args.dashboard else None,
             log=lambda text: print(text, file=sys.stderr, flush=True),
         )
+    transcript = json.dumps(steps, indent=2, sort_keys=True) + "\n"
+    if args.transcript:
+        args.transcript.write_text(transcript)
+    else:
+        print(transcript, file=sys.stderr)
     raw = json.dumps(report, indent=2, sort_keys=True) + "\n"
     if args.output:
         args.output.write_text(raw)

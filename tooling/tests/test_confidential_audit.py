@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import subprocess
 import sys
@@ -677,6 +678,22 @@ def test_prover_boundary_rejects_noncanonical_and_unknown_input():
         prover.verify(CURVE, base64.b64encode(b"\x01" * 64).decode(), "AAAA", [1] * 7)
 
 
+def test_audit_api_document_is_valid_and_names_every_served_endpoint():
+    import yaml
+    from openapi_spec_validator import validate
+
+    spec = yaml.safe_load((fh.ARTIFACTS / "openapi.yaml").read_text())
+    validate(spec)
+    assert set(spec["paths"]) == {
+        "/audit/v1/status",
+        "/audit/v1/attempts",
+        "/audit/v1/attempts/{attempt}",
+        "/audit/v1/attempts/{attempt}/content",
+        "/audit/v1/attempts/{attempt}/erase",
+        "/audit/v1/epochs/{epoch}",
+    }
+
+
 # --- 6. authorized lookup, and denial across tenants and roles ------------------------------
 
 
@@ -707,6 +724,15 @@ def test_authorized_job_lookup_and_denial_across_tenant_and_role_boundaries(tmp_
                 api, path + "/content", audit.tokens["content_auditor"], {"purpose": "review"}
             )
             assert status == 200 and MESSAGE in body["request"] and body["retention_purpose"]
+            # Request and result are both readable, and both match their salted digests.
+            assert (
+                body["digests_match"] is True
+                and body["result"] == job.response["choices"][0]["message"]["content"]
+            )
+            with audit.registrar.tx() as db:
+                reference = json.loads(db.execute("SELECT content FROM attempts").fetchone()[0])
+            unsalted = hashlib.sha256(body["request"].encode()).hexdigest()
+            assert reference["request_sha256"] != unsalted and len(reference["request_sha256"]) == 64
 
             denied = [
                 call(api, path, other.tokens["auditor"]),  # another organisation's auditor
