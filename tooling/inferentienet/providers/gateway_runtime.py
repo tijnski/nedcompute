@@ -613,13 +613,22 @@ class StrictGateway:
                         else:
                             for field in ("reserved_work_units", "served_work_units", "borrowed_work_units"):
                                 shares[key][field] += entry[field]
+                degraded = rt is not None and counts.get("unknown", 0) >= rt.concurrency
+                if degraded:
+                    errors.append(
+                        dict(
+                            provider_id=sid,
+                            code="unresolved_execution_slots",
+                            message="All slots unresolved. Reservations remain protected.",
+                        )
+                    )
                 providers.append(
                     dict(
                         id=sid,
                         owner_org=org,
                         kind="organisation",
                         region="NL (demo)",
-                        status="ready" if rt else "unknown",
+                        status="degraded" if degraded else "ready" if rt else "unknown",
                         observed_at=now if rt else None,
                         execution_mode="mock",
                         model_id=None,

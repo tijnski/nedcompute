@@ -362,6 +362,10 @@ class ReceiverRuntime:
                         a.state in {"running", "unknown"} and a.backend_request.provider_id == p
                         for a in self.attempts.values()
                     ),
+                    unknown=sum(
+                        a.state == "unknown" and a.backend_request.provider_id == p
+                        for a in self.attempts.values()
+                    ),
                 )
                 for p in {a.backend_request.provider_id for a in self.attempts.values()}
             }

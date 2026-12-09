@@ -14,12 +14,13 @@ export PYTHONDONTWRITEBYTECODE=1
 export ONEGOV_DASHBOARD_BROWSER_PYTHON="$python"
 
 "$root/.venv/bin/ruff" check tooling
-"$root/.venv/bin/ruff" check --isolated --select E9,F submissions/fairshare/{demo.py,evaluation,dashboard,trust}
+"$root/.venv/bin/ruff" check --isolated --select E9,F submissions/fairshare/{demo.py,evaluation,dashboard,trust,performance,red-team}
 gitleaks git --log-opts=HEAD --redact --no-banner .
 uv pip freeze --python "$python" | sed '/^-e /d' > "$reports/audit-pins.txt"
 "$python" -m pip_audit --strict --no-deps --disable-pip -r "$reports/audit-pins.txt"
 
-"$python" -m pytest tooling/tests -q -rs --junitxml="$reports/tests.xml"
+"$python" -m pytest tooling/tests submissions/fairshare/performance submissions/fairshare/red-team/tests \
+    -q -rs --junitxml="$reports/tests.xml"
 "$python" - "$reports/tests.xml" <<'PY'
 import sys
 import xml.etree.ElementTree as ET

@@ -122,17 +122,18 @@ def test_unknown_reservations_survive_rollover_and_queued_work_expires(cluster, 
         assert after.served_by_org_tier == {}
 
 
-@pytest.mark.xfail(
-    strict=True, raises=pytest.fail.Exception, reason="RT-06: exhausted mock site reported ready"
-)
 def test_snapshot_degrades_site_when_all_slots_have_unknown_outcomes(cluster):
     adapter = cluster[ORIGIN]
     site, receiver = occupy_workers(adapter)
     snapshot = adapter.snapshot()
     row = next(p for p in snapshot["providers"] if p["id"] == site)
     assert row["in_flight_requests"] == receiver.concurrency
-    if row["status"] not in {"degraded", "unavailable"}:
-        pytest.fail(f"{site}: {row['status']} with {receiver.concurrency} unresolved execution slots")
+    assert row["status"] == "degraded"
+    assert row["capacity"]["outstanding_work_units"] == receiver.concurrency
+    assert any(
+        item["provider_id"] == site and item["code"] == "unresolved_execution_slots"
+        for item in snapshot["errors"]
+    )
 
 
 def test_completed_mock_snapshot_omits_workload_content(cluster):

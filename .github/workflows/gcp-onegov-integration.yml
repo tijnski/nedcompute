@@ -44,6 +44,27 @@ jobs:
           uv venv --python 3.14.6
           uv pip install --python .venv/bin/python -e 'tooling[dev]' -r tooling/requirements-qualification.txt
           .venv/bin/python -m playwright install chromium
+          # The JIT runner has no sudo. Extract missing distro packages into its job directory.
+          if ! deps="$(.venv/bin/python -m playwright install-deps --dry-run chromium)"; then
+            printf '%s\n' "$deps"
+            mapfile -t packages < <(printf '%s\n' "$deps" | sed -nE 's/^  ([a-z0-9][a-z0-9.+:-]*)$/\1/p')
+            test "${#packages[@]}" -gt 0
+            mkdir -p "$RUNNER_TEMP/onegov-debs" "$RUNNER_TEMP/onegov-chromium"
+            (
+              cd "$RUNNER_TEMP/onegov-debs"
+              apt-get download "${packages[@]}"
+              for package in ./*.deb; do
+                dpkg-deb -x "$package" "$RUNNER_TEMP/onegov-chromium"
+              done
+            )
+            root="$RUNNER_TEMP/onegov-chromium"
+            echo "LD_LIBRARY_PATH=$root/usr/lib/x86_64-linux-gnu" >> "$GITHUB_ENV"
+            if test -d "$root/usr/share/fonts"; then
+              printf '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig><include>/etc/fonts/fonts.conf</include><dir>%s/usr/share/fonts</dir></fontconfig>\n' \
+                "$root" > "$root/fonts.conf"
+              echo "FONTCONFIG_FILE=$root/fonts.conf" >> "$GITHUB_ENV"
+            fi
+          fi
           archive="$RUNNER_TEMP/gitleaks.tar.gz"
           curl --fail --silent --show-error --location --max-time 60 \
             https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
