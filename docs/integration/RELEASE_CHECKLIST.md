@@ -5,7 +5,7 @@
 - [x] Latest scheduler, runtime, dashboard, evaluation, canonical trust, hybrid security, government UI, performance, secure runtime and independent review tips, plus compute market and confidential audit, are integrated.
 - [x] Pull requests #5 to #12 are combined on `hackathon/release-candidate` with one blob ledger, one portal handler and one gate. [Decisions](RELEASE_CANDIDATE.md#decisions-taken-while-combining)
 - [x] Complete local qualification of the release candidate at `38257951ed12d2d911f8dace09833c444d4e3970`: exit 0; 552 Python tests and 14 gateway tests without failures/skips, 22 trust tests, byte-identical scenario replay, Go checks, dependency/secret scans, all browser and actual mock-runtime checks, independent verification of 7 audit blocks with 3 proofs, and the live selftest. The integration head before it was qualified at `711e3fe3` with 475 Python tests.
-- [ ] Independent review of the hand-made merge resolutions completed and its findings resolved.
+- [x] Independent review of the hand-made merge resolutions: no high finding; one medium and five low findings repaired with tests, four known limits recorded. [Review](RELEASE_CANDIDATE.md#independent-review-of-the-merges)
 - [ ] Release candidate adopted as `hackathon/integration`. Owner decision; nothing was pushed there.
 - [x] Portal capability discovery and market/audit navigation match the backend. Source timestamps, units, lifecycle state, runtime provenance, unavailability and retention scope are regression-tested; no snapshot schema change.
 - [x] Three separate launch profiles and their boundaries are documented. Hybrid receipts/registrar attestations and TLS are distinguished from classical outer transactions, validator votes and Groth16 proofs.

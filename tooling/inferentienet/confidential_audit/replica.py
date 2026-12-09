@@ -69,7 +69,7 @@ def pack(entries, size):
 
 
 def unpack(plain):
-    if plain[: len(MAGIC)] != MAGIC:
+    if len(plain) < len(MAGIC) + 4 or plain[: len(MAGIC)] != MAGIC:
         raise ReplicaError("replica_unreadable")
     offset = len(MAGIC) + 4
     (count,) = struct.unpack(">I", plain[len(MAGIC) : offset])

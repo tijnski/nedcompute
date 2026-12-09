@@ -27,6 +27,10 @@ class BlobPublisher:
         self.gateway, self.audit, self.org = gateway, gateway.audit, gateway.org
         self.sink, self.vault = gateway.sink, self.audit.vault
         self.registrar, self.ledger = self.audit.registrar, self.audit.pipeline.ledger
+        if self.registrar.replicating:
+            # The pipeline already publishes this chain's replicas. Two publishers would race
+            # for the same intervals with different contents.
+            raise AuditError("replica_publisher_conflict")
         self.rule = self.ledger.network.genesis["blob_ledger"]
         if self.rule["size"] != blob_ledger(self.registrar.rows)["size"]:
             raise AuditError("invalid_mvia_replica_size")

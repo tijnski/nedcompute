@@ -29,7 +29,7 @@ Later commits on those branches are not included. `git merge-base --is-ancestor 
 3. **Portal.** `make_handler` takes `live`, `compute`, `compute_token` and `inference`. Three writable routes exist, each only when its backend is mounted: the live job request, the content request of the inference-audit page, and the local compute run. Every other method and path stays read-only.
 4. **Market operator.** `Operator.enroll` accepts a key supplied by a worker (#6) and still adds a post-quantum key under a hybrid admin (#11).
 5. **Gate.** `tooling/scripts/qualify.sh` now also runs the gateway's test suite, which needs the SDK and JWT library from `submissions/fairshare/openai-audit/requirements.txt`, and the live profile's browser test and selftest.
-6. **One test changed in another workstream.** `test_validator_blobs.py` of #8 crafted a commitment that expires after ten seconds. The minimum lifetime now refuses that first, so it uses two minutes and asserts the same refusal for missing ciphertext.
+6. **Two lines changed in a test of another workstream.** `test_validator_blobs.py` of #8 crafted a commitment that expires after ten seconds. The minimum lifetime now refuses that first, so it uses two minutes and asserts the same refusal for missing ciphertext. Its chain with a retention of five seconds now states a minimum lifetime of half a second, because the default is a minute.
 
 ## One command for the portal
 
@@ -53,6 +53,30 @@ The parts are in one codebase and one portal, and they pass one gate. They are n
 3. Evidence and documents of #6 and #10 contain machine, instance and account identifiers, an SSH host alias and billing observations. See [Before publication](#before-publication).
 4. **Hosted CI does not start.** The account's payment or spending limit stops every hosted `validate` job before its first step; a re-run on 9 December at 21:14 CET ([run 48385948163](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48385948163)) was refused the same way. Only the account owner can lift that. A draft pull request for this branch starts `validate` by itself once it is lifted.
 5. **Self-hosted CI has not seen this branch.** The Google Cloud workflow runs only on a push to `hackathon/integration`, and nothing was pushed there. Its last run, on `b413677`, passed. Both workflow files now install the gateway's requirements, which the gate needs. The self-hosted job keeps its limit of 18 minutes because that bounds paid runner time; the gate itself now takes about eleven minutes on the integrator's machine against under six before, so the limit may be too tight for the combined version.
+
+## Independent review of the merges
+
+A second reviewer, who made none of the merges, compared every hunk of both sides of the three hand-resolved merges with the result at `3825795` and checked the combined tree for duplicate definitions, changed signatures and weakened rules. It read the code and ran small in-process checks; it did not run the test suite.
+
+Verdict: no high finding. One change of one side was lost, one rule was weaker than reviewed and one guard was dropped. All three are repaired:
+
+| Finding | Repair |
+|---|---|
+| **Medium.** A validator's storage refusal got a new name in the merged worker, which the pipeline's retry rule did not know. A replica was then destroyed on the first refusal instead of being offered again. | One constant, `STORAGE_UNAVAILABLE`, used by the worker and by the retry rule; a test at the pipeline. |
+| **Low.** The sidecar store could rewrite the expiry of a committed blob when called on its own; only the validator's call order prevented it. | The store refuses a committed digest itself. Tests on the store alone. |
+| **Low.** The default minimum lifetime had been relaxed for retentions under two minutes to keep a test of #8 passing, and its comment was wrong below ten seconds. That test also became sensitive to load. | The reviewed default is back. The test states its own minimum. |
+| **Low.** Nothing stopped a second replica publisher on a chain where the pipeline already publishes. | The gateway's publisher refuses to start there. |
+| **Low.** A length check of #8 in the replica reader was dropped. | Restored, with a test. |
+| **Low.** Three comments described the code before the merge. | Corrected. |
+
+Known and left as they are:
+
+- **Ed25519 half of a hybrid vote.** A verifier that pins only the Ed25519 roster of a hybrid chain accepts the Ed25519 halves of its votes as a classical certificate. Every verifier in the tree takes both rosters from the genesis, and the credit clearing refuses a hybrid audit chain, so no shipped path does this. A light client must pin both rosters.
+- **Distributed validator nodes of #6.** They compare re-signed transactions exactly, take no sidecars and do not catch a storage error per request. All of it fails closed: a hybrid genesis is refused at start. They stay a classical market profile.
+- **The gateway's publisher and the rule of #12.** A staged replica with less than the minimum lifetime left is offered every second until it expires, at most a minute. A stream that exhausts its quota of 4,096 replicas per retention period keeps retrying and holds later intervals.
+- **A block whose blob expired** before three validators stored a vote cannot be completed.
+
+The reviewer confirmed, among other things: one validator-side sidecar implementation and one `register_blob`; no duplicate definitions and no import of a missing name; hybrid votes signed and stored correctly in both branches of the lock logic, with no silent downgrade; the erasure hook called for every sequence position before the durable marks; three writable portal routes, each behind a loopback host check, with every other method answering 405; and conserved credits across escrow, job holds and worker settlement.
 
 ## Before publication
 

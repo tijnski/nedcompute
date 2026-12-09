@@ -14,11 +14,11 @@ import time
 import pytest
 from confidential_audit_support import ORG, OTHER, chat, deployment, history, toolchain, transactions
 
-from inferentienet.confidential_audit import deploy, ledger, replica
+from inferentienet.confidential_audit import deploy, ledger, pipeline, replica
 from inferentienet.confidential_audit.demo import export, verify_report
 from inferentienet.confidential_audit.journal import AuditError
 from inferentienet.confidential_audit.vault import Unavailable, VaultError
-from inferentienet.onchain_market.chain import audit_chain, clock_ms
+from inferentienet.onchain_market.chain import STORAGE_UNAVAILABLE, audit_chain, clock_ms
 from inferentienet.onchain_market.protocol import MarketRejected, digest, transaction
 
 DAY_MS = 24 * 3600 * 1000
@@ -674,3 +674,57 @@ def test_replica_format_is_labelled_bound_padded_and_fails_closed():
     with pytest.raises(replica.ReplicaError, match="replica_unreadable"):
         replica.unpack(b"other" + bytes(room - 5))
     assert replica.blob_size(64) == 64 * 8192 + 4096 <= ledger.MAX_BLOB
+
+
+@pytest.mark.parametrize("code", [STORAGE_UNAVAILABLE, "invalid_quorum", "validator_unavailable"])
+def test_a_replica_stays_sealed_when_the_validators_could_not_take_it(code):
+    """A storage refusal of a validator is temporary. The key and the bytes must survive it."""
+
+    class Registrar:
+        dropped = False
+
+        def revoke_pending(self):
+            return 0
+
+        def replica(self, epoch):
+            return {"epoch": epoch, "state": "sealed", "digest": "d" * 64, "blob_item": "b",
+                    "key_item": "k", "expires_ms": 1}  # fmt: skip
+
+        def replica_drop(self, epoch, **_):
+            self.dropped = True
+
+    class Vault:
+        def get(self, item, purpose):
+            return b"x" * 64
+
+    class Ledger:
+        def send(self, *_, **__):
+            raise MarketRejected(code)
+
+        def state(self):
+            return {"streams": {ORG: {"blob_epoch": 0}}}
+
+    line = object.__new__(pipeline.Pipeline)
+    line.org, line.registrar, line.vault, line.ledger = ORG, Registrar(), Vault(), Ledger()
+    line.replica_tries, line.replica_patience_s, line.replica_error = {}, pipeline.REPLICA_PATIENCE_S, None
+    assert line.place_replica(line.registrar.replica(0)) == "sealed"
+    assert not line.registrar.dropped
+
+
+def test_the_validator_worker_and_the_retry_rule_name_a_storage_refusal_alike():
+    assert STORAGE_UNAVAILABLE in pipeline.RETRY_REPLICA
+
+
+def test_a_plaintext_shorter_than_its_header_is_unreadable():
+    for plain in (b"", replica.MAGIC, replica.MAGIC + b"\x00\x00\x00"):
+        with pytest.raises(replica.ReplicaError, match="replica_unreadable"):
+            replica.unpack(plain)
+
+
+def test_a_chain_with_a_retention_under_a_minute_states_its_own_minimum_lifetime():
+    def minimum(**rule):
+        return ledger.blob_rules({"blob_ledger": {"size": ledger.MIN_BLOB, **rule}})["min_lifetime_ms"]
+
+    assert minimum(retention_ms=5_000) == 5_000
+    assert minimum(retention_ms=5_000, min_lifetime_ms=500) == 500
+    assert minimum(retention_ms=DAY_MS) == 60_000

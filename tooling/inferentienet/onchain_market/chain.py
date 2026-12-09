@@ -48,6 +48,8 @@ AUDIT_VERSION = "onegov-audit/v1"
 WORKER_VERSION = "onegov-market-worker/v1"
 NODE_VERSION = "onegov-market-worker-node/v1"
 DISTRIBUTED_VERSION = "onegov-market-distributed/v1"
+# What a validator answers when its own storage refused the request. Callers may try again.
+STORAGE_UNAVAILABLE = "validator_storage_unavailable"
 
 
 class Rules(NamedTuple):
@@ -57,8 +59,8 @@ class Rules(NamedTuple):
     initial_state: object
     apply: object
     expire: object
-    # Optional: ``sidecars(block)`` lists the ``{"digest", "size", "expires_ms"}`` of the blobs
-    # a validator must hold before it votes for the block.
+    # Optional: ``sidecars(block)`` lists the ``{"digest", "size", "expires_ms", "prefix"}`` of
+    # the blobs a validator must hold before it votes for the block.
     sidecars: object = None
 
 
@@ -484,7 +486,7 @@ def worker(connection, db_path, world, genesis, name, private_key, pq_seed=None)
                 except sqlite3.Error:
                     # A full disk or a value SQLite cannot bind refuses this request. The
                     # transaction was rolled back; the validator keeps serving the others.
-                    connection.send((False, "validator_storage_unavailable"))
+                    connection.send((False, STORAGE_UNAVAILABLE))
                 except (ValueError, KeyError, TypeError, ArithmeticError) as error:
                     code = str(error) if isinstance(error, MarketRejected) else "invalid_protocol_input"
                     connection.send((False, code))

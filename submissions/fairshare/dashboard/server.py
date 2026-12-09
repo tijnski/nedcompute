@@ -1,7 +1,8 @@
 """Loopback read-only snapshot viewer; no third-party runtime dependencies.
 
-Only a caller that mounts a live demonstration backend (``make_handler(..., live=...)``) adds
-the two live pages and the single writable endpoint, which accepts one synthetic job request.
+A caller that mounts a backend adds its pages and at most one writable route each: a live
+demonstration (``live=``) accepts one synthetic job request, the inference audit
+(``inference=``) one content request, the compute page (``compute=``) one local run.
 """
 import argparse
 import datetime as dt
@@ -309,7 +310,7 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                 self.send_bytes(200, body, "application/json; charset=utf-8")
 
         def live_submit(self):
-            """The only writable route: one synthetic job request, every check failing closed."""
+            """The live route: one synthetic job request, every check failing closed."""
             def refuse(status, code):
                 self.json(status, {"error": {"code": code}})
 

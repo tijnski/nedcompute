@@ -6,6 +6,7 @@ import time
 
 import pytest
 from confidential_audit_support import ORG, deployment, history
+from inferentienet.confidential_audit.journal import AuditError
 from inferentienet.confidential_audit.vault import Unavailable
 from inferentienet.onchain_market.chain import audit_chain, clock_ms
 from inferentienet.onchain_market.protocol import MarketRejected, digest
@@ -25,7 +26,8 @@ def test_replicated_full_output_expires_without_losing_chain_history(tmp_path):
         pseudonym_key=secrets.token_bytes(32),
         api_keys={key_digest(token): grant()},
     )
-    config = blob_ledger(rows=8, retention_ms=5_000)
+    # A retention this short states its own minimum lifetime; the default is a minute.
+    config = {**blob_ledger(rows=8, retention_ms=5_000), "min_lifetime_ms": 500}
     with deployment(
         tmp_path, genesis_options={"blob_ledger": config}, sink_factory=MandatorySink
     ) as d:
@@ -144,3 +146,13 @@ def test_quorum_requires_ciphertext_repairs_online_and_revokes_key_on_erasure(
         with pytest.raises(Unavailable):
             publisher.recover(published["epoch"])
         assert d.network.call(offline, "sidecar_held", published["digest"])
+
+
+def test_a_second_replica_publisher_on_one_chain_is_refused():
+    """The pipeline replicates in the default profile; the gateway's publisher must not join it."""
+    from types import SimpleNamespace
+
+    registrar = SimpleNamespace(replicating=True)
+    audit = SimpleNamespace(vault=None, registrar=registrar, pipeline=SimpleNamespace(ledger=None))
+    with pytest.raises(AuditError, match="replica_publisher_conflict"):
+        BlobPublisher(SimpleNamespace(audit=audit, org=ORG, sink=None))
