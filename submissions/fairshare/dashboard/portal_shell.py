@@ -18,6 +18,7 @@ OPTIONAL_PAGES = (
     ("compute", "/rekeninfrastructuur", "Rekeninfrastructuur"),
     ("live", "/demo", "Live demo"),
     ("explorer", "/verkenner", "Verkenner"),
+    ("inference", "/gateway", "Inference-audit"),
 )
 # The live demonstration accepts a synthetic job, so these pages are not labelled read-only.
 LIVE_PATHS = ("/demo", "/verkenner")
@@ -33,7 +34,7 @@ def header(current_path, portalconfig=None):
         )
         if available:
             pages.append((path, title))
-    if current_path == "/gateway":
+    if current_path == "/gateway" and ("/gateway", "Inference-audit") not in pages:
         pages.append(("/gateway", "Inference-audit"))
     pages.append(BASE_PAGES[-1])  # Keep the About route last, matching the main portal.
     links = "\n      ".join(

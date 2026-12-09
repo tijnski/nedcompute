@@ -233,6 +233,8 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
     config = portal_configuration(source, market, audit, live=live is not None)
     if compute is not None:
         config["capabilities"]["compute"] = {"available": True}
+    if inference is not None:
+        config["capabilities"]["inference"] = {"available": True}
     config_bytes = json.dumps(config, ensure_ascii=False).encode("utf-8")
     reports = {}
     for name, data, view in (("market", market, market_view), ("audit", audit, audit_view)):

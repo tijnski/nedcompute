@@ -19,25 +19,35 @@ import tempfile
 import threading
 import time
 import webbrowser
+from contextlib import ExitStack
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from ..catalog import DATA_DIR
 from ..confidential_audit import prover
+from .api import api_profile
 from .session import LiveSession
 
 
-def serve(session, port=0, organisation="gemeenten"):
+def serve(session, port=0, organisation="gemeenten", gateway=None):
     """Mount the session on the existing portal. Returns the server and its URL.
 
     The network pages of the portal read the live snapshot of one organisation's gateway
-    of this same session, so routing, capacity and the job path describe one system.
+    of this same session, so routing, capacity and the job path describe one system. With
+    ``gateway``, the inference-audit page of the OpenAI-compatible API is mounted as well.
     """
     dashboard = DATA_DIR.parent / "submissions" / "fairshare" / "dashboard"
     sys.path.insert(0, str(dashboard))
     from server import make_handler, runtime_endpoint  # noqa: I001
 
-    handler = make_handler("runtime", runtime_endpoint(session.urls[organisation]), live=session)
+    inference = None
+    if gateway is not None:
+        from inference_view import InferenceView
+
+        inference = InferenceView(gateway)
+    handler = make_handler(
+        "runtime", runtime_endpoint(session.urls[organisation]), live=session, inference=inference
+    )
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     return server, f"http://127.0.0.1:{server.server_port}"
 
@@ -85,6 +95,18 @@ def main():
     parser.add_argument(
         "--selftest", action="store_true", help="run one job of each path, print its timeline and exit"
     )
+    parser.add_argument(
+        "--api",
+        action="store_true",
+        help="also start the OpenAI-compatible gateway with mandatory auditing and show it in the portal",
+    )
+    parser.add_argument("--api-port", type=int, default=8088, help="loopback port of the API (default 8088)")
+    parser.add_argument(
+        "--api-credits",
+        type=int,
+        default=1000,
+        help="fictional credits the organisation puts in escrow for API requests; 0 runs without clearing",
+    )
     args = parser.parse_args()
 
     def log(text):
@@ -96,15 +118,29 @@ def main():
         scratch = Path(scratch)
         binary = Path(os.environ.get(prover.BINARY_ENV) or prover.build_binary(scratch))
         artifacts = args.artifacts or scratch / "artifacts"
-        with LiveSession(
-            scratch / "run", binary, artifacts, curve=args.curve, rows=args.rows, log=log
-        ) as session:
+        with (
+            ExitStack() as stack,
+            LiveSession(
+                scratch / "run", binary, artifacts, curve=args.curve, rows=args.rows, log=log
+            ) as session,
+        ):
             if args.selftest:
                 if not walkthrough(session, log):
                     raise SystemExit("NetCompute live selftest failed")
                 log("NetCompute live selftest passed: both job paths finished with a verified proof.")
                 return
-            server, url = serve(session, args.port)
+            gateway = None
+            if args.api:
+                gateway, base, key = stack.enter_context(
+                    api_profile(
+                        scratch / "api", binary, artifacts, port=args.api_port, log=log,
+                        escrow=args.api_credits or None,
+                    )
+                )  # fmt: skip
+                log(f"OpenAI-compatible API: {base}/v1   (inference audit: see /gateway in the portal)")
+                # A random key of this process only. It is printed once, for the SDK or tool to use.
+                log(f"  API key for this session: {key}")
+            server, url = serve(session, args.port, gateway=gateway)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             log(f"NetCompute live demo: {url}/demo   (explorer: {url}/verkenner)")

@@ -13,6 +13,12 @@ export PYTHONPATH="$root/tooling:$root"
 export PYTHONDONTWRITEBYTECODE=1
 export ONEGOV_DASHBOARD_BROWSER_PYTHON="$python"
 
+# The OpenAI-compatible gateway is tested with the official SDK and a JWT library, which are
+# pinned in its own requirements file and installed next to the qualification dependencies.
+"$python" -c 'import jwt, openai' 2>/dev/null || {
+    echo "Install submissions/fairshare/openai-audit/requirements.txt into .venv-secure first" >&2
+    exit 1
+}
 "$root/.venv-secure/bin/ruff" check tooling
 "$root/.venv-secure/bin/ruff" check --isolated --select E9,F submissions/fairshare/{demo.py,evaluation,dashboard,trust,performance,red-team,secure_runtime}
 # The confidential-audit prover is a pinned Go module. Its soundness tests run inside pytest.
@@ -33,12 +39,6 @@ skips = [case.get("name") for case in tests.iter("testcase") if case.find("skipp
 if skips:
     raise SystemExit(f"Unqualified tests skipped: {skips}")
 PY
-# The OpenAI-compatible gateway is tested with the official SDK and a JWT library, which are
-# pinned in its own requirements file and installed next to the qualification dependencies.
-"$python" -c 'import jwt, openai' 2>/dev/null || {
-    echo "Install submissions/fairshare/openai-audit/requirements.txt into .venv-secure first" >&2
-    exit 1
-}
 PYTHONPATH="$PYTHONPATH:$root/tooling/tests" "$python" -m pytest submissions/fairshare/openai-audit/tests \
     -q -rs --junitxml="$reports/gateway-tests.xml"
 "$python" - "$reports/gateway-tests.xml" <<'PY'

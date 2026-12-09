@@ -22,10 +22,44 @@ The command builds the pinned prover (Go 1.26.8 or newer on `PATH`), prepares th
 | `--port N` | Fixed loopback port |
 | `--no-browser` | Do not open a browser |
 | `--selftest` | Run one job of each path, print both timelines and exit non-zero on failure |
+| `--api` | Also start the OpenAI-compatible gateway and show its page in the same portal; see below |
+| `--api-port N` | Loopback port of the API (default 8088) |
+| `--api-credits N` | Fictional credits put in escrow for API requests (default 1000; 0 runs without clearing) |
 
 ```bash
 .venv-secure/bin/python -m inferentienet.netcompute --selftest --rows 8
 ```
+
+## With the OpenAI-compatible API in the same portal
+
+```bash
+uv pip install --python .venv-secure/bin/python -r submissions/fairshare/openai-audit/requirements.txt
+.venv-secure/bin/python -m inferentienet.netcompute --api
+```
+
+`--api` also starts the [OpenAI-compatible gateway](../openai-audit/README.md) of one organisation (`gemeenten`): every request is audited, proven in a Groth16 batch, replicated encrypted at its validators and paid from credits held in escrow. The launcher prints the API address and a random key that is valid for this process only. The portal then also shows **Inference-audit** (`/gateway`), which asks for that key.
+
+Any OpenAI-compatible client works against it. With the official SDK:
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="http://127.0.0.1:8088/v1", api_key="<printed key>")
+print(client.chat.completions.create(model="nedcompute-auto", messages=[{"role": "user", "content": "..."}]))
+```
+
+With [OpenCode](https://opencode.ai), from the directory [`opencode/`](opencode), which holds a provider configuration with tools switched off and every file permission denied:
+
+```bash
+cd submissions/fairshare/netcompute-live/opencode
+NETCOMPUTE_BASE_URL=http://127.0.0.1:8088/v1 NETCOMPUTE_API_KEY=<printed key> opencode run "..."
+```
+
+What this is and is not:
+
+- The gateway runs the **secure mock runtime only**. The answer is simulated text; no model and no provider is called. Connecting real compute to it is not part of this launcher.
+- The API has **its own ledgers**: an audit ledger, and a market ledger on which credits are cleared from audit invoices. They are not the two ledgers of the live session, and the explorer page shows only those of the live session. The portal shows two job paths side by side.
+- A provider is paid only when a cohort of at least five requests exists, so a single request shows a reservation and the state `awaiting_provider_cohort`.
+- The gateway accepts text messages of at most 24 KiB and at most 256 output tokens, and no tools. A coding tool that needs tools or a long context will be refused.
 
 ## What a visitor does
 

@@ -32,7 +32,7 @@ export PYTHONPATH="$PWD/tooling:$PWD"
 .venv-secure/bin/python -m inferentienet.netcompute
 ~~~
 
-All of it is synthetic and local: a fixed prompt, mock inference, fictional credits and a development trusted setup. [What it shows, its limits and its options](submissions/fairshare/netcompute-live/README.md)
+All of it is synthetic and local: a fixed prompt, mock inference, fictional credits and a development trusted setup. With `--api` the same command also starts the OpenAI-compatible gateway and shows its inference-audit page in the same portal, so that an SDK or OpenCode request can be followed next to the live demo. [What it shows, its limits and its options](submissions/fairshare/netcompute-live/README.md)
 
 ## Additional demo profiles
 

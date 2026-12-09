@@ -31,6 +31,10 @@ Later commits on those branches are not included. `git merge-base --is-ancestor 
 5. **Gate.** `tooling/scripts/qualify.sh` now also runs the gateway's test suite, which needs the SDK and JWT library from `submissions/fairshare/openai-audit/requirements.txt`, and the live profile's browser test and selftest.
 6. **One test changed in another workstream.** `test_validator_blobs.py` of #8 crafted a commitment that expires after ten seconds. The minimum lifetime now refuses that first, so it uses two minutes and asserts the same refusal for missing ciphertext.
 
+## One command for the portal
+
+`python -m inferentienet.netcompute --api` starts the live session and the OpenAI-compatible gateway in one process and mounts both in one portal: Live demo, Verkenner and Inference-audit, next to the network pages. The API listens on its own loopback port. `tooling/tests/test_netcompute_unified.py` covers it. The physical compute page of #6 and the Vast.ai page of #10 keep their own launchers, because they need hardware and operator configuration.
+
 ## What is still separate
 
 The parts are in one codebase and one portal, and they pass one gate. They are not one job path:
