@@ -285,8 +285,8 @@ class MandatorySink(AuditSink):
 
         source, input_hash = self.open(row, "request")
         result, output_hash = self.open(row, "result")
-        native = result["provider_response"] if result else {}
-        usage = metering(native) if row["state"] == "completed" else {"source": "unknown"}
+        native = result["provider_response"] if result and row["state"] == "completed" else {}
+        usage = metering(native)
         context = source["context"]
         # The encrypted registrar can later compute and prove accounting charges from these
         # counters. Financial reservation and settlement are separate from audit accounting.
@@ -300,7 +300,7 @@ class MandatorySink(AuditSink):
             "model_version": None,
             "compute_provider": result["provider"] if result else None,
             "execution_location": result["provider"] if result else None,  # logical catalogue site
-            "policy_version": gateway.policy_version,
+            "policy_version": source["routing_policy_version"],
             "routing": route or {},
             "request_timestamp": vault.info(row["request"]).first_persisted_at,
             "completion_timestamp": row["observed"],
