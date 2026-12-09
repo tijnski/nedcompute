@@ -1,0 +1,1125 @@
+{
+  "capacity_scale_seconds": 0.25,
+  "probe_cap_per_row": 6,
+  "results": {
+    "drukke-dag": {
+      "demand_sha256": "b91f682b58c00d76373dc27c43662fe1eecbb4c0fb7d68c2556d111b8bab57c8",
+      "modes": {
+        "coordinated_fair_share": {
+          "available_milli_rwu": 48375,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 120,
+              "deferred": 36,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 100,
+              "deferred": 53,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 64,
+              "deferred": 82,
+              "offered": 146,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 24,
+              "deferred": 138,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 308,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 3,
+            "deferred": 309,
+            "offered": 617,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 1000,
+            "p95": 2000,
+            "p99": 2000
+          },
+          "reserved_milli_rwu": 43514,
+          "synthetic_escrow_total": null
+        },
+        "credit_market": {
+          "available_milli_rwu": 48375,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 120,
+              "deferred": 36,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 98,
+              "deferred": 55,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 64,
+              "deferred": 82,
+              "offered": 146,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 21,
+              "deferred": 141,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 303,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 3,
+            "deferred": 314,
+            "offered": 617,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 1000,
+            "p95": 2000,
+            "p99": 2000
+          },
+          "reserved_milli_rwu": 43401,
+          "synthetic_escrow_total": 16122
+        },
+        "local_only": {
+          "available_milli_rwu": 48375,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 42,
+              "deferred": 63,
+              "offered": 156,
+              "rejected": 51
+            },
+            "ministerie": {
+              "assigned": 33,
+              "deferred": 120,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 60,
+              "deferred": 83,
+              "offered": 146,
+              "rejected": 3
+            },
+            "uitvoering": {
+              "assigned": 43,
+              "deferred": 119,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 178,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 3,
+            "deferred": 385,
+            "offered": 617,
+            "policy_violations": 0,
+            "rejected": 54
+          },
+          "estimated_delay_ms": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "reserved_milli_rwu": 16441,
+          "synthetic_escrow_total": null
+        },
+        "naive": {
+          "available_milli_rwu": 48375,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 156,
+              "deferred": 0,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 153,
+              "deferred": 0,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 146,
+              "deferred": 0,
+              "offered": 146,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 162,
+              "deferred": 0,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 617,
+            "critical_assigned_within_objective": 3,
+            "critical_offered": 3,
+            "deferred": 0,
+            "offered": 617,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 208694,
+            "p95": 2130576,
+            "p99": 2626840
+          },
+          "reserved_milli_rwu": 109510,
+          "synthetic_escrow_total": null
+        }
+      }
+    },
+    "handhaving": {
+      "demand_sha256": "b91f682b58c00d76373dc27c43662fe1eecbb4c0fb7d68c2556d111b8bab57c8",
+      "modes": {
+        "coordinated_fair_share": {
+          "available_milli_rwu": 50250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 120,
+              "deferred": 36,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 96,
+              "deferred": 57,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 68,
+              "deferred": 78,
+              "offered": 146,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 27,
+              "deferred": 135,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 311,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 3,
+            "deferred": 306,
+            "offered": 617,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 1000,
+            "p95": 2000,
+            "p99": 2000
+          },
+          "reserved_milli_rwu": 45200,
+          "synthetic_escrow_total": null
+        },
+        "credit_market": {
+          "available_milli_rwu": 50250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 120,
+              "deferred": 36,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 96,
+              "deferred": 57,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 68,
+              "deferred": 78,
+              "offered": 146,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 24,
+              "deferred": 138,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 308,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 3,
+            "deferred": 309,
+            "offered": 617,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 1000,
+            "p95": 2000,
+            "p99": 2000
+          },
+          "reserved_milli_rwu": 45098,
+          "synthetic_escrow_total": 16481
+        },
+        "local_only": {
+          "available_milli_rwu": 50250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 42,
+              "deferred": 63,
+              "offered": 156,
+              "rejected": 51
+            },
+            "ministerie": {
+              "assigned": 33,
+              "deferred": 120,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 60,
+              "deferred": 83,
+              "offered": 146,
+              "rejected": 3
+            },
+            "uitvoering": {
+              "assigned": 54,
+              "deferred": 108,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 189,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 3,
+            "deferred": 374,
+            "offered": 617,
+            "policy_violations": 0,
+            "rejected": 54
+          },
+          "estimated_delay_ms": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "reserved_milli_rwu": 18114,
+          "synthetic_escrow_total": null
+        },
+        "naive": {
+          "available_milli_rwu": 50250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 156,
+              "deferred": 0,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 153,
+              "deferred": 0,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 146,
+              "deferred": 0,
+              "offered": 146,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 162,
+              "deferred": 0,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 617,
+            "critical_assigned_within_objective": 3,
+            "critical_offered": 3,
+            "deferred": 0,
+            "offered": 617,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 172820,
+            "p95": 1893216,
+            "p99": 2099088
+          },
+          "reserved_milli_rwu": 109486,
+          "synthetic_escrow_total": null
+        }
+      }
+    },
+    "netcongestie": {
+      "demand_sha256": "b91f682b58c00d76373dc27c43662fe1eecbb4c0fb7d68c2556d111b8bab57c8",
+      "modes": {
+        "coordinated_fair_share": {
+          "available_milli_rwu": 48375,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 120,
+              "deferred": 36,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 100,
+              "deferred": 53,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 64,
+              "deferred": 80,
+              "offered": 144,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 24,
+              "deferred": 138,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 308,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 1,
+            "deferred": 307,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 1000,
+            "p95": 2000,
+            "p99": 2000
+          },
+          "reserved_milli_rwu": 43510,
+          "synthetic_escrow_total": null
+        },
+        "credit_market": {
+          "available_milli_rwu": 48375,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 120,
+              "deferred": 36,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 98,
+              "deferred": 55,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 64,
+              "deferred": 80,
+              "offered": 144,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 21,
+              "deferred": 141,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 303,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 1,
+            "deferred": 312,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 1000,
+            "p95": 2000,
+            "p99": 2000
+          },
+          "reserved_milli_rwu": 43398,
+          "synthetic_escrow_total": 16122
+        },
+        "local_only": {
+          "available_milli_rwu": 48375,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 42,
+              "deferred": 63,
+              "offered": 156,
+              "rejected": 51
+            },
+            "ministerie": {
+              "assigned": 33,
+              "deferred": 120,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 60,
+              "deferred": 83,
+              "offered": 144,
+              "rejected": 1
+            },
+            "uitvoering": {
+              "assigned": 43,
+              "deferred": 119,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 178,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 1,
+            "deferred": 385,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 52
+          },
+          "estimated_delay_ms": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "reserved_milli_rwu": 16432,
+          "synthetic_escrow_total": null
+        },
+        "naive": {
+          "available_milli_rwu": 48375,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 156,
+              "deferred": 0,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 153,
+              "deferred": 0,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 144,
+              "deferred": 0,
+              "offered": 144,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 162,
+              "deferred": 0,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 615,
+            "critical_assigned_within_objective": 1,
+            "critical_offered": 1,
+            "deferred": 0,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 203080,
+            "p95": 2130576,
+            "p99": 2626840
+          },
+          "reserved_milli_rwu": 107518,
+          "synthetic_escrow_total": null
+        }
+      }
+    },
+    "piek-uitvoering": {
+      "demand_sha256": "b91f682b58c00d76373dc27c43662fe1eecbb4c0fb7d68c2556d111b8bab57c8",
+      "modes": {
+        "coordinated_fair_share": {
+          "available_milli_rwu": 50250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 120,
+              "deferred": 36,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 96,
+              "deferred": 57,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 68,
+              "deferred": 76,
+              "offered": 144,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 27,
+              "deferred": 135,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 311,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 1,
+            "deferred": 304,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 1000,
+            "p95": 2000,
+            "p99": 2000
+          },
+          "reserved_milli_rwu": 45205,
+          "synthetic_escrow_total": null
+        },
+        "credit_market": {
+          "available_milli_rwu": 50250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 120,
+              "deferred": 36,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 96,
+              "deferred": 57,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 68,
+              "deferred": 76,
+              "offered": 144,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 24,
+              "deferred": 138,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 308,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 1,
+            "deferred": 307,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 1000,
+            "p95": 2000,
+            "p99": 2000
+          },
+          "reserved_milli_rwu": 45102,
+          "synthetic_escrow_total": 16481
+        },
+        "local_only": {
+          "available_milli_rwu": 50250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 42,
+              "deferred": 63,
+              "offered": 156,
+              "rejected": 51
+            },
+            "ministerie": {
+              "assigned": 33,
+              "deferred": 120,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 60,
+              "deferred": 83,
+              "offered": 144,
+              "rejected": 1
+            },
+            "uitvoering": {
+              "assigned": 54,
+              "deferred": 108,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 189,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 1,
+            "deferred": 374,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 52
+          },
+          "estimated_delay_ms": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "reserved_milli_rwu": 18126,
+          "synthetic_escrow_total": null
+        },
+        "naive": {
+          "available_milli_rwu": 50250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 156,
+              "deferred": 0,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 153,
+              "deferred": 0,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 144,
+              "deferred": 0,
+              "offered": 144,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 162,
+              "deferred": 0,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 615,
+            "critical_assigned_within_objective": 1,
+            "critical_offered": 1,
+            "deferred": 0,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 163720,
+            "p95": 1893533,
+            "p99": 2099088
+          },
+          "reserved_milli_rwu": 107542,
+          "synthetic_escrow_total": null
+        }
+      }
+    },
+    "storing-ministerie": {
+      "demand_sha256": "b91f682b58c00d76373dc27c43662fe1eecbb4c0fb7d68c2556d111b8bab57c8",
+      "modes": {
+        "coordinated_fair_share": {
+          "available_milli_rwu": 47250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 114,
+              "deferred": 42,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 84,
+              "deferred": 69,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 68,
+              "deferred": 76,
+              "offered": 144,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 25,
+              "deferred": 137,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 291,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 1,
+            "deferred": 324,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 1000,
+            "p95": 2000,
+            "p99": 2000
+          },
+          "reserved_milli_rwu": 42470,
+          "synthetic_escrow_total": null
+        },
+        "credit_market": {
+          "available_milli_rwu": 47250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 112,
+              "deferred": 44,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 84,
+              "deferred": 69,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 68,
+              "deferred": 76,
+              "offered": 144,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 24,
+              "deferred": 138,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 288,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 1,
+            "deferred": 327,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 1000,
+            "p95": 2000,
+            "p99": 2000
+          },
+          "reserved_milli_rwu": 42426,
+          "synthetic_escrow_total": 15833
+        },
+        "local_only": {
+          "available_milli_rwu": 47250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 42,
+              "deferred": 63,
+              "offered": 156,
+              "rejected": 51
+            },
+            "ministerie": {
+              "assigned": 11,
+              "deferred": 142,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 60,
+              "deferred": 83,
+              "offered": 144,
+              "rejected": 1
+            },
+            "uitvoering": {
+              "assigned": 54,
+              "deferred": 108,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 167,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 1,
+            "deferred": 396,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 52
+          },
+          "estimated_delay_ms": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "reserved_milli_rwu": 15416,
+          "synthetic_escrow_total": null
+        },
+        "naive": {
+          "available_milli_rwu": 47250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 156,
+              "deferred": 0,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 153,
+              "deferred": 0,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 144,
+              "deferred": 0,
+              "offered": 144,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 162,
+              "deferred": 0,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 615,
+            "critical_assigned_within_objective": 1,
+            "critical_offered": 1,
+            "deferred": 0,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 187760,
+            "p95": 2472144,
+            "p99": 2771200
+          },
+          "reserved_milli_rwu": 107518,
+          "synthetic_escrow_total": null
+        }
+      }
+    },
+    "werkdag": {
+      "demand_sha256": "b91f682b58c00d76373dc27c43662fe1eecbb4c0fb7d68c2556d111b8bab57c8",
+      "modes": {
+        "coordinated_fair_share": {
+          "available_milli_rwu": 50250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 120,
+              "deferred": 36,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 96,
+              "deferred": 57,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 68,
+              "deferred": 76,
+              "offered": 144,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 27,
+              "deferred": 135,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 311,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 1,
+            "deferred": 304,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 1000,
+            "p95": 2000,
+            "p99": 2000
+          },
+          "reserved_milli_rwu": 45200,
+          "synthetic_escrow_total": null
+        },
+        "credit_market": {
+          "available_milli_rwu": 50250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 120,
+              "deferred": 36,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 96,
+              "deferred": 57,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 68,
+              "deferred": 76,
+              "offered": 144,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 24,
+              "deferred": 138,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 308,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 1,
+            "deferred": 307,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 1000,
+            "p95": 2000,
+            "p99": 2000
+          },
+          "reserved_milli_rwu": 45098,
+          "synthetic_escrow_total": 16481
+        },
+        "local_only": {
+          "available_milli_rwu": 50250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 42,
+              "deferred": 63,
+              "offered": 156,
+              "rejected": 51
+            },
+            "ministerie": {
+              "assigned": 33,
+              "deferred": 120,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 60,
+              "deferred": 83,
+              "offered": 144,
+              "rejected": 1
+            },
+            "uitvoering": {
+              "assigned": 54,
+              "deferred": 108,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 189,
+            "critical_assigned_within_objective": 0,
+            "critical_offered": 1,
+            "deferred": 374,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 52
+          },
+          "estimated_delay_ms": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "reserved_milli_rwu": 18114,
+          "synthetic_escrow_total": null
+        },
+        "naive": {
+          "available_milli_rwu": 50250,
+          "by_org": {
+            "gemeenten": {
+              "assigned": 156,
+              "deferred": 0,
+              "offered": 156,
+              "rejected": 0
+            },
+            "ministerie": {
+              "assigned": 153,
+              "deferred": 0,
+              "offered": 153,
+              "rejected": 0
+            },
+            "provincie": {
+              "assigned": 144,
+              "deferred": 0,
+              "offered": 144,
+              "rejected": 0
+            },
+            "uitvoering": {
+              "assigned": 162,
+              "deferred": 0,
+              "offered": 162,
+              "rejected": 0
+            }
+          },
+          "counts": {
+            "assigned": 615,
+            "critical_assigned_within_objective": 1,
+            "critical_offered": 1,
+            "deferred": 0,
+            "offered": 615,
+            "policy_violations": 0,
+            "rejected": 0
+          },
+          "estimated_delay_ms": {
+            "p50": 163720,
+            "p95": 1893216,
+            "p99": 2099088
+          },
+          "reserved_milli_rwu": 107518,
+          "synthetic_escrow_total": null
+        }
+      }
+    }
+  },
+  "scenario_catalogue_sha256": "3ff603e81680af93457342a9a45180b7160583726abd8e3d22abdb5c44b17b90",
+  "scope": "simulated_sampled_placement_and_escrow_no_execution",
+  "selected_slots": [
+    38,
+    42,
+    70
+  ],
+  "source_requests_per_probe": 120,
+  "world_commitment": "2b48c097d8e64dbb646836a1aecd027454efe862fca02971c37cce7b42b0a49a"
+}

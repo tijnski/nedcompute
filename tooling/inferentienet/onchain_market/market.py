@@ -161,6 +161,7 @@ def pick(state, world, demand, now):
         "borrowed": check.borrowed,
         "model_id": decision.model,
         "reason": world.network.relation(demand["org"], site),
+        "estimated_delay_ms": round(decision.est_delay_s * 1000),
     }
 
 

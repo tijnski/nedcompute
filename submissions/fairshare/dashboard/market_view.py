@@ -16,6 +16,7 @@ def summary(result):
                 "class",
                 "tier",
                 "site",
+                "eligible",
                 "reason",
                 "state",
                 "escrow",
@@ -87,6 +88,7 @@ def page(data):
                 item["org"],
                 item["class"],
                 item["site"],
+                ", ".join(item["eligible"]),
                 item["escrow"],
                 item["cost"],
             )

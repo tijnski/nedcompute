@@ -127,7 +127,13 @@ components:
           type: array
           items:
             type: object
-            required: [job, org, class, tier, site, reason, state, escrow, cost]
+            required: [job, org, class, tier, site, eligible, reason, state, escrow, cost]
+            properties:
+              eligible:
+                type: array
+                items:
+                  type: string
+                uniqueItems: true
         height:
           type: integer
           minimum: 1
