@@ -81,6 +81,8 @@ def run_tls_demo(openssl: str = "openssl") -> dict:
             )
             counts = re.search(r"SSL handshake has read (\d+) bytes and written (\d+) bytes", output)
             group_name = next((v for v in negotiated.groups() if v), None) if negotiated else None
+            if group_name == "<NULL>":
+                group_name = None
             completed = result.returncode == 0 and group_name is not None
             return {
                 "exit_code": result.returncode,
