@@ -79,6 +79,7 @@ def page(data):
             "Organisatie",
             "Dataklasse",
             "Bestemming",
+            "Geschikt aanbod",
             "Gereserveerd",
             "Kosten",
         ),
