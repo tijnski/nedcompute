@@ -64,8 +64,11 @@ The opt-in physical worker profile connects private Ollama and OpenAI-compatible
 Install Gitleaks and either a local Chrome browser or the matching Playwright Chromium with `.venv-secure/bin/python -m playwright install chromium`. On Linux, Chromium also needs its system libraries. Ensure `openssl`, `uv`, `gitleaks` and the required `go` are on `PATH`. The advisory audit needs network access.
 
 ~~~sh
+uv pip install --python .venv-secure/bin/python -r submissions/fairshare/openai-audit/requirements.txt
 tooling/scripts/qualify.sh
 ~~~
+
+The first line installs the official SDK and the JWT library with which the OpenAI-compatible gateway is tested; the gate stops if they are missing.
 
 The command prints the executable Git revision and report directory. It runs static checks and dependency and Git history scans, requires every Python test to run, checks the dashboard in Chromium, regenerates and replays the scenarios, and exercises the integrated demonstrations. Read [integration evidence](docs/integration/EVIDENCE_INDEX.md) for the applicable exact-head results. Results recorded on the original market or audit branch apply to those revisions; they do not establish that a later combined commit passed.
 
