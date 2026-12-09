@@ -109,6 +109,8 @@ class Registrar:
         self.max_batch_delay_s, self.proof_margin_s = max_batch_delay_s, proof_margin_s
         # No adjustment path is available unless an authorization verifier is configured.
         self.authorize_adjustment = authorize_adjustment
+        # Set by a pipeline whose chain has the blob ledger: intervals then wait for their replica.
+        self.replicating = False
         directory = Path(directory)
         directory.mkdir(mode=0o700, exist_ok=True)
         self.path = directory / "audit.db"
@@ -771,12 +773,15 @@ class Registrar:
         registration or a result that arrives afterwards cannot bring anything back.
         """
         now = self.clock()
+        # An earlier erasure whose replica keys could not be destroyed is finished first, so
+        # that repeating a request that failed completes it.
+        pending = self.revoke_pending()
         with self.tx() as db:
             row = db.execute(
                 "SELECT grp, state, seq, deadline, content FROM attempts WHERE attempt=?", (attempt,)
             ).fetchone()
             if row is None:
-                return 0
+                return pending
             group, state, seq, deadline, content = row
             if state != "registered":
                 if seq is None:
@@ -830,10 +835,12 @@ class Registrar:
             )
             # Per-interval counts and times of expired intervals are not kept either. Only the
             # latest interval stays, because the cursor continues from it.
+            # On a chain that replicates, an interval also stays until its replica is decided.
+            decided = int(db.execute("SELECT value FROM meta WHERE name='replica_cursor'").fetchone()[0])
             db.execute(
                 "DELETE FROM intervals WHERE state=? AND epoch < (SELECT MAX(epoch) FROM intervals) "
-                "AND (deadline IS NULL OR deadline<=?)",
-                (FINAL, now),
+                "AND (deadline IS NULL OR deadline<=?) AND (? OR epoch<=?)",
+                (FINAL, now, not self.replicating, decided),
             )
             db.execute("DELETE FROM access_log WHERE at<=?", (now - MAX_RETENTION_S,))
             expired = db.execute(
@@ -843,10 +850,8 @@ class Registrar:
                 self.count(db, "private_rows_purged", removed)
         # A replica row never outlives its key: the key is destroyed before the row is dropped,
         # so no later erasure can miss it.
-        for epoch, key_item, blob_item in expired:
-            items = [item for item in (key_item, blob_item) if item]
-            if items:
-                self.vault.request_erasure(item_ids=items, reason="replica_expired")
+        for epoch, _, _ in expired:
+            self.replica_forget(epoch, reason="replica_expired")
             with self.tx() as db:
                 db.execute("DELETE FROM replicas WHERE epoch=?", (epoch,))
         return removed
@@ -939,17 +944,29 @@ class Registrar:
 
     def replica_drop(self, epoch, *, state="skipped"):
         """Give up on one replica: destroy its key and any blob kept for placing, then mark it."""
-        row = self.replica(epoch)
-        if row is None:
+        if self.replica(epoch) is None:
             return
-        items = [item for item in (row["key_item"], row["blob_item"]) if item]
-        if items:
-            self.vault.request_erasure(item_ids=items, reason="replica_dropped")
+        self.replica_forget(epoch, reason="replica_dropped")
         with self.tx() as db:
             db.execute(
                 "UPDATE replicas SET state=?, key_item=NULL, blob_item=NULL WHERE epoch=?", (state, epoch)
             )
             self.count(db, "replicas_" + state)
+
+    def replica_groups(self, epoch):
+        """The vault groups of one replica: its key, and the sealed bytes kept for placing."""
+        return (
+            idempotency("replica", self.org, str(epoch)),
+            idempotency("replica-blob", self.org, str(epoch)),
+        )
+
+    def replica_forget(self, epoch, *, reason="erasure_requested", key=True):
+        """Destroy what the vault holds for a replica, by group, so that no unreferenced copy stays."""
+        key_group, blob_group = self.replica_groups(epoch)
+        erased = self.vault.request_erasure(group=blob_group, reason=reason)
+        if key:
+            erased += self.vault.request_erasure(group=key_group, reason=reason)
+        return erased
 
     def revoke_pending(self):
         """Destroy the key of every replica that covers an erased sequence position.
@@ -967,10 +984,7 @@ class Registrar:
             ).fetchall()
         if not marked:
             return 0
-        revoked = 0
-        for _, key_item, blob_item in rows:
-            items = [item for item in (key_item, blob_item) if item]
-            revoked += self.vault.request_erasure(item_ids=items)
+        revoked = sum(self.replica_forget(epoch) for epoch, _, _ in rows)
         with self.tx() as db:
             for epoch, _, _ in rows:
                 db.execute(

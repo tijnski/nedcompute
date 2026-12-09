@@ -404,11 +404,8 @@ class Validator:
             ).fetchone()
             if old:
                 require(read_json(old[0]) == block, "already_voted_for_different_block")
-                # The vote said this validator holds the blobs. It is repeated only while it does.
-                require(
-                    all(self.holds(item["digest"]) for item in self.required_sidecars(block)),
-                    "sidecar_unavailable",
-                )
+                # The stored vote stands, also after the blob it attested has expired: a block
+                # that a quorum voted for must stay completable.
                 return old[1] if self.pq_key is None else read_json(old[1])
             require(abs(clock_ms() - header["time_ms"]) <= 5_000, "vote_clock_outside_bound")
             self.validate(block)
@@ -605,14 +602,17 @@ class Network:
             require(self.call(name, "head") == tips[latest], "replica_tip_mismatch")
         return latest
 
-    def repair_sidecars(self):
-        """Give every validator the unexpired sidecars it lacks, from one that holds them.
+    def repair_sidecars(self, limit=4):
+        """Give validators unexpired sidecars they lack, from one that holds them, a few per call.
 
         Like every use of the sequencer connection, callers serialize it with their client lock.
+        The limit keeps a validator that returns after a long absence from occupying that lock.
         """
         repaired = 0
         for name in self.nodes:
             for item in self.call(name, "sidecar_status")["missing"]:
+                if repaired >= limit:
+                    return repaired
                 for holder in self.nodes:
                     if holder == name:
                         continue

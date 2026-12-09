@@ -263,8 +263,8 @@ def test_market_ledger_capacity_is_refused_before_it_is_exceeded(session, monkey
 def consistent(session):
     """State, explorer and both certified histories, taken while no block was added in between.
 
-    The scheduler adds blocks on its own (a disclosure), so a snapshot is retried until all
-    three views show the same heights.
+    The scheduler adds blocks on its own (a disclosure, a replica), so a snapshot is retried
+    until all three views show the same heights.
     """
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:

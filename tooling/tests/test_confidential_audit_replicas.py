@@ -327,7 +327,7 @@ def test_a_revocation_that_fails_is_finished_before_any_replica_is_read_or_place
         erase, failures = audit.vault.request_erasure, []
 
         def failing(**scope):
-            if scope.get("item_ids") == [key_item] and not failures:
+            if scope.get("group") == audit.registrar.replica_groups(0)[0] and not failures:
                 failures.append(scope)
                 raise VaultError("evidence_vault_unavailable")
             return erase(**scope)
@@ -336,13 +336,15 @@ def test_a_revocation_that_fails_is_finished_before_any_replica_is_read_or_place
         with pytest.raises(VaultError):
             audit.registrar.erase(job.attempt)
         assert failures and audit.registrar.replica(0)["state"] == "replicated"  # the key is still there
-        # The erasure is remembered. Reading the replica finishes it first and then finds nothing.
-        with pytest.raises(AuditError, match="replica_unavailable_or_expired"):
-            audit.pipeline.recover(0)
+        assert audit.vault.get(key_item, purpose="replication")
+        # The erasure is remembered. Repeating the request finishes it, although the attempt
+        # itself is already gone from the journal.
+        assert audit.registrar.erase(job.attempt) >= 1
         assert audit.registrar.replica(0)["state"] == "revoked"
         with pytest.raises(Unavailable):
             audit.vault.get(key_item, purpose="replica_recovery")
-        # Repeating the request is harmless, and nothing of the attempt is left in the journal.
+        with pytest.raises(AuditError, match="replica_unavailable_or_expired"):
+            audit.pipeline.recover(0)
         assert audit.registrar.erase(job.attempt) == 0
         assert audit.service.detail(job.attempt) == [] and audit.pipeline.tick()["error"] is None
 
@@ -425,32 +427,63 @@ def test_a_failed_round_is_completed_with_the_same_bytes_and_never_blocks_provin
         assert d.audits[OTHER].pipeline.drain()["error"] is None and stream(d, OTHER)["epoch"] == 1
 
 
-def test_a_lost_acknowledgement_and_a_restart_do_not_destroy_or_repeat_a_replica(tmp_path, monkeypatch):
+def test_a_lost_acknowledgement_a_crash_and_silent_validators_do_not_destroy_or_repeat_a_replica(
+    tmp_path, monkeypatch
+):
     with replicated(tmp_path / "run") as d:
         audit = d.audits[ORG]
-        send, lost = audit.pipeline.ledger.send, []
+        send, failure = audit.pipeline.ledger.send, [MarketRejected("validator_timeout")]
 
-        def acknowledgement_lost(actor, kind, payload, sidecars=None):
+        def committed_then(actor, kind, payload, sidecars=None):
             result = send(actor, kind, payload, sidecars)
-            if kind == "blob" and not lost:
-                lost.append(payload)
-                raise MarketRejected("validator_timeout")
+            if kind == "blob" and failure:
+                raise failure.pop()
             return result
 
-        monkeypatch.setattr(audit.pipeline.ledger, "send", acknowledgement_lost)
+        monkeypatch.setattr(audit.pipeline.ledger, "send", committed_then)
+        # 1. The block is certified and the acknowledgement is lost. The ledger is asked and
+        #    the replica is known to be placed, in the same pass.
         work(d)
         assert audit.pipeline.drain()["error"] is None
-        row = audit.registrar.replica(0)
-        assert row["state"] == "sealed" and stream(d)["blob_epoch"] == 1  # committed, not yet known here
-        # A restart in this state: new pipeline objects over the same durable state.
+        assert audit.registrar.replica(0)["state"] == "replicated" and len(transactions(d, "blob")) == 1
+
+        # 2. The same, and no validator can be asked. Nothing is concluded and nothing destroyed.
+        failure.append(MarketRejected("validator_timeout"))
+        asked = audit.pipeline.ledger.asked
+        monkeypatch.setattr(audit.pipeline.ledger, "asked", lambda digest: (0, 4))
+        work(d)
+        assert audit.pipeline.drain()["error"] is None
+        row = audit.registrar.replica(1)
+        assert (
+            row["state"] == "sealed" and audit.pipeline.status()["replica_error"] == "validator_unavailable"
+        )
+        assert audit.vault.get(row["key_item"], purpose="replication")
+        monkeypatch.setattr(audit.pipeline.ledger, "asked", asked)
+        assert "replica_replicated" in audit.pipeline.tick()["stages"]
+        assert len(audit.pipeline.recover(1)) == 1
+
+        # 3. The process dies right after the block is certified. A restart finds the replica
+        #    sealed, asks the ledger and neither repeats nor drops it.
+        failure.append(RuntimeError("process stopped here"))
+        work(d)
+        with pytest.raises(RuntimeError):
+            audit.pipeline.drain()
+        sealed = audit.registrar.replica(2)
+        assert sealed["state"] == "sealed" and stream(d)["blob_epoch"] == 3
         again = deploy.install(
             d.state, d.world, d.directory / "audit", d.network, d.keys, d.signers, d.worker, d.manifest,
             clock=d.clock,
         )[ORG]  # fmt: skip
         assert "replica_replicated" in again.pipeline.tick()["stages"]
-        after = again.registrar.replica(0)
-        assert after["state"] == "replicated" and after["digest"] == row["digest"]
-        assert len(transactions(d, "blob")) == 1 and len(again.pipeline.recover(0)) == 1
+        after = again.registrar.replica(2)
+        assert after["state"] == "replicated" and after["digest"] == sealed["digest"]
+        assert len(transactions(d, "blob")) == 3 and len(again.pipeline.recover(2)) == 1
+        # No sealed copy is left in the vault once the validators hold the bytes.
+        for epoch in range(3):
+            assert again.vault.items(again.registrar.replica_groups(epoch)[1]) == [] or all(
+                item.state != "retained"
+                for item in again.vault.items(again.registrar.replica_groups(epoch)[1])
+            )
 
 
 def test_chain_retention_shorter_than_the_records_destroys_the_key_with_the_replica_row(tmp_path):
@@ -498,6 +531,9 @@ def test_on_a_fixed_cadence_every_interval_gets_a_replica_whether_or_not_it_held
         assert state["blobs"] == state["blob_epoch"] == state["epoch"] == len(commitments) >= 3
         assert {item["size"] for item in commitments} == {d.genesis["blob_ledger"]["size"]}
         assert all(item["expires_ms"] % HOUR_MS == 0 for item in commitments)
+        # The expiry follows from the time of sealing alone: consecutive intervals share it,
+        # with or without work, apart from the turn of an hour.
+        assert len({item["expires_ms"] for item in commitments}) <= 2
         sizes = [len(audit.pipeline.recover(item["epoch"])) for item in commitments]
         assert sum(sizes) == 2 and sizes.count(0) >= 2
 
@@ -540,6 +576,7 @@ def test_an_interval_that_cannot_be_replicated_is_reported_and_does_not_hold_up_
             return entries(interval)
 
         monkeypatch.setattr(audit.registrar, "replica_entries", unreadable)
+        audit.pipeline.replica_patience_s = 0  # give up at the first failure
         for _ in range(2):
             work(d)
             assert audit.pipeline.drain()["error"] is None
@@ -561,13 +598,43 @@ def test_an_interval_that_cannot_be_replicated_is_reported_and_does_not_hold_up_
         monkeypatch.setattr(audit.pipeline.ledger, "send", never)
         work(d)
         assert audit.pipeline.drain()["error"] is None
-        key_item = audit.registrar.replica(0)["key_item"]
-        for _ in range(12):
+        row = audit.registrar.replica(0)
+        key_item = row["key_item"]
+        # Offered again with growing pauses while there is patience left ...
+        assert row["state"] == "sealed" and audit.pipeline.status()["replica_error"] == "validator_timeout"
+        assert audit.pipeline.unavailable() is None
+        # ... and given up when it runs out, with the key and the kept bytes destroyed.
+        audit.pipeline.replica_patience_s = 0
+        audit.pipeline.replica_tries.clear()
+        for _ in range(3):
             assert audit.pipeline.tick()["error"] is None
         assert audit.registrar.replica(0)["state"] == "skipped"
         assert audit.pipeline.status()["replica_error"] == "replica_not_placed"
         with pytest.raises(Unavailable):
             audit.vault.get(key_item, purpose="replica_recovery")
+        assert all(
+            item.state != "retained" for item in audit.vault.items(audit.registrar.replica_groups(0)[1])
+        )
+
+    # A store that fails once is asked again; the interval is replicated, not given up.
+    with replicated(tmp_path / "transient") as d:
+        audit = d.audits[ORG]
+        entries, failed = audit.registrar.replica_entries, []
+
+        def once(interval):
+            if not failed:
+                failed.append(interval)
+                raise VaultError("evidence_vault_unavailable")
+            return entries(interval)
+
+        monkeypatch.setattr(audit.registrar, "replica_entries", once)
+        work(d)
+        result = audit.pipeline.drain()
+        assert result["error"] is None and "replica_waiting" in result["stages"]
+        assert audit.registrar.replica(0) is None
+        assert audit.pipeline.status()["replica_error"].startswith("replica_record_unreadable")
+        assert "replica_replicated" in audit.pipeline.tick()["stages"]
+        assert len(audit.pipeline.recover(0)) == 1 and audit.pipeline.status()["replica_error"] is None
 
 
 def test_replica_format_is_labelled_bound_padded_and_fails_closed():
