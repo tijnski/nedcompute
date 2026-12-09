@@ -358,3 +358,45 @@ def test_real_portal_shows_settled_receipt_and_private_account(tmp_path):
         expect(page.locator("#job")).to_contain_text("Hybride ontvangstbewijs geregistreerd")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         chromium.close()
+
+
+def test_validator_prepared_lock_survives_restart(tmp_path):
+    from inferentienet.onchain_market.chain import Validator
+
+    market = Market()
+    keys = {org: Ed25519PrivateKey.generate() for org in market.genesis["allocations"]}
+    market.genesis["validators"] = {
+        name: key.public_key().public_bytes_raw().hex() for name, key in keys.items()
+    }
+    node = next(iter(keys))
+    path = tmp_path / "validator.db"
+    replica = Validator(path, market.world, market.genesis, node, keys[node])
+    stamp = max(clock_ms(), replica.head()[2] + 1)
+    first = replica.propose([], stamp)
+    alternative = replica.propose([], stamp + 1)
+    vote = replica.prepare(first)
+    replica.close()
+    replica = Validator(path, market.world, market.genesis, node, keys[node])
+    try:
+        assert replica.prepare(first) == vote
+        with pytest.raises(MarketRejected, match="already_voted_for_different_block"):
+            replica.prepare(alternative)
+        with pytest.raises(MarketRejected, match="invalid_quorum"):
+            replica.commit(first, {node: vote})
+        assert replica.head()[0] == 0
+    finally:
+        replica.close()
+
+
+def test_automatic_waits_for_a_cheaper_signed_offer():
+    market = Market()
+    worker = market.employee("gemeenten", "a")
+    soon = market.now + 3_000
+    market.advance(market.offer(capacity=1000), market.offer("uvo-rc1", start=soon, capacity=1000))
+    name, intent = market.bid(worker, priority="automatic", expires=market.now + 600_000)
+    market.advance(intent)
+    assert market.state["jobs"][name]["reason"] == "waiting_for_lower_cost_signed_offer"
+    market.advance(time_ms=soon)
+    job = market.state["jobs"][name]
+    assert job["tier"] == "laag" and job["site"] == "uvo-rc1"
+    assert job["max_spend"] == 100

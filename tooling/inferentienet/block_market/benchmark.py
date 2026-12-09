@@ -11,7 +11,7 @@ from collections import Counter
 from pathlib import Path
 
 from ..httpjson import request_json
-from ..onchain_market.chain import audit_chain
+from ..onchain_market.chain import audit_chain, clock_ms
 from ..onchain_market.demo import SYNTHETIC_MESSAGES
 from ..onchain_market.evaluate import percentile
 from ..onchain_market.market import accounting_units
@@ -172,10 +172,13 @@ def run(directory, duration):
                     {
                         **offer,
                         "version": offer["version"] + 1,
+                        "start": clock_ms(),
                         "status": "unavailable",
                     },
                 )
-            assert seq.wait(tag)[0] == "certified"
+            offer_status, _ = seq.wait(tag)
+            if offer_status != "certified":
+                raise RuntimeError(f"offer transition failed: {offer_status}, sequencer={seq.view['status']}")
             measure("contested_6_per_second_with_provider_and_validator_outage", 1, 6)
             with seq.lock:
                 offer = seq.state["offers"]["gem-shared"]
@@ -185,10 +188,13 @@ def run(directory, duration):
                     {
                         **offer,
                         "version": offer["version"] + 1,
+                        "start": clock_ms(),
                         "status": "available",
                     },
                 )
-            assert seq.wait(tag)[0] == "certified"
+            offer_status, _ = seq.wait(tag)
+            if offer_status != "certified":
+                raise RuntimeError(f"offer transition failed: {offer_status}, sequencer={seq.view['status']}")
         measure("recovery_and_drain", 1, 0)
         with seq.lock:
             node = seq.network.synchronize()

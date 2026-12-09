@@ -104,6 +104,8 @@ class Sequencer:
         cursor = self.db.execute("SELECT height FROM cursor WHERE id=1").fetchone()[0]
         require(tip >= cursor, "certified_history_missing")
         records = self.network.call(node, "history", cursor) if tip > cursor else []
+        certified_state = self.network.state() if tip else self.state
+        view = dict(self.view)
         with self.db:
             for record in records:
                 block = record["block"]
@@ -113,30 +115,28 @@ class Sequencer:
                         "UPDATE outbox SET status='certified', height=? WHERE id=?",
                         (height, digest(tx)),
                     )
-                self.view.update(
-                    height=height,
-                    as_of_ms=block["header"]["time_ms"],
-                    interval_ms=block["header"]["time_ms"] - self.view["as_of_ms"]
-                    if self.view.get("as_of_ms") is not None
-                    else None,
-                    tx_count=len(block["transactions"]),
-                    votes=len(record["votes"]),
-                    block_hash=digest(block["header"]),
-                )
-            if tip:
-                # Read and verify the certified state even after process restart.
-                self.state = self.network.state()
-                if not records:
-                    (latest,) = self.network.call(node, "history", tip - 1)
-                    self.view.update(
-                        height=tip,
-                        as_of_ms=latest["block"]["header"]["time_ms"],
-                        votes=len(latest["votes"]),
-                        block_hash=digest(latest["block"]["header"]),
-                    )
+                self.record_tip(view, record)
+            if tip and not records and view["height"] != tip:
+                recent = self.network.call(node, "history", max(0, tip - 2))
+                for record in recent:
+                    self.record_tip(view, record)
             self.db.execute("UPDATE cursor SET height=? WHERE id=1", (tip,))
-        self.view["status"] = "ready"
+        self.state = certified_state
+        self.view = {**view, "status": "ready"}
         self.changed.notify_all()
+
+    @staticmethod
+    def record_tip(view, record):
+        header = record["block"]["header"]
+        previous = view.get("as_of_ms")
+        view.update(
+            height=header["height"],
+            as_of_ms=header["time_ms"],
+            interval_ms=header["time_ms"] - previous if previous is not None else None,
+            tx_count=header["tx_count"],
+            votes=len(record["votes"]),
+            block_hash=digest(header),
+        )
 
     def select(self, now):
         shadow = deepcopy(self.state)
@@ -176,8 +176,9 @@ class Sequencer:
         selected = pending[0]["transactions"] if pending else self.select(timestamp)
         start = time.monotonic_ns()
         self.network.finalize(selected, timestamp)
-        self.view["finality_ms"] = (time.monotonic_ns() - start) / 1_000_000
+        finality = (time.monotonic_ns() - start) / 1_000_000
         self.refresh()
+        self.view["finality_ms"] = finality
 
     def run(self):
         interval = self.interval_ms * 1_000_000

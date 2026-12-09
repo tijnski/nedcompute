@@ -78,17 +78,18 @@ def budget(state, account, now):
         month = spent.get("period_used", 0) if spent.get("period") == now // state["period"] else 0
         day = spent.get("day_used", 0) if spent.get("day") == now // legacy.DAY else 0
         commitments = pending[ancestor] + reserved[ancestor]
-        limits.append(
-            min(cap["per_request"], cap["limit"] - month - commitments, cap["daily"] - day - commitments)
-        )
+        limits.append(min(cap["limit"] - month - commitments, cap["daily"] - day - commitments))
     own = state["spent"].get(account, {})
+    remaining = max(0, min(state["balances"][lineage[-1]], *limits))
+    per_request = min(state["accounts"][ancestor]["per_request"] for ancestor in lineage)
     return {
         "allocation": state["accounts"][account]["limit"],
-        "per_request": state["accounts"][account]["per_request"],
+        "per_request": per_request,
         "pending": pending[account],
         "reserved": reserved[account],
         "used": own.get("period_used", 0) if own.get("period") == now // state["period"] else 0,
-        "spendable": max(0, min(state["balances"][lineage[-1]], *limits)),
+        "spendable": min(per_request, remaining),
+        "remaining_spendable": remaining,
         "period_ms": state["period"],
         "period_end_ms": (now // state["period"] + 1) * state["period"],
     }
@@ -181,24 +182,15 @@ def offer(state, world, actor, args, now):
     active = [job for job in state["jobs"].values() if job.get("site") == site.id and job["state"] in HOLDING]
     # Renew or pause a provider without erasing any execution liability. An
     # unavailable offer cancels only pre-dispatch reservations.
-    if args["status"] == "available":
-        require(
-            not active
-            or not any(
-                args[key] != current[key]
-                for key in args
-                if key
-                not in {
-                    "version",
-                    "start",
-                    "expires",
-                    "status",
-                }
-            ),
-            "offer_change_requires_draining",
-        )
-        require(not active or start <= now, "active_offer_cannot_be_future")
-    else:
+    require(
+        not active
+        or not any(
+            args[key] != current[key] for key in args if key not in {"version", "start", "expires", "status"}
+        ),
+        "offer_change_requires_draining",
+    )
+    require(not active or start <= now, "active_offer_cannot_be_future")
+    if args["status"] == "unavailable":
         for job in active:
             if job["state"] == "RESERVED":
                 release(state, job, "CANCELLED", now)

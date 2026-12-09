@@ -2,6 +2,9 @@
 
 from typing import NamedTuple
 
+import yaml
+
+from ..catalog import DATA_DIR
 from ..onchain_market.protocol import MAX_AMOUNT, digest, integer, require
 
 VERSION = "onegov-block-market/v2"
@@ -15,12 +18,24 @@ class Service(NamedTuple):
     runtime_tier: str
 
 
-SERVICES = {
-    "batch": Service("Batch", 28_800_000, 25, "batch"),
-    "laag": Service("Laag", 900_000, 60, "batch"),
-    "interactief": Service("Normaal", 60_000, 100, "interactief"),
-    "kritiek": Service("Spoed", 5_000, 150, "kritiek"),
-}
+def load_services():
+    raw = yaml.safe_load((DATA_DIR / "block-market-policy.yaml").read_text(encoding="utf-8"))
+    require(
+        raw["version"] == VERSION and raw["tariff"] == TARIFF and raw["multiplier_denominator"] == 100,
+        "unsupported_service_policy",
+    )
+    require(raw["services"].keys() == {"batch", "laag", "interactief", "kritiek"}, "invalid_service_policy")
+    services = {}
+    for tier, fields in raw["services"].items():
+        service = Service(**fields)
+        integer(service.objective_ms, 1, 28_800_000)
+        integer(service.multiplier, 1, 150)
+        require(service.runtime_tier in {"batch", "interactief", "kritiek"}, "invalid_runtime_tier")
+        services[tier] = service
+    return services
+
+
+SERVICES = load_services()
 ALIASES = {
     "low": "laag",
     "normaal": "interactief",

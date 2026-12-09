@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from threading import Event, Thread
 from types import SimpleNamespace
 
+from ..confidential_audit.vault import VaultError
 from ..onchain_market.chain import clock_ms
 from ..onchain_market.demo import SYNTHETIC_MESSAGES
 from ..onchain_market.protocol import MarketRejected, canonical, digest, integer, read_json, require
@@ -48,10 +49,12 @@ class MarketService:
             CREATE TABLE IF NOT EXISTS requests (
                 id TEXT PRIMARY KEY, actor TEXT, idem TEXT, fingerprint TEXT,
                 body TEXT, bid TEXT, deadline INTEGER, dispatch TEXT, claimed INTEGER DEFAULT 0,
-                settlement TEXT, result TEXT, failure TEXT, outcome BLOB,
+                settlement TEXT, result TEXT, failure TEXT, outcome BLOB, intake_ms INTEGER,
                 UNIQUE (actor, idem)
             );
         """)
+        if "intake_ms" not in {row[1] for row in self.seq.db.execute("PRAGMA table_info(requests)")}:
+            self.seq.db.execute("ALTER TABLE requests ADD COLUMN intake_ms INTEGER")
 
     def __enter__(self):
         self.executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="market-execution")
@@ -211,8 +214,8 @@ class MarketService:
                 },
             )
             self.seq.db.execute(
-                "INSERT INTO requests(id,actor,idem,fingerprint,body,bid,deadline) VALUES(?,?,?,?,?,?,?)",
-                (handle, profile.actor, idem, fingerprint, item.item_id, bid, payload["expires"]),
+                "INSERT INTO requests(id,actor,idem,fingerprint,body,bid,deadline,intake_ms) VALUES(?,?,?,?,?,?,?,?)",
+                (handle, profile.actor, idem, fingerprint, item.item_id, bid, payload["expires"], now),
             )
             return handle
 
@@ -235,7 +238,7 @@ class MarketService:
                 if time.monotonic() >= maintenance:
                     self.maintain()
                     maintenance = time.monotonic() + 30
-            except (OSError, sqlite3.Error):
+            except (OSError, sqlite3.Error, VaultError):
                 with self.seq.changed:
                     self.seq.view["execution_bridge"] = "unavailable"
                     self.seq.changed.notify_all()
@@ -292,7 +295,7 @@ class MarketService:
                     if self.seq.view["status"] == "ready" and clock_ms() < deadline:
                         tag = self.seq.enqueue(actor, "dispatch", {"job": name})
                         self.seq.db.execute("UPDATE requests SET dispatch=? WHERE id=?", (tag, handle))
-                elif status == "DISPATCHED" and not claimed:
+                elif status == "DISPATCHED" and not claimed and self.seq.view["status"] == "ready":
                     # Durable fence before the worker gets the prompt. Recovery
                     # never repeats a claimed execution after a possible crash.
                     self.seq.db.execute("UPDATE requests SET claimed=1 WHERE id=?", (handle,))
@@ -402,14 +405,14 @@ class MarketService:
         with self.seq.lock:
             row = self.seq.db.execute(
                 """
-                SELECT b.status, b.tx, r.result, r.outcome, r.failure, s.height
+                SELECT b.status, b.tx, r.result, r.outcome, r.failure, s.height, r.intake_ms
                 FROM requests r JOIN outbox b ON b.id=r.bid LEFT JOIN outbox s ON s.id=r.settlement
                 WHERE r.id=? AND r.actor=?
             """,
                 (handle, profile.actor),
             ).fetchone()
             require(row, "job_not_found")
-            bid_status, raw, result, archived, failure, receipt_height = row
+            bid_status, raw, result, archived, failure, receipt_height, intake_ms = row
             name = read_json(raw)["payload"]["job"]
             job = read_json(archived) if archived else self.seq.state["jobs"].get(name)
             if job is None or bid_status != "certified":
@@ -443,7 +446,9 @@ class MarketService:
                 )
                 if key in job
             }
-            view.update(id=handle, job_id=name, classification=job["class"], failure=failure)
+            view.update(
+                id=handle, job_id=name, classification=job["class"], failure=failure, intake_ms=intake_ms
+            )
             if result and job["state"] in {"DISPATCHED", "UNKNOWN", "DISPUTED"}:
                 view["execution_stage"] = "completed_waiting_for_receipt"
             if job["state"] == "SETTLED":

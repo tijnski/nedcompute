@@ -51,13 +51,11 @@ def rules(genesis):
     transactions and votes can never be replayed on a market chain or vice versa.
     """
     version = genesis.get("version")
-    from ..block_market.policy import VERSION as BLOCK_MARKET_VERSION
-
-    require(version in (VERSION, AUDIT_VERSION, BLOCK_MARKET_VERSION), "unsupported_ledger_profile")
-    if version == BLOCK_MARKET_VERSION:
+    if version == "onegov-block-market/v2":
         from ..block_market import state
 
         return Rules(version, state.initial_state, state.apply, state.expire, state.clear)
+    require(version in (VERSION, AUDIT_VERSION), "unsupported_ledger_profile")
     if version == AUDIT_VERSION:
         from ..confidential_audit import ledger
 
