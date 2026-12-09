@@ -1,5 +1,7 @@
 # Evidence matrix for jury and technical review
 
+The entries below describe Agent 4’s historical evaluator baseline. See the [combined integration evidence index](../integration/EVIDENCE_INDEX.md) for current claims and reproduction.
+
 Authoritative criteria: [Dutch challenge brief](../../resources/OneGov3_Challenge_Brief_Overheid_Inferentie_Netwerk.pdf), checked against [CHALLENGE.md](../../CHALLENGE.md) and [starter criterion IDs](../judging-criteria.md). IDs are navigation aids, not a scoring API. Status describes evidence on this branch, not the jury's judgement. Code revision B = `a8696101ffeba74c7d691ece448dc39360c573f3` (inherited code, team baseline); E = `80ee24b789155c30e5b6216ab25bdc68afb38303` (executed evaluator). The linked evidence files are committed **after** their executed revisions; discover their containing evidence commit via git log on their path. The current docs are proposals and never proof of deployment. No combined run exists.
 
 | Criterion | Implementation/design | Status | Control and existing evidence | Executed code |

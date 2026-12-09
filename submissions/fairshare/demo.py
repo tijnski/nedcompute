@@ -38,7 +38,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-only", action="store_true", help="exit after the demo's checks")
     parser.add_argument(
-        "--evaluation-dir", type=Path, default=ROOT / "evidence/integration/1a9ed44/scenarios"
+        "--evaluation-dir", type=Path, default=ROOT / "evidence/integration/aef7b9a/scenarios"
     )
     args = parser.parse_args()
     sys.path.insert(0, str(HERE / "dashboard"))

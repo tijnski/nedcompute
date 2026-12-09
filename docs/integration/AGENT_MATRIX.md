@@ -17,4 +17,4 @@ Remote branch inventory fetched 9 December 2026. A short commit identifies a rev
 | 11 · Economics and sustainability | No dedicated ref found | — | Fictional tariff and settlement examples from Agents 4/5. Physical energy, GPU utilisation and savings remain unmeasured. |
 | 12 · Governance and compliance | No dedicated ref found | — | Agent 4 pilot covenant/SLA and decision rights integrated. Roles and classification remain proposals for participant approval. |
 | 13 · Jury and AI Techscan | No dedicated ref found | — | Official criterion mapping in [evidence index](EVIDENCE_INDEX.md). Independent scoring and review remain open. |
-| 14 · Demonstration and presentation | No dedicated implementation ref found | — | Canonical demo and pitch draft integrated. Private third-party slide reference `a65647e` stays on its private branch. |
+| 14 · Demonstration and presentation | No dedicated implementation ref found | — | Canonical demo and six-slide PDF prepared for review. Private third-party slide reference `a65647e` stays on its private branch. |

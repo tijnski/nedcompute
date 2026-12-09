@@ -1,6 +1,6 @@
 # Three-minute jury demonstration
 
-Start the [canonical offline demo](../../README.md#quickstart) before the pitch. Keep the printed dashboard URL and the saved [native comparison](../../evidence/integration/1a9ed44/scenarios/comparison.json) available. Use ordinary browser zoom and select **Drukke dag** in the comparison. The dashboard identifies mock runtime and saved simulation evidence separately.
+Start the [canonical offline demo](../../README.md#quickstart) before the pitch. Keep the printed dashboard URL and the saved [native comparison](../../evidence/integration/aef7b9a/scenarios/comparison.json) available. Use ordinary browser zoom and select **Drukke dag** in the comparison. The dashboard identifies mock runtime and saved simulation evidence separately.
 
 | Time | Show | Say |
 |---|---|---|
@@ -20,6 +20,6 @@ Het voorstel is een tijdelijk samenwerkingsconvenant met toetredingsafspraken en
 
 Alle demonstratieverzoeken, capaciteiten en tarieven zijn fictief. De simulaties tonen meetbare verschillen in tijdige afhandeling. Op de drukke dag levert fair-share minder tijdig behandeld referentiewerk op dan de twee basisvarianten. Live GreenPT-generatie, productie-identiteiten en juridische toestemming staan open. [Criteriabewijs](../integration/EVIDENCE_INDEX.md)
 
-## Deck draft
+## Pitch deck
 
-Use six slides for an original deck: the allocation problem; local control and receiving policy; mock routing and recovery; busy-day results with denominator; covenant and settlement; conditions for a bounded pilot. The challenge permits up to ten slides. The public source link, approved deck and Alkemio entry are release gates.
+The [six-slide Dutch PDF](JURY_PITCH.pdf) is prepared for rehearsal and owner review. Its evidence links point to the current integration branch. Confirm those links resolve for the jury before submitting the deck through Alkemio.
