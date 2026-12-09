@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Computemarkt · NetCompute</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/market.css">
+  <script defer src="/market.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Naar hoofdinhoud</a>
+  <header class="masthead">
+    <div class="phase"><div class="wrap"><strong class="phase-tag">Prototype</strong>
+      <span>OneGov · Besloten proefomgeving met synthetische aanvragen</span>
+    </div></div>
+    <div class="wrap masthead-inner"><div class="brand"><div class="brand-text">
+      <span class="brand-name">NetCompute <span class="brand-product">Inferentienetwerk</span></span>
+      <span class="brand-payoff">Gedeelde rekenkracht, eigen zeggenschap</span>
+    </div></div></div>
+    <nav class="navigation" aria-label="Hoofdnavigatie"><div class="wrap nav-inner">
+      <a href="/markt" aria-current="page">Computemarkt</a>
+      <a href="#aanvraag">Aanvraag</a><a href="#blokken">Blokregister</a>
+    </div></nav>
+  </header>
+  <main id="main">
+    <div class="band page-head">
+      <div class="wrap page-head-inner">
+        <div><h1>Computemarkt</h1><p class="lead">
+          Dien een oefenaanvraag in en volg de toewijzing, uitvoering en verrekening.
+        </p></div>
+        <form class="market-form" id="login">
+          <label for="credential">Toegangssleutel</label>
+          <input id="credential" type="password" required autocomplete="off">
+          <button class="button" type="submit">Verbind account</button>
+          <p id="connection" role="status">Aanmelden voor actuele gegevens</p>
+        </form>
+      </div>
+    </div>
+    <section class="section wrap" id="aanvraag">
+      <div class="market-grid">
+        <div><h2>Nieuwe aanvraag</h2>
+          <p class="note">De tijden zijn servicestreefwaarden. Beschikbaarheid bepaalt of een toewijzing mogelijk is.</p>
+          <form id="request" class="market-form">
+            <label for="priority">Prioriteit</label>
+            <select id="priority" disabled>
+              <option value="batch">Batch · binnen 8 uur · 0,25×</option>
+              <option value="laag">Laag · binnen 15 minuten · 0,60×</option>
+              <option value="interactief" selected>Normaal · binnen 1 minuut · 1×</option>
+              <option value="kritiek">Spoed · binnen 5 seconden · 1,50×</option>
+              <option value="automatic">Automatisch · beschikbare en toegestane prioriteit</option>
+            </select>
+            <label for="credits">Maximale uitgave in credits</label>
+            <input id="credits" type="number" min="1" value="60" required disabled>
+            <label for="deadline">Uiterlijk gereed over (minuten, optioneel)</label>
+            <input id="deadline" type="number" min="0.05" step="any" disabled>
+            <div class="market-actions">
+              <button id="estimate" class="button quiet" type="button" disabled>Bereken schatting</button>
+              <button id="send" class="button" type="submit" disabled>Dien aanvraag in</button>
+            </div>
+            <p id="estimate-result" role="status">Classificatie vanuit het verbonden account.</p>
+          </form>
+        </div>
+        <aside class="source" aria-labelledby="account-title">
+          <h2 id="account-title">Mijn credits</h2>
+          <dl id="account" class="market-metrics"><dt>Status</dt><dd>Niet beschikbaar</dd></dl>
+        </aside>
+      </div>
+      <div class="market-progress">
+        <h2>Voortgang aanvraag</h2>
+        <ol id="progress" aria-label="Aanvraagstappen">
+          <li>Ingediend</li><li>In wachtrij</li><li>Toegewezen</li><li>Uitvoering</li>
+          <li>Ontvangstbewijs</li><li>Verrekening</li><li>Audit</li>
+        </ol>
+        <p id="job-note" role="status">Er is nog geen aanvraag geselecteerd.</p>
+        <dl id="job" class="market-metrics"></dl>
+      </div>
+    </section>
+    <section id="blokken" class="section band">
+      <div class="wrap">
+        <h2>Gecertificeerd blokregister</h2>
+        <p id="market-status" class="note">Actuele blokgegevens zijn niet beschikbaar.</p>
+        <div class="market-grid market-observations">
+          <div>
+            <h3>Blokken en verrekening</h3>
+            <dl class="market-metrics" id="ledger"></dl>
+          </div>
+          <div>
+            <h3>Aangeboden capaciteit</h3><ul id="providers" class="market-records"></ul>
+            <h3>Recente gecertificeerde transacties</h3><ul id="transactions" class="market-records"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer"><div class="wrap footer-inner">
+    <p>NetCompute · OneGov-prototype</p><a href="#main">Naar hoofdinhoud</a>
+  </div></footer>
+</body>
+</html>

@@ -1,0 +1,283 @@
+{
+  "commit_sha": "b38fbc8be1a1e2e177bb3cb7a81fbef76715c50a",
+  "hardware": "Mac15,6",
+  "ledger_totals": {
+    "credits": 355,
+    "expired": 0,
+    "settled": 200
+  },
+  "openssl": "OpenSSL 3.5.10 1 Dec 2026",
+  "outcome": {
+    "allocation_wait_ms": {
+      "p50": 0,
+      "p95": 9498,
+      "p99": 17501
+    },
+    "by_org_requested_tier": {
+      "gemeenten/automatic": {
+        "credits": 10,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "gemeenten/batch": {
+        "credits": 10,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "gemeenten/interactief": {
+        "credits": 20,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "gemeenten/laag": {
+        "credits": 30,
+        "offered_milli_rwu": 540,
+        "on_time_milli_rwu": 540
+      },
+      "ministerie/automatic": {
+        "credits": 10,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "ministerie/batch": {
+        "credits": 10,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "ministerie/interactief": {
+        "credits": 30,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "ministerie/kritiek": {
+        "credits": 40,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "ministerie/laag": {
+        "credits": 20,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "provincie/automatic": {
+        "credits": 15,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "provincie/batch": {
+        "credits": 15,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "provincie/interactief": {
+        "credits": 35,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "provincie/laag": {
+        "credits": 40,
+        "offered_milli_rwu": 540,
+        "on_time_milli_rwu": 540
+      },
+      "uitvoering/automatic": {
+        "credits": 10,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "uitvoering/batch": {
+        "credits": 10,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "uitvoering/interactief": {
+        "credits": 20,
+        "offered_milli_rwu": 270,
+        "on_time_milli_rwu": 270
+      },
+      "uitvoering/laag": {
+        "credits": 30,
+        "offered_milli_rwu": 540,
+        "on_time_milli_rwu": 540
+      }
+    },
+    "inference_completion_ms": {
+      "p50": 597,
+      "p95": 10178,
+      "p99": 18474
+    },
+    "offered_original_milli_rwu": 5400,
+    "on_time_original_milli_rwu": 5400,
+    "physical_gpu_utilisation": null,
+    "primary_metric": 1.0,
+    "provider_settlement": {
+      "gem-shared": {
+        "completed": 25,
+        "credits": 25
+      },
+      "min-rc1": {
+        "completed": 50,
+        "credits": 110
+      },
+      "prov-dc1": {
+        "completed": 50,
+        "credits": 105
+      },
+      "uvo-rc1": {
+        "completed": 75,
+        "credits": 115
+      }
+    },
+    "states": {
+      "SETTLED": 200
+    },
+    "ttft_ms": null
+  },
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "profile": "onegov-block-market/v2",
+  "python": "3.15.2",
+  "replay_and_independent_state_match": true,
+  "scope": "single_host_secure_mock_runtime_and_four_local_validator_processes",
+  "stages": [
+    {
+      "allocations": 0,
+      "allocations_per_second": 0.0,
+      "block_interval_ms": {
+        "p50": 499,
+        "p95": 531,
+        "p99": 542
+      },
+      "blocks": 40,
+      "blocks_by_vote_count": {
+        "4": 40
+      },
+      "compacted_terminal_jobs": 0,
+      "finality_ms": {
+        "p50": 14.69675,
+        "p95": 49.494833,
+        "p99": 62.268958
+      },
+      "intervals": 39,
+      "intervals_within_475_525ms": 33,
+      "maximum_interval_ms": 542,
+      "peak_pending": 0,
+      "requests_offered": 0,
+      "seconds": 20.057,
+      "stage": "idle",
+      "state_bytes_peak": 28370,
+      "state_bytes_start": 26796,
+      "transactions": 4,
+      "transactions_per_second": 0.199
+    },
+    {
+      "allocations": 80,
+      "allocations_per_second": 1.999,
+      "block_interval_ms": {
+        "p50": 500,
+        "p95": 543,
+        "p99": 606
+      },
+      "blocks": 80,
+      "blocks_by_vote_count": {
+        "4": 80
+      },
+      "compacted_terminal_jobs": 13,
+      "finality_ms": {
+        "p50": 41.111834,
+        "p95": 109.115958,
+        "p99": 236.463
+      },
+      "intervals": 79,
+      "intervals_within_475_525ms": 71,
+      "maximum_interval_ms": 606,
+      "peak_pending": 0,
+      "requests_offered": 80,
+      "seconds": 40.01,
+      "stage": "mixed_2_per_second",
+      "state_bytes_peak": 133711,
+      "state_bytes_start": 28370,
+      "transactions": 237,
+      "transactions_per_second": 5.923
+    },
+    {
+      "allocations": 105,
+      "allocations_per_second": 5.238,
+      "block_interval_ms": {
+        "p50": 501,
+        "p95": 518,
+        "p99": 528
+      },
+      "blocks": 40,
+      "blocks_by_vote_count": {
+        "3": 40
+      },
+      "compacted_terminal_jobs": 54,
+      "finality_ms": {
+        "p50": 65.758334,
+        "p95": 197.511875,
+        "p99": 432.891584
+      },
+      "intervals": 39,
+      "intervals_within_475_525ms": 37,
+      "maximum_interval_ms": 528,
+      "peak_pending": 15,
+      "requests_offered": 120,
+      "seconds": 20.047,
+      "stage": "contested_6_per_second_with_provider_and_validator_outage",
+      "state_bytes_peak": 242266,
+      "state_bytes_start": 132701,
+      "transactions": 322,
+      "transactions_per_second": 16.062
+    },
+    {
+      "allocations": 11,
+      "allocations_per_second": 0.549,
+      "block_interval_ms": {
+        "p50": 500,
+        "p95": 512,
+        "p99": 546
+      },
+      "blocks": 40,
+      "blocks_by_vote_count": {
+        "4": 40
+      },
+      "compacted_terminal_jobs": 116,
+      "finality_ms": {
+        "p50": 57.043125,
+        "p95": 102.934667,
+        "p99": 144.061917
+      },
+      "intervals": 39,
+      "intervals_within_475_525ms": 36,
+      "maximum_interval_ms": 546,
+      "peak_pending": 11,
+      "requests_offered": 0,
+      "seconds": 20.02,
+      "stage": "recovery_and_drain",
+      "state_bytes_peak": 243473,
+      "state_bytes_start": 243270,
+      "transactions": 33,
+      "transactions_per_second": 1.648
+    }
+  ],
+  "storage_bytes_end": 35603859,
+  "storage_bytes_start": 6502056,
+  "target_interval_ms": 500,
+  "validator_resources": {
+    "gemeenten": {
+      "cpu_ms": 2396,
+      "peak_rss_bytes": 51625984
+    },
+    "ministerie": {
+      "cpu_ms": 3579,
+      "peak_rss_bytes": 51888128
+    },
+    "provincie": {
+      "cpu_ms": 977,
+      "peak_rss_bytes": 55754752
+    },
+    "uitvoering": {
+      "cpu_ms": 2471,
+      "peak_rss_bytes": 51904512
+    }
+  }
+}

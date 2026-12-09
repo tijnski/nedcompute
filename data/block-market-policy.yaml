@@ -1,0 +1,26 @@
+# The legacy simulator and v1 chains continue to use policy.yaml.
+# Signed v2 genesis commits to the normalized integer configuration below.
+version: onegov-block-market/v2
+tariff: pay-as-ask/v2
+multiplier_denominator: 100
+services:
+  batch:
+    label: Batch
+    objective_ms: 28800000
+    multiplier: 25
+    runtime_tier: batch
+  laag:
+    label: Laag
+    objective_ms: 900000
+    multiplier: 60
+    runtime_tier: batch
+  interactief:
+    label: Normaal
+    objective_ms: 60000
+    multiplier: 100
+    runtime_tier: interactief
+  kritiek:
+    label: Spoed
+    objective_ms: 5000
+    multiplier: 150
+    runtime_tier: kritiek

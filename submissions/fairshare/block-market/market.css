@@ -1,0 +1,25 @@
+.market-grid { display:grid; grid-template-columns:minmax(0, 7fr) minmax(0, 5fr); gap:var(--s7); align-items:start }
+.market-form { display:grid; gap:.65rem; max-width:32rem }
+.market-form label { font-weight:700; color:var(--navy) }
+.market-form input,.market-form select {
+  min-height:2.75rem; min-width:0; border:1px solid var(--navy);
+  border-radius:2px; padding:.45rem .65rem; font:inherit; color:var(--ink); background:var(--white)
+}
+.market-form .button { justify-self:start }
+.market-actions { display:flex; flex-wrap:wrap; gap:.75rem; margin-top:.5rem }
+#request { margin-top:1rem }
+.market-progress, .market-observations { margin-top:2rem }
+.market-progress ol { display:flex; flex-wrap:wrap; gap:.45rem .75rem; margin-block:1rem }
+.market-progress li { padding:.28rem .65rem; border:1px solid var(--line); color:var(--navy) }
+.market-progress li[data-done=true] { border-color:var(--good); color:var(--good); font-weight:700 }
+.market-metrics { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); margin-top:.65rem }
+.market-metrics dt,.market-metrics dd {
+  padding:.45rem .5rem; border-bottom:1px solid var(--line); overflow-wrap:anywhere
+}
+.market-metrics dd { font-weight:700; text-align:right }
+.market-records { margin-block:.65rem 1.5rem }
+.market-records li { padding:.45rem 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+@media (max-width:48rem) {
+  .market-grid,.page-head-inner { grid-template-columns:1fr; gap:1.75rem }
+  .source { padding:1rem }
+}

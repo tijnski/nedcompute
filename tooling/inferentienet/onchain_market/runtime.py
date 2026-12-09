@@ -13,7 +13,7 @@ from .protocol import digest, hex32, read_json, require
 from .state import settlement_claim
 
 
-def execute(network, gateway, audit, token, reservation, body, *, worker=False):
+def execute(network, gateway, audit, token, reservation, body, *, worker=False, runtime_ref=None):
     """Run one finalized reservation. Never retry a dispatched attempt."""
     state = network.state()
     job = state["jobs"].get(reservation)
@@ -29,6 +29,7 @@ def execute(network, gateway, audit, token, reservation, body, *, worker=False):
     site = world.network.sites[job["site"]]
     require(site.owner is not None, "external_runtime_not_configured")
     require(worker == (worker_profile(state, site.id) == WORKER_USAGE), "execution_profile_mismatch")
+    reference = runtime_ref or reservation
     now_ms = clock_ms()
     deadline_ms = min(job["expires"], now_ms + 295_000)
     headers = {
@@ -36,8 +37,8 @@ def execute(network, gateway, audit, token, reservation, body, *, worker=False):
         "X-Data-Class": job["class"],
         "X-Tier": job["tier"],
         "X-Task": job["task"],
-        "X-Request-Id": reservation,
-        "X-Attempt-Id": reservation,
+        "X-Request-Id": reference,
+        "X-Attempt-Id": reference,
         "X-Deadline": str(deadline_ms / 1000),
     }
     critical = gateway.authenticate_client(headers)
@@ -57,7 +58,7 @@ def execute(network, gateway, audit, token, reservation, body, *, worker=False):
         "reservation_model_mismatch",
     )
     gateway.registry.start_outgoing(
-        job["org"], reservation, reservation, gateway.key_id, workload=(job["class"], tier, task)
+        job["org"], reference, reference, gateway.key_id, workload=(job["class"], tier, task)
     )
     if relation == "eigen" and worker:
         status, response, _ = gateway.receive_market(parsed, job["org"], site.id, model.id)
@@ -94,7 +95,7 @@ def execute(network, gateway, audit, token, reservation, body, *, worker=False):
     entries = gateway.registry.ledger.entries()
     audit.verify_entries(entries)
     receipt = next(
-        event for event in map(read_json, entries) if event["envelope"]["payload"]["job"] == reservation
+        event for event in map(read_json, entries) if event["envelope"]["payload"]["job"] == reference
     )
     envelope = receipt["envelope"]
     # The existing secure receiver checks the full result digest before accepting

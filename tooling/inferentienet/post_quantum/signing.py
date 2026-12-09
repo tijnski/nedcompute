@@ -101,10 +101,10 @@ def _tree(value: Any, depth: int = 0) -> None:
         raise Rejected("unsupported_json_type")
 
 
-def canonical(value: Any) -> bytes:
+def canonical(value: Any, *, max_bytes: int = MAX_WIRE) -> bytes:
     _tree(value)
     encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
-    if len(encoded) > MAX_WIRE:
+    if len(encoded) > max_bytes:
         raise Rejected("wire_too_large")
     return encoded
 
