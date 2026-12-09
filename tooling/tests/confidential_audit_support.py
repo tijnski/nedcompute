@@ -57,14 +57,14 @@ class Clock:
 
 
 @contextmanager
-def deployment(directory, *, min_cohort=3, manifest=None, **options):
+def deployment(directory, *, min_cohort=3, manifest=None, genesis_options=None, **options):
     """Four secure mock gateways, four validator processes and one audit pipeline per organisation."""
     zk = toolchain()
     manifest = manifest or zk.manifest
     world = load_world()
     clock = options.pop("clock", None) or Clock()
     genesis, keys, validators, signers = deploy.provision(
-        world, [manifest], curve=manifest["curve"], min_cohort=min_cohort
+        world, [manifest], curve=manifest["curve"], min_cohort=min_cohort, **(genesis_options or {})
     )
     directory.mkdir(parents=True, exist_ok=True)
     state = ClusterState.provision(directory / "runtime")

@@ -145,7 +145,7 @@ def load_snapshot(source, endpoint=None):
     return snap
 
 
-def make_handler(source, endpoint, evaluation=None, security=None, *, market=None):
+def make_handler(source, endpoint, evaluation=None, security=None, *, market=None, audit=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             # No URLs, payloads, tokens or upstream error bodies in logs.
@@ -189,6 +189,19 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                 from market_view import page
 
                 self.send_bytes(200, page(market), "text/html; charset=utf-8")
+            elif audit is not None and self.path in ("/api/audit/v1", "/audit"):
+                import audit_view
+
+                try:
+                    # Fail closed: a summary with an unknown shape is neither rendered nor echoed.
+                    html = audit_view.page(audit)
+                except ValueError:
+                    self.json(502, {"error": "Auditsamenvatting geweigerd"})
+                else:
+                    if self.path == "/audit":
+                        self.send_bytes(200, html, "text/html; charset=utf-8")
+                    else:
+                        self.json(200, audit)
             elif self.path == "/api/snapshot":
                 try:
                     snap = load_snapshot(source, endpoint)

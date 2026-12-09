@@ -60,7 +60,7 @@ def circuit_spec(manifest, *, setup=DEV_SETUP, active_from_ms=0):
     }
 
 
-def provision(world, manifests, *, curve, min_cohort=MIN_COHORT):
+def provision(world, manifests, *, curve, min_cohort=MIN_COHORT, **genesis_options):
     """Genesis of an audit ledger: validators, role keys, governed circuits and policy."""
     orgs = list(world.network.organisations)
     validators = {org: Ed25519PrivateKey.generate() for org in orgs}
@@ -87,6 +87,7 @@ def provision(world, manifests, *, curve, min_cohort=MIN_COHORT):
         "min_cohort": min_cohort,
         "streams": dict.fromkeys(orgs, curve),
         "circuits": {manifest["circuit_id"]: circuit_spec(manifest) for manifest in manifests},
+        **genesis_options,
     }
     return genesis, keys, validators, signers
 

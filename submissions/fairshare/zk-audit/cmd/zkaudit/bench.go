@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"sort"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/consensys/gnark/backend/groth16"
@@ -84,17 +85,30 @@ func summary(values []float64) map[string]any {
 	}
 }
 
+func cpuSeconds() float64 {
+	var usage syscall.Rusage
+	if syscall.Getrusage(syscall.RUSAGE_SELF, &usage) != nil {
+		return 0
+	}
+	seconds := func(t syscall.Timeval) float64 { return float64(t.Sec) + float64(t.Usec)/1e6 }
+	return seconds(usage.Utime) + seconds(usage.Stime)
+}
+
 // bench measures the implemented relation: compile, setup, solve, prove and verify.
-func bench(curve string, rows, tariff, samples, active, parallel int) (map[string]any, error) {
+// One development setup is shared by every active-row count, so partial and full
+// batches of the same circuit are compared on identical keys.
+func bench(curve string, rows, tariff, samples int, actives []int, parallel int) (map[string]any, error) {
 	field, err := circuit.FieldFor(curve)
 	if err != nil {
 		return nil, err
 	}
-	if active < 0 || active > rows {
-		active = rows
-	}
-	if samples < 1 || parallel < 1 {
+	if samples < 1 || parallel < 1 || len(actives) == 0 {
 		return nil, fail("invalid_benchmark")
+	}
+	for _, active := range actives {
+		if active < 0 || active > rows {
+			return nil, fail("invalid_benchmark")
+		}
 	}
 	id := circuitID(curve, rows, tariff)
 	started := time.Now()
@@ -119,52 +133,69 @@ func bench(curve string, rows, tariff, samples, active, parallel int) (map[strin
 	csBytes.Reset()
 	runtime.GC()
 
-	var prepare, solve, proveMs, verifyMs []float64
 	proofSize := 0
-	for i := 0; i < samples; i++ {
-		in := field.Synthetic(id, active, tariff, int64(1000+i))
-		t := time.Now()
-		built, err := field.Build(in, rows, tariff)
-		if err != nil {
-			return nil, err
+	batches := []map[string]any{}
+	for _, active := range actives {
+		var prepare, solve, proveMs, verifyMs []float64
+		cpu := 0.0
+		for i := 0; i < samples; i++ {
+			in := field.Synthetic(id, active, tariff, int64(1000+i))
+			t := time.Now()
+			built, err := field.Build(in, rows, tariff)
+			if err != nil {
+				return nil, err
+			}
+			full, err := frontend.NewWitness(built.Assignment, field.Curve.ScalarField())
+			if err != nil {
+				return nil, fail("witness_failed")
+			}
+			prepare = append(prepare, ms(time.Since(t)))
+			t = time.Now()
+			if _, err = cs.Solve(full); err != nil {
+				return nil, fail("witness_unsatisfied")
+			}
+			solve = append(solve, ms(time.Since(t)))
+			before := cpuSeconds()
+			t = time.Now()
+			proof, err := groth16.Prove(cs, pk, full)
+			if err != nil {
+				return nil, fail("witness_unsatisfied")
+			}
+			proveMs = append(proveMs, ms(time.Since(t)))
+			cpu += cpuSeconds() - before
+			public, _ := full.Public()
+			var encoded bytes.Buffer
+			_, _ = proof.WriteTo(&encoded)
+			proofSize = encoded.Len()
+			decoded := groth16.NewProof(field.Curve)
+			t = time.Now()
+			if _, err = decoded.ReadFrom(bytes.NewReader(encoded.Bytes())); err != nil {
+				return nil, fail("malformed_proof")
+			}
+			if err = groth16.Verify(decoded, vk, public); err != nil {
+				return nil, fail("invalid_proof")
+			}
+			verifyMs = append(verifyMs, ms(time.Since(t)))
 		}
-		full, err := frontend.NewWitness(built.Assignment, field.Curve.ScalarField())
-		if err != nil {
-			return nil, fail("witness_failed")
+		entry := map[string]any{
+			"active_rows": active, "padded_capacity": rows,
+			"witness_preparation_ms": summary(prepare), "solver_only_ms": summary(solve),
+			"prove_ms": summary(proveMs), "verify_ms": summary(verifyMs),
+			"cpu_seconds_per_proof": cpu / float64(samples),
 		}
-		prepare = append(prepare, ms(time.Since(t)))
-		t = time.Now()
-		if _, err = cs.Solve(full); err != nil {
-			return nil, fail("witness_unsatisfied")
+		if active > 0 {
+			entry["cpu_seconds_per_1000_records"] = cpu / float64(samples) / float64(active) * 1000
 		}
-		solve = append(solve, ms(time.Since(t)))
-		t = time.Now()
-		proof, err := groth16.Prove(cs, pk, full)
-		if err != nil {
-			return nil, fail("witness_unsatisfied")
-		}
-		proveMs = append(proveMs, ms(time.Since(t)))
-		public, _ := full.Public()
-		var encoded bytes.Buffer
-		_, _ = proof.WriteTo(&encoded)
-		proofSize = encoded.Len()
-		decoded := groth16.NewProof(field.Curve)
-		t = time.Now()
-		if _, err = decoded.ReadFrom(bytes.NewReader(encoded.Bytes())); err != nil {
-			return nil, fail("malformed_proof")
-		}
-		if err = groth16.Verify(decoded, vk, public); err != nil {
-			return nil, fail("invalid_proof")
-		}
-		verifyMs = append(verifyMs, ms(time.Since(t)))
+		batches = append(batches, entry)
 	}
 
-	concurrent := map[string]any{"provers": parallel}
+	full := actives[len(actives)-1]
+	concurrent := map[string]any{"provers": parallel, "active_rows": full}
 	if parallel > 1 {
 		inputs := make([]witness.Witness, parallel)
 		for i := range inputs {
 			inputs[i], err = frontend.NewWitness(
-				mustBuild(field, id, active, rows, tariff, int64(5000+i)), field.Curve.ScalarField(),
+				mustBuild(field, id, full, rows, tariff, int64(5000+i)), field.Curve.ScalarField(),
 			)
 			if err != nil {
 				return nil, fail("witness_failed")
@@ -189,23 +220,26 @@ func bench(curve string, rows, tariff, samples, active, parallel int) (map[strin
 		}
 		concurrent["wall_ms"] = ms(elapsed)
 		concurrent["proofs_per_second"] = float64(parallel) / elapsed.Seconds()
-		concurrent["records_per_second"] = float64(parallel*active) / elapsed.Seconds()
+		concurrent["records_per_second"] = float64(parallel*full) / elapsed.Seconds()
 	}
 
 	return map[string]any{
-		"circuit_id": id, "curve": curve, "scheme": "groth16", "rows": rows, "active_rows": active,
+		"circuit_id": id, "curve": curve, "scheme": "groth16", "rows": rows,
 		"tariff_rows": tariff, "constraints": cs.GetNbConstraints(), "public_inputs": circuit.NumPublic,
 		"cs_sha256": digest, "vk_sha256": sha(vkBytes.Bytes()),
 		"sizes_bytes": map[string]int{
 			"proof": proofSize, "proving_key_raw": pkSize, "verifying_key": vkBytes.Len(), "constraint_system": csSize,
 		},
-		"one_time_ms":            map[string]float64{"compile": ms(compiled), "dev_setup": ms(setupTime)},
-		"witness_preparation_ms": summary(prepare),
-		"solver_only_ms":         summary(solve),
-		"prove_ms":               summary(proveMs),
-		"verify_ms":              summary(verifyMs),
-		"overlap_note": "prove_ms includes its own constraint solving; solver_only_ms is a separate extra solve " +
-			"of the same witness and is not additive. verify_ms includes proof deserialization with subgroup checks.",
+		"one_time_ms": map[string]float64{"compile": ms(compiled), "dev_setup": ms(setupTime)},
+		"batches":     batches,
+		"notes": []string{
+			"prove_ms includes its own constraint solving; solver_only_ms is a separate extra solve of the same " +
+				"witness and is not additive.",
+			"verify_ms includes proof deserialization with subgroup checks.",
+			"first is the first sample after setup in this process (cold caches); p50/p95 cover all samples.",
+			"cpu_seconds are process user+system time during proving, summed over all cores.",
+			"one_time_ms is a single-party development setup and is not part of steady-state latency.",
+		},
 		"concurrent":     concurrent,
 		"peak_rss_bytes": peakRSS(),
 		"environment": map[string]any{

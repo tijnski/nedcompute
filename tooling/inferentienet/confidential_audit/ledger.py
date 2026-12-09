@@ -33,6 +33,11 @@ from .profile import LEDGER, MIN_COHORT, PROFILE, circuit_policy, stream_domain
 VERSION = LEDGER
 ROLES = ("registrar", "prover", "auditor", "governor")
 APPROVALS = 3
+MAX_CIRCUITS = 8
+MAX_OPEN_PROPOSALS = 16
+PROPOSAL_TTL_MS = 7 * 24 * 3600 * 1000
+POLICY_GRACE_MS = 3_600_000
+MAX_VK_TEXT = 4096
 CIRCUIT_FIELDS = "curve scheme rows tariff_rows vk vk_sha256 cs_sha256 setup active_from_ms"
 MAX_DECIMAL = 78
 
@@ -54,7 +59,7 @@ def check_circuit(spec):
     integer(spec["active_from_ms"])
     require(
         type(spec["vk"]) is str
-        and 0 < len(spec["vk"]) <= prover.MAX_VK_B64
+        and 0 < len(spec["vk"]) <= MAX_VK_TEXT
         and type(spec["setup"]) is str
         and 0 < len(spec["setup"]) <= 64,
         "invalid_circuit",
@@ -111,6 +116,9 @@ def initial_state(genesis):
         "circuits": circuits,
         "policy": deepcopy(genesis["policy"]),
         "policy_roots": policy_roots(genesis["policy"], capacities),
+        # Roots of the tariff that was replaced last, still valid for intervals normalized under it.
+        "policy_previous": None,
+        "policy_grace_ms": integer(genesis.get("policy_grace_ms", POLICY_GRACE_MS), 0, 30 * 24 * 3600 * 1000),
         "policy_changes": 0,
         "min_cohort": integer(genesis.get("min_cohort", MIN_COHORT), 1, 1_000_000),
         "streams": streams,
@@ -119,7 +127,27 @@ def initial_state(genesis):
 
 
 def expire(state, now):
-    """The audit profile has no time-driven transition."""
+    """Drop governance proposals that never reached their quorum, so state stays bounded."""
+    stale = [name for name, record in state["approvals"].items() if record["expires_ms"] <= now]
+    for name in stale:
+        del state["approvals"][name]
+
+
+def governed_policy(state, curve, root, now=None):
+    """True when ``root`` is the current tariff commitment, or the previous one.
+
+    ``now`` is given when a new source interval is attested: the previous tariff is
+    then only acceptable inside the governed grace window.
+    """
+    prefix = curve + "/"
+    if any(key.startswith(prefix) and value == root for key, value in state["policy_roots"].items()):
+        return True
+    previous = state["policy_previous"]
+    return bool(
+        previous
+        and (now is None or now < previous["until_ms"])
+        and any(key.startswith(prefix) and value == root for key, value in previous["roots"].items())
+    )
 
 
 def scoped(state, actor, role, data):
@@ -135,7 +163,7 @@ def register_source(state, chain, actor, data, now):
     Validators see only the commitment. They trust the registrar's receipt
     verification and normalization; they do not see or verify hidden receipts.
     """
-    fields(data, "stream epoch revision root verification attestation")
+    fields(data, "stream epoch revision root policy verification attestation")
     stream = scoped(state, actor, "registrar", data)
     epoch = integer(data["epoch"])
     require(epoch == stream["epoch"], "wrong_epoch")
@@ -143,6 +171,9 @@ def register_source(state, chain, actor, data, now):
     revision = integer(data["revision"], 0, 255)
     require(revision == (previous["revision"] + 1 if previous else 0), "wrong_source_revision")
     root = element(stream["curve"], data["root"])
+    policy = str(element(stream["curve"], data["policy"]))
+    # The interval names the governed tariff it was normalized under. It cannot name another.
+    require(governed_policy(state, stream["curve"], policy, now), "ungoverned_policy")
     require(type(data["verification"]) is str and len(data["verification"]) == 64, "invalid_digest")
     key = actor.get("attest_key")
     wire = data["attestation"]
@@ -164,6 +195,7 @@ def register_source(state, chain, actor, data, now):
         "epoch": epoch,
         "revision": revision,
         "source_root": str(root),
+        "policy_root": policy,
         "verification": data["verification"],
     }
     require(
@@ -173,7 +205,12 @@ def register_source(state, chain, actor, data, now):
         and envelope["issued_at"] <= now // 1000 < envelope["expires_at"],
         "invalid_source_attestation",
     )
-    stream["source"] = {"root": str(root), "revision": revision, "verification": data["verification"]}
+    stream["source"] = {
+        "root": str(root),
+        "revision": revision,
+        "policy_root": policy,
+        "verification": data["verification"],
+    }
 
 
 def accept_batch(state, actor, data, now):
@@ -192,9 +229,17 @@ def accept_batch(state, actor, data, now):
     gap = integer(data["gap"], 0, 1)
     new_acc = element(curve, data["new_acc"])
     commitment = element(curve, data["batch_commitment"])
+    key = f"{curve}/{spec['tariff_rows']}"
+    previous = state["policy_previous"]
+    require(
+        source["policy_root"]
+        in (state["policy_roots"].get(key), previous["roots"].get(key) if previous else None),
+        "policy_circuit_mismatch",
+    )
     public = [
         int(stream["domain"]),
-        int(state["policy_roots"][f"{curve}/{spec['tariff_rows']}"]),
+        # The tariff the registrar attested for this interval, never one the prover picks.
+        int(source["policy_root"]),
         int(source["root"]),
         int(stream["acc"]),
         new_acc,
@@ -281,8 +326,16 @@ def govern(state, actor, data, now):
     require(
         action in ("register_circuit", "disable_circuit", "retire_circuit", "set_policy"), "invalid_action"
     )
+    if proposal not in state["approvals"]:
+        require(len(state["approvals"]) < MAX_OPEN_PROPOSALS, "too_many_open_proposals")
     record = state["approvals"].setdefault(
-        proposal, {"action": action, "body": digest([data["subject"], data["value"]]), "voters": []}
+        proposal,
+        {
+            "action": action,
+            "body": digest([data["subject"], data["value"]]),
+            "voters": [],
+            "expires_ms": now + PROPOSAL_TTL_MS,
+        },
     )
     require(
         record["action"] == action and record["body"] == digest([data["subject"], data["value"]]),
@@ -292,10 +345,14 @@ def govern(state, actor, data, now):
     record["voters"].append(actor["org"])
     if len(record["voters"]) < APPROVALS:
         return
+    # A decided proposal leaves state. Deciding the same thing again needs three new approvals.
+    del state["approvals"][proposal]
     if action == "set_policy":
         require(data["subject"] == "policy", "invalid_subject")
         capacities = {(spec["curve"], spec["tariff_rows"]) for spec in state["circuits"].values()}
+        replaced = state["policy_roots"]
         state["policy_roots"] = policy_roots(data["value"], capacities)
+        state["policy_previous"] = {"roots": replaced, "until_ms": now + state["policy_grace_ms"]}
         state["policy"] = data["value"]
         state["policy_changes"] += 1
         return
@@ -308,6 +365,7 @@ def govern(state, actor, data, now):
             and fh.circuit_id(spec["curve"], spec["rows"], spec["tariff_rows"]) == name,
             "circuit_id_mismatch",
         )
+        require(len(state["circuits"]) < MAX_CIRCUITS, "too_many_circuits")
         state["circuits"][name] = {**spec, "status": "active"}
         capacities = {(item["curve"], item["tariff_rows"]) for item in state["circuits"].values()}
         state["policy_roots"] = policy_roots(state["policy"], capacities)
@@ -371,12 +429,13 @@ def envelopes(world, genesis, records):
                         "epoch": data["epoch"],
                         "circuit": data["circuit"],
                         "vk_sha256": spec["vk_sha256"],
+                        "key_status": spec["status"],
                         "curve": stream["curve"],
                         "source_revision": stream["source"]["revision"],
                         "verification": stream["source"]["verification"],
                         "public": {
                             "domain": stream["domain"],
-                            "policy_root": state["policy_roots"][f"{stream['curve']}/{spec['tariff_rows']}"],
+                            "policy_root": stream["source"]["policy_root"],
                             "source_root": stream["source"]["root"],
                             "prev_acc": stream["acc"],
                             "new_acc": data["new_acc"],

@@ -1139,3 +1139,34 @@ def test_health_reports_when_durable_intake_is_not_assured(vault, root):
     }
     assert (health["max_retention_s"], health["bucket_s"]) == (MAX_RETENTION_S, HOUR)
     assert all(type(value) in (int, bool, str, dict, type(None)) for value in health.values())
+
+
+def test_failed_put_with_failed_cleanup_stays_visible_and_a_retry_keeps_the_clock(vault, root, clock):
+    key = "ab" * 16
+
+    def fault(step, item_id):
+        raise OSError("synthetic failure")
+
+    vault.fault = fault
+    with pytest.raises(RuntimeError):
+        vault.put("record", Broken(SECRET), group=GROUP, retention_s=600, idempotency_key=key)
+    (left,) = vault.items(GROUP)
+    assert (left.state, left.failures, left.last_error) == ("purge_pending", 1, "purge_key_failed")
+    assert unavailable(vault, left.item_id) == "unknown_item"  # never completed, never readable
+    clock.now += 100
+    retry = code(vault.put, "record", SECRET, group=GROUP, retention_s=600, idempotency_key=key)
+    assert retry == "staging_conflict"  # not reported as stored while the remnant cannot be removed
+    report = vault.sweep()
+    assert (report["purge_failed"], report["purged"], report["orphaned_staging_removed"]) == (1, 0, 0)
+    vault.fault = None
+    item = vault.put("record", SECRET, group=GROUP, retention_s=600, idempotency_key=key)
+    assert (item.state, item.first_persisted_at, item.deadline) == ("retained", T0, T0 + 600)
+    assert vault.items(GROUP) == [item] and files(root / "staging") == []
+    assert files(root / "objects") == [item.item_id]
+    vault.fault = fault
+    with pytest.raises(RuntimeError):
+        vault.put("record", Broken(SECRET), group=OTHER)
+    vault.fault = None
+    report = vault.sweep()  # an abandoned upload is counted as removed staging, not as a purged item
+    assert (report["orphaned_staging_removed"], report["purged"], report["purge_failed"]) == (1, 0, 0)
+    assert vault.items(OTHER) == [] and files(root / "staging") == []

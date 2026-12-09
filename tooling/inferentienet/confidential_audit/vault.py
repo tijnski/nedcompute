@@ -634,9 +634,12 @@ class EvidenceVault:
                 ).fetchone()
             if prior is not None and (prior["kind"] != kind or prior["grp"] != group):
                 raise VaultError("idempotency_conflict")
-            if prior is not None and prior["state"] != "staged":
+            completed = prior is not None and (
+                prior["state"] == "retained" or prior["cause"] in ("expired", "erased")
+            )
+            if completed:
                 return self._item(prior)  # the original, untouched: no rewrite, no extension
-        if prior is not None:  # an interrupted earlier attempt: its clock keeps running
+        if prior is not None:  # an interrupted or failed earlier attempt: its clock keeps running
             first = min(first, prior["first_persisted_at"])
         deadline = min(first + retention, (first + self.max_retention_s) // self.bucket_s * self.bucket_s)
         if source_deadline is not None:
@@ -803,7 +806,8 @@ class EvidenceVault:
             return True
         with self._tx() as db:
             db.execute(
-                "UPDATE items SET state='purge_pending', failures=failures+1, last_error=? WHERE item_id=?",
+                "UPDATE items SET state='purge_pending', cause=COALESCE(cause,'abandoned'),"
+                " failures=failures+1, last_error=? WHERE item_id=?",
                 (f"purge_{failed}_failed", item_id),
             )
         return False

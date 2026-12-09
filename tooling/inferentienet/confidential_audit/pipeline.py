@@ -73,12 +73,15 @@ class Pipeline:
         self.ledger, self.worker, self.signer, self.circuit = ledger, worker, signer, circuit
         self.field, self.domain, self.clock = registrar.field, registrar.domain, registrar.clock
         self.policy_root = self.field.policy_root(registrar.policy, tariff_rows)
+        self.policy_key = f"{registrar.curve}/{tariff_rows}"
+        self.policy_current = True
         self.max_unproven = max_unproven if max_unproven is not None else 4 * registrar.rows
         self.gate_ttl_s, self.staged_grace_s = gate_ttl_s, staged_grace_s
         self.generation_started_at = generation_started_at
         self.generation_limit_s = generation_limit_s
         self.gate = (None, "audit_pipeline_not_started")
         self.last_purge = None
+        self.last_report = None
         self.last_error = None
         self.timings = []
 
@@ -98,6 +101,10 @@ class Pipeline:
             reason = "evidence_vault_unavailable"
         elif status["unproven_events"] > self.max_unproven:
             reason = "proof_backlog_exceeded"
+        elif not self.policy_current:
+            # Governance adopted another tariff. Work normalized under the old one could
+            # not be proven, so nothing new is accepted until the registrar is reloaded.
+            reason = "audit_policy_out_of_date"
         elif (
             self.generation_started_at is not None
             and self.clock() >= self.generation_started_at + self.generation_limit_s
@@ -126,10 +133,37 @@ class Pipeline:
         """Enforce expiry everywhere this pipeline manages private material."""
         self.registrar.purge()
         self.sink.reap_staged(self.org, self.vault, self.clock(), self.staged_grace_s)
-        report = self.vault.sweep()
-        report["complete"] = not (report.get("purge_pending") or report.get("purge_failed"))
-        self.last_purge = report
-        return report
+        self.last_report = self.vault.sweep()
+        complete = not (
+            self.last_report.get("purge_pending")
+            or self.last_report.get("purge_failed")
+            or self.last_report.get("missed_bound")
+        )
+        self.last_purge = {**self.last_report, "complete": complete}
+        return self.last_purge
+
+    def purge_receipt(self):
+        """A hybrid-signed statement of the last observed purge run.
+
+        It describes actions observed within the managed scope. It is not a
+        universal proof of deletion and reads as incomplete while anything is pending.
+        """
+        if self.last_report is None:
+            raise AuditError("no_purge_observed")
+
+        def sign(statement):
+            now = int(time.time())
+            return self.signer.sign(
+                kind="checkpoint",
+                audience="audit-purge/" + self.ledger.chain,
+                message_id=f"{self.org}.purge.{statement['observed_at']}",
+                sequence=0,
+                payload=statement,
+                issued_at=now,
+                expires_at=now + 300,
+            ).decode("ascii")
+
+        return self.vault.signed_purge_receipt(self.last_report, sign)
 
     def attest(self, interval):
         stream = self.ledger.state()["streams"][self.org]
@@ -149,6 +183,7 @@ class Pipeline:
             "epoch": epoch,
             "revision": revision,
             "source_root": interval["root"],
+            "policy_root": str(self.policy_root),
             "verification": interval["verification"],
         }
         wire = self.signer.sign(
@@ -164,7 +199,8 @@ class Pipeline:
             f"registrar-{self.org}",
             "source",
             {"stream": self.org, "epoch": epoch, "revision": revision, "root": interval["root"],
-             "verification": interval["verification"], "attestation": wire},
+             "policy": str(self.policy_root), "verification": interval["verification"],
+             "attestation": wire},
         )  # fmt: skip
         self.registrar.update(epoch, state="registered", revision=revision)
         return "registered"
@@ -285,13 +321,19 @@ class Pipeline:
         self.retain()
         stages = []
         try:
+            governed = self.ledger.state()["policy_roots"].get(self.policy_key)
+            self.policy_current = governed == str(self.policy_root)
+            self.last_error = None
             for _ in range(budget):
                 stage = self.step(close=close)
                 if stage is None:
                     break
                 stages.append(stage)
                 close = False
-            self.last_error = None
+                if stage == "rejected":
+                    # The ledger refused the statement. Do not spin: report and retry next tick.
+                    self.last_error = self.registrar.current()["error"]
+                    break
         except (AuditError, ProverError, MarketRejected) as error:
             # Stable codes only. The next tick resumes from durable state.
             self.last_error = str(error)

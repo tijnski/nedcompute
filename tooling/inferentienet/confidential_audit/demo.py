@@ -223,7 +223,7 @@ def demonstrate(directory, binary, artifact_dir, *, curve="bls12-381", rows=64, 
             clock.advance(MAX_RETENTION_S)
             purge = audit.pipeline.retain()
             other.pipeline.retain()
-            receipt = audit.vault.signed_purge_receipt(purge, lambda statement: "unsigned-demo-observation")
+            receipt = audit.pipeline.purge_receipt()
             require(call(f"/audit/v1/attempts/{confidential[1]}")[0] == 410, "demo_expiry_not_effective")
             require(call(f"/audit/v1/attempts/{public[1]}/content", "content_auditor",
                          {"purpose": "synthetic_review"})[0] == 410, "demo_expiry_not_effective")  # fmt: skip

@@ -18,6 +18,7 @@ from inferentienet.confidential_audit.profile import MAX_RETENTION_S
 from inferentienet.confidential_audit.prover import ProverError
 from inferentienet.confidential_audit.service import public_summary
 from inferentienet.onchain_market.protocol import MarketRejected, digest
+from inferentienet.post_quantum.signing import verify_signature
 
 
 def lookup(audit, attempt, role="auditor", suffix="", body=None):
@@ -329,8 +330,9 @@ def test_partial_purge_failure_is_visible_retried_and_restore_cannot_revive_expi
         report = audit.pipeline.retain()
         # The failure is reported, not hidden, and a receipt cannot read as complete.
         assert report["complete"] is False and report["purge_failed"] >= 1 and report["missed_bound"] >= 1
-        receipt = audit.vault.signed_purge_receipt(report, lambda statement: "synthetic-signature")
-        assert receipt["statement"]["complete"] is False
+        receipt = audit.pipeline.purge_receipt()
+        assert receipt["statement"]["complete"] is False and receipt["statement"]["purge_failed"] >= 1
+        assert receipt["statement"]["claim"] == "actions_observed_within_managed_scope_only"
         with deploy.serve(audit.service) as api:
             status, overview = call(api, "/audit/v1/status", audit.tokens["observer"])
         assert (
@@ -343,9 +345,17 @@ def test_partial_purge_failure_is_visible_retried_and_restore_cannot_revive_expi
         audit.vault.fault = None
         report = audit.pipeline.retain()
         assert report["complete"] is True and report["purge_failed"] == 0 and report["purge_pending"] == 0
-        assert audit.vault.signed_purge_receipt(report, lambda statement: "s")["statement"].get(
-            "complete", True
+        receipt = audit.pipeline.purge_receipt()
+        assert receipt["statement"]["complete"] is True
+        # The receipt is signed with the registrar's hybrid identity for this organisation.
+        signed = verify_signature(
+            receipt["signature"].encode("ascii"),
+            d.signers[ORG].public_key,
+            expected_kind="checkpoint",
+            expected_issuer=ORG,
+            expected_audience="audit-purge/" + digest(d.genesis),
         )
+        assert signed["payload"] == receipt["statement"]
 
         # Restoring the old backup applies expiry first: nothing becomes readable again.
         restored = audit.vault.restore_backup(tmp_path / "backup")

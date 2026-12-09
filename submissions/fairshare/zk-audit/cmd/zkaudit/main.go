@@ -20,6 +20,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -558,7 +560,7 @@ func main() {
 	dir := flags.String("dir", "", "artifact directory")
 	id := flags.String("circuit", "", "circuit identifier")
 	samples := flags.Int("samples", 5, "benchmark samples")
-	active := flags.Int("active", -1, "active rows in the benchmark batch (default: full)")
+	active := flags.String("active", "", "comma-separated active row counts for the benchmark (default: full)")
 	parallel := flags.Int("parallel", 1, "concurrent provers in the benchmark")
 	_ = flags.Parse(os.Args[2:])
 
@@ -606,7 +608,18 @@ func main() {
 	case "serve":
 		serve(*dir)
 	case "bench":
-		out, err := bench(*curve, *rows, *tariff, *samples, *active, *parallel)
+		actives := []int{*rows}
+		if *active != "" {
+			actives = nil
+			for _, part := range strings.Split(*active, ",") {
+				value, err := strconv.Atoi(part)
+				if err != nil {
+					exit(nil, fail("invalid_benchmark"))
+				}
+				actives = append(actives, value)
+			}
+		}
+		out, err := bench(*curve, *rows, *tariff, *samples, actives, *parallel)
 		exit(out, err)
 	default:
 		usage()

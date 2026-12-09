@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import subprocess
+import sys
 import time
 import uuid
 from types import SimpleNamespace
@@ -193,18 +194,44 @@ def test_ledger_rejects_unauthorized_altered_and_malformed_submissions(tmp_path)
         chain = client.chain
         root = interval["root"]
 
-        def attestation(signer=None, *, audience=None, issued=None, source=root, revision=0):
+        policy = str(audit.pipeline.policy_root)
+
+        def attestation(signer=None, *, audience=None, issued=None, source=root, revision=0, tariff=policy):
             now = int(time.time()) if issued is None else issued
-            claim = {"profile": PROFILE, "stream": ORG, "epoch": 0, "revision": revision,
-                     "source_root": source, "verification": interval["verification"]}  # fmt: skip
-            return (signer or d.signers[ORG]).sign(
-                kind="checkpoint", audience=audience or "audit/" + chain, message_id=f"{ORG}.0.{revision}",
-                sequence=0, payload=claim, issued_at=now, expires_at=now + 90,
-            ).decode()  # fmt: skip
+            claim = {
+                "profile": PROFILE,
+                "stream": ORG,
+                "epoch": 0,
+                "revision": revision,
+                "source_root": source,
+                "policy_root": tariff,
+                "verification": interval["verification"],
+            }
+            return (
+                (signer or d.signers[ORG])
+                .sign(
+                    kind="checkpoint",
+                    audience=audience or "audit/" + chain,
+                    message_id=f"{ORG}.0.{revision}",
+                    sequence=0,
+                    payload=claim,
+                    issued_at=now,
+                    expires_at=now + 90,
+                )
+                .decode()
+            )
 
         def source(wire, actor=f"registrar-{ORG}", **changes):
-            payload = {"stream": ORG, "epoch": 0, "revision": 0, "root": root,
-                       "verification": interval["verification"], "attestation": wire, **changes}  # fmt: skip
+            payload = {
+                "stream": ORG,
+                "epoch": 0,
+                "revision": 0,
+                "root": root,
+                "policy": policy,
+                "verification": interval["verification"],
+                "attestation": wire,
+                **changes,
+            }
             return client.send(actor, "source", payload)
 
         # An unauthorized source root never becomes the statement a proof is checked against.
@@ -231,6 +258,12 @@ def test_ledger_rejects_unauthorized_altered_and_malformed_submissions(tmp_path)
             source(attestation(), root=str(fh.field(CURVE).modulus))
         with rejected("invalid_fields"):
             source(attestation(), job=str(uuid.uuid4()))
+        # The interval must name a governed tariff: a convenient one is refused, signed or not.
+        convenient = str(int(policy) + 1)
+        with rejected("ungoverned_policy"):
+            source(attestation(tariff=convenient), policy=convenient)
+        with rejected("invalid_source_attestation"):
+            source(attestation(tariff=convenient))
         assert d.network.state()["streams"][ORG]["source"] is None
 
         audit, interval, witness, statement = prepared_interval(d)
@@ -294,47 +327,141 @@ def test_ledger_rejects_unauthorized_altered_and_malformed_submissions(tmp_path)
             send()
 
 
-def test_wrong_policy_and_disabled_key_stop_new_admissions_but_not_archival_checks(tmp_path):
-    with deployment(tmp_path) as d:
+def adopt_tariff(d, client):
+    """Three organisations adopt another governed tariff."""
+    governors = [f"governor-{org}" for org in d.world.network.organisations]
+    policy = json.loads(dump(policy_document(d.world)))
+    policy["rows"][0]["price"] += 1
+    vote = {"proposal": "tariff-2", "action": "set_policy", "subject": "policy", "value": policy}
+    client.send(governors[0], "govern", vote)
+    with rejected("duplicate_approval"):
+        client.send(governors[0], "govern", vote)
+    with rejected("proposal_mismatch"):
+        client.send(governors[1], "govern", {**vote, "value": policy_document(d.world)})
+    with rejected("governor_required"):
+        client.send(f"auditor-{ORG}", "govern", vote)
+    client.send(governors[1], "govern", vote)
+    assert d.network.state()["policy_changes"] == 0
+    client.send(governors[2], "govern", vote)
+    state = d.network.state()
+    assert state["policy_changes"] == 1 and state["approvals"] == {}
+    assert state["policy_roots"] != state["policy_previous"]["roots"]
+
+
+def test_wrong_policy_is_refused_and_a_tariff_change_keeps_attested_intervals_provable(tmp_path):
+    with deployment(tmp_path, genesis_options={"policy_grace_ms": 0}) as d:
         assert chat(d, ORG, "intern").status == 200
         audit = d.audits[ORG]
         assert audit.pipeline.drain()["error"] is None
-        (accepted,) = ledger.envelopes(d.world, d.genesis, history(d))[0]
         client = audit.pipeline.ledger
-        governors = [f"governor-{org}" for org in d.world.network.organisations]
+        circuit = d.manifest["circuit_id"]
 
-        # Three organisations adopt another tariff. A proof bound to the old one is refused.
+        # Wrong policy: the prover uses a cheaper tariff than the governed one. Its proof is for
+        # another policy root than the one the registrar attested, so the ledger refuses it.
         assert chat(d, ORG, "intern").status == 200
         audit, interval, witness, statement = prepared_interval(d)
-        policy = json.loads(dump(policy_document(d.world)))
-        policy["rows"][0]["price"] += 1
-        vote = {"proposal": "tariff-2", "action": "set_policy", "subject": "policy", "value": policy}
-        client.send(governors[0], "govern", vote)
-        with rejected("duplicate_approval"):
-            client.send(governors[0], "govern", vote)
-        with rejected("proposal_mismatch"):
-            client.send(governors[1], "govern", {**vote, "value": policy_document(d.world)})
-        with rejected("governor_required"):
-            client.send(f"auditor-{ORG}", "govern", vote)
-        client.send(governors[1], "govern", vote)
-        assert d.network.state()["policy_changes"] == 0
-        client.send(governors[2], "govern", vote)
-        assert d.network.state()["policy_changes"] == 1
+        cheap = json.loads(dump(witness))
+        first = cheap["records"][0]
+        used = next(
+            row
+            for row in cheap["policy"]["rows"]
+            if (row["site"], row["model"], row["tier"]) == (first["site"], first["model"], first["tier"])
+        )
+        used["price"] = 1
+        first["charge"] = fh.charge(used, first["units"])
+        discount = d.worker.call("prove", cheap, circuit=circuit)["result"]
+        honest = fh.batch_totals(witness["policy"], witness["records"])[fh.T["charge"]]
+        assert discount["public"][1] != str(audit.pipeline.policy_root)
+        assert int(discount["batch_totals"][fh.T["charge"]]) < honest
         with rejected("invalid_proof"):
-            client.send(f"prover-{ORG}", "batch", statement)
+            client.send(
+                f"prover-{ORG}",
+                "batch",
+                {
+                    **statement,
+                    "proof": discount["proof"],
+                    "new_acc": discount["public"][4],
+                    "batch_commitment": discount["public"][5],
+                },
+            )
+        # One more event arrives after that interval was closed.
+        assert chat(d, ORG, "intern").status == 200
+        audit.pipeline.deliver()
 
-        # Emergency disabling: nothing new is admitted under the key.
-        disable = {"proposal": "disable-1", "action": "disable_circuit", "subject": d.manifest["circuit_id"],
-                   "value": None}  # fmt: skip
-        for governor in governors[:3]:
-            client.send(governor, "govern", disable)
+        adopt_tariff(d, client)
+        # The interval attested under the replaced tariff is still proven against that tariff.
+        result = audit.pipeline.tick()
+        assert result["error"] is None and d.network.state()["streams"][ORG]["epoch"] == 2
+        # Work normalized under the replaced tariff can no longer be attested (no grace here),
+        # and the gateway stops accepting work it could not prove.
+        assert audit.pipeline.unavailable() == "audit_policy_out_of_date"
+        assert chat(d, ORG, "intern").status == 403
+        result = audit.pipeline.tick(close=True)
+        assert result["error"] == "ungoverned_policy"
+        stream = d.network.state()["streams"][ORG]
+        assert stream["epoch"] == 2 and stream["source"] is None
+        assert audit.registrar.status()["unproven_events"] == 1
+        report = export(d.world, d.network)
+        assert verify_report(d.world, report, digest(d.genesis))["proofs_verified"] == 2
+
+    with deployment(tmp_path / "grace") as d:  # default grace window of one hour
+        audit = d.audits[ORG]
+        assert chat(d, ORG, "intern").status == 200
+        audit.pipeline.deliver()
+        adopt_tariff(d, audit.pipeline.ledger)
+        # Inside the grace window the registrar can still close what it normalized before.
+        assert audit.pipeline.drain()["error"] is None
         state = d.network.state()
-        assert state["circuits"][d.manifest["circuit_id"]]["status"] == "disabled"
+        assert state["streams"][ORG]["epoch"] == 1
+        (envelope,) = ledger.envelopes(d.world, d.genesis, history(d))[0]
+        key = f"{CURVE}/{d.manifest['tariff_rows']}"
+        assert envelope["public"]["policy_root"] == state["policy_previous"]["roots"][key]
+        assert envelope["public"]["policy_root"] != state["policy_roots"][key]
+
+
+def test_disabled_key_stops_new_admissions_but_not_archival_checks_and_state_stays_bounded(tmp_path):
+    with deployment(tmp_path) as d:
+        audit = d.audits[ORG]
+        client = audit.pipeline.ledger
+        governors = [f"governor-{org}" for org in d.world.network.organisations]
+        circuit = d.manifest["circuit_id"]
+        disable = {"proposal": "disable-1", "action": "disable_circuit", "subject": circuit, "value": None}
+        for governor in governors[:2]:
+            client.send(governor, "govern", disable)
+        # Two approvals are not a decision: proofs are still admitted.
+        assert chat(d, ORG, "intern").status == 200
+        assert audit.pipeline.drain()["error"] is None
+        (accepted,) = ledger.envelopes(d.world, d.genesis, history(d))[0]
+        assert accepted["key_status"] == "active"
+
+        assert chat(d, ORG, "intern").status == 200
+        audit, interval, witness, statement = prepared_interval(d)
+        client.send(governors[2], "govern", disable)
+        state = d.network.state()
+        assert (
+            state["circuits"][circuit]["status"] == "disabled"
+            and state["circuits"][circuit]["status_changed_ms"]
+        )
+        # Emergency disabling: nothing new is admitted under the key.
         with rejected("circuit_not_active"):
             client.send(f"prover-{ORG}", "batch", statement)
-        # Historical evidence stays verifiable and is labelled by the key's status.
+        assert audit.pipeline.tick()["error"] == "circuit_not_active"
+        # Historical evidence stays verifiable, from the retained key.
         ledger.verify_envelope(accepted, state["circuits"])
         assert verify_report(d.world, export(d.world, d.network), digest(d.genesis))["proofs_verified"] == 1
+
+        # Open proposals are capped, so governance cannot grow state past the chain's limit.
+        retire = {"action": "retire_circuit", "subject": circuit, "value": None}
+        for index in range(ledger.MAX_OPEN_PROPOSALS):
+            client.send(governors[index % 4], "govern", {**retire, "proposal": f"p-{index}"})
+        with rejected("too_many_open_proposals"):
+            client.send(governors[0], "govern", {**retire, "proposal": "one-too-many"})
+        assert len(d.network.state()["approvals"]) == ledger.MAX_OPEN_PROPOSALS
+        oversized = {**d.genesis["circuits"][circuit], "rows": 16, "vk": "A" * (ledger.MAX_VK_TEXT + 1)}
+        # A registry entry cannot carry an oversized key either.
+        with rejected("invalid_circuit"):
+            ledger.check_circuit(oversized)
+        assert len(dump(d.network.state())) < 60_000
 
 
 # --- 4. a subset cannot stand in for the registered interval --------------------------------
@@ -659,9 +786,21 @@ def test_no_private_material_in_ledger_exports_state_validator_stores_or_logs(tm
             leaked = [value for value in forbidden if value in text]
             assert not leaked, f"{name} discloses private material ({len(leaked)} values)"
 
+        # The portal page accepts exactly these summaries and renders nothing private from them.
+        sys.path.insert(0, str(fh.ARTIFACTS.parent / "dashboard"))
+        import audit_view
+
+        for view in (organisation_view, report["summary"]):
+            html = audit_view.page(view).decode()
+            assert "Bewijs geverifieerd" in html and not [value for value in forbidden if value in html]
+        assert "Bewaartermijn en verwijdering" in audit_view.page(organisation_view).decode()
+        assert "Bewaartermijn en verwijdering" not in audit_view.page(report["summary"]).decode()
+        with pytest.raises(ValueError):
+            audit_view.page({**report["summary"], "job": jobs[0].job})
+
         # A replicated record is exactly one of four closed shapes.
         shapes = {
-            "source": {"stream", "epoch", "revision", "root", "verification", "attestation"},
+            "source": {"stream", "epoch", "revision", "root", "policy", "verification", "attestation"},
             "batch": {"stream", "epoch", "circuit", "proof", "new_acc", "batch_commitment", "gap"},
             "disclose": {"stream", "epoch", "opening"},
         }
