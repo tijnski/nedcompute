@@ -237,14 +237,17 @@ class StrictGateway:
 
     def snapshots(self):
         result = {}
-        # Same-process demo reads actual receiver metadata; separate peers use a fresh HTTP query.
+        # Local state is read directly; peer state comes from authenticated loopback HTTP.
         for sid, st in self.status()["sites"].items():
             result[sid] = self.site_snapshot(st)
+        headers = {"X-Origin-Org": self.gw.org, "Authorization": "Bearer " + self.peer[self.gw.org]}
         for org, url in self.gw.peers.items():
             if not self.loopback(url):
                 continue
             try:
-                status, body, _ = request_json(url + "/federation/v1/status", timeout=self.gw.timeout)
+                status, body, _ = request_json(
+                    url + "/federation/v1/status", headers=headers, timeout=self.gw.timeout
+                )
                 if (
                     status != 200
                     or body.get("org") != org
@@ -355,9 +358,13 @@ class StrictGateway:
         )
         return status, response, {}
 
+    def peer_authorized(self, headers):
+        origin = headers.get("X-Origin-Org")
+        return origin in ORGS and origin != self.gw.org and token_matches(headers, self.peer.get(origin))
+
     def federation(self, body, headers):
         origin, target = headers.get("X-Origin-Org"), headers.get("X-Target-Site")
-        if origin not in ORGS or origin == self.gw.org or not token_matches(headers, self.peer.get(origin)):
+        if not self.peer_authorized(headers):
             return error(403, "unauthorized")
         try:
             parsed = self.parse(body, headers, federation=True)

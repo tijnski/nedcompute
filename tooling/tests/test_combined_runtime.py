@@ -54,6 +54,11 @@ def test_real_policy_federation_and_snapshot(world):
             urls["uitvoering"] + "/federation/v1/chat/completions", b, federated
         )
         assert status == 200 and response["state"] == "completed"
+        status_url = urls["uitvoering"] + "/federation/v1/status"
+        assert request_json(status_url)[0] == 403
+        assert request_json(
+            status_url, headers={"X-Origin-Org": "gemeenten", "Authorization": "Bearer " + peer["provincie"]}
+        )[0] == 403
         peer_snapshot = gateways["gemeenten"].runtime.snapshots()[provider]
         assert peer_snapshot.served_by_org_tier["gemeenten"]["interactief"] > 0
         assert peer_snapshot.now >= peer_snapshot.window_started_at > 0

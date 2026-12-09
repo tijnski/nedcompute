@@ -471,6 +471,8 @@ def make_server(gateway: Gateway, host: str = "127.0.0.1", port: int = 0) -> Thr
                     return 404, _error("unknown decision id", "not_found_error"), {}
                 return 200, decision, {}
             if method == "GET" and path == "/federation/v1/status":
+                if gateway.runtime and not gateway.runtime.peer_authorized(headers):
+                    return 403, _error("unauthorized peer", "permission_error"), {}
                 return 200, gateway.status(), {}
             if method == "POST" and path == "/federation/v1/chat/completions":
                 return gateway.handle_federation(body, headers)
