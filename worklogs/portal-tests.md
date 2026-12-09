@@ -2,7 +2,7 @@
 
 Base: `69ae63f90f9913ba39a94518ae408ff47bc1d5f4`.
 Branch: `hackathon/portal-tests-20261209`.
-Worktree: `/Users/tijnhoorneman/Developer/onegov3-portal-tests-20261209`.
+Worktree: `~/Developer/onegov3-portal-tests-20261209`.
 
 ## Changes
 
@@ -30,8 +30,8 @@ These are controlled synthetic test inputs, **not** ledger/prover execution evid
 Static checks used the existing shared environment without modifying it:
 
 ```text
-/Users/tijnhoorneman/Developer/onegov3-integration-all-20261209/.venv-secure/bin/ruff check tooling/tests/test_portal_capabilities.py tooling/tests/test_onchain_market.py
-/Users/tijnhoorneman/Developer/onegov3-integration-all-20261209/.venv-secure/bin/ruff check --isolated --select E9,F submissions/fairshare/dashboard/test_dashboard.py submissions/fairshare/dashboard/test_government_ui.py submissions/fairshare/dashboard/test_audit_view.py submissions/fairshare/demo.py
+~/Developer/onegov3-integration-all-20261209/.venv-secure/bin/ruff check tooling/tests/test_portal_capabilities.py tooling/tests/test_onchain_market.py
+~/Developer/onegov3-integration-all-20261209/.venv-secure/bin/ruff check --isolated --select E9,F submissions/fairshare/dashboard/test_dashboard.py submissions/fairshare/dashboard/test_government_ui.py submissions/fairshare/dashboard/test_audit_view.py submissions/fairshare/demo.py
 git diff --check
 ```
 
