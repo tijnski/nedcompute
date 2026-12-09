@@ -250,7 +250,12 @@ function render(s){
   $("work-note").textContent="Tellers betreffen uitsluitend zichtbare records (geen volledig aangeboden workload). Aangeboden referentiewerk, resterend totaal en tijdigheid: onbekend. Onbekende uitkomsten kunnen nog reserveringen vasthouden.";
   renderDetails(s);
   replace("share-data",table("Fair-sharegegevens",["Organisatie","Klasse","Gewicht","Gereserveerd (RWU)","Bediend (RWU)","Geleend (RWU)","Herkomst"],s.shares.map(x=>[org(x.org_id),x.tier,num(x.weight),num(x.reserved_work_units),num(x.served_work_units),num(x.borrowed_work_units),measurement(x.measurement_source)+(s.fixture?" · fixture":" · uitvoeringsmodus onbekend")])));
-  replace("errors",...(s.errors.length?s.errors.map(e=>append(el("article",null,"data-row"),rowTop(providerName(e.provider_id,s),tag(e.code,"warn")),el("p",e.message),el("p",s.fixture?"Fixture · geen runtimebewijs":"Uitvoeringsmodus niet geleverd","sub"))):[empty("Geen foutrecords gemeld; dit is geen bewijs dat alle providers gezond zijn.")]));
+  const hybrid=s.fixture?null:s.errors.find(e=>e.code==="security_hybrid_profile");
+  const errors=s.errors.filter(e=>e!==hybrid);
+  $("security-profile").hidden=!hybrid;
+  if(hybrid) replace("security-profile",append(el("article",null,"data-row"),el("h3","Gemeld hybride profiel"),el("p",hybrid.message)));
+  else replace("security-profile");
+  replace("errors",...(errors.length?errors.map(e=>append(el("article",null,"data-row"),rowTop(providerName(e.provider_id,s),tag(e.code,"warn")),el("p",e.message),el("p",s.fixture?"Fixture · geen runtimebewijs":"Uitvoeringsmodus niet geleverd","sub"))):[empty("Geen foutrecords gemeld; dit is geen bewijs dat alle providers gezond zijn.")]));
   updateFreshness();
 }
 function renderDetails(s){
@@ -292,6 +297,8 @@ function renderDetails(s){
     el("p","Kostengrondslag: gerapporteerd kostbedrag + tariefversie. Het contract heeft geen afzonderlijke kostenbron; tokenbron is niet automatisch kostenbron. Geen totaal of verrekening afgeleid.","note"));
 }
 function renderUnknown(){
+  $("security-profile").hidden=true;
+  replace("security-profile");
   for(const id of ["route-preview","route-overview","orgs","cloud","counts","requests","decisions","share-data","usage-data","errors"]) replace(id,empty("Onbekend · geen geldige snapshot."));
   $("work-note").textContent="Geen gegevens om aanvraag- of pogingtellers te bepalen.";
   $("filter-summary").textContent="Geen geldige snapshot.";

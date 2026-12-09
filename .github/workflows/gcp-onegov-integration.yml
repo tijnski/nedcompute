@@ -40,12 +40,18 @@ jobs:
       - name: Install pinned qualification tools
         run: |
           set -euo pipefail
-          uv python install 3.14.6
-          uv venv --python 3.14.6
-          uv pip install --python .venv/bin/python -e 'tooling[dev]' -r tooling/requirements-qualification.txt
-          .venv/bin/python -m playwright install chromium
+          python_archive="$RUNNER_TEMP/onegov-python.tar.gz"
+          curl --fail --silent --show-error --location --max-time 90 \
+            'https://github.com/astral-sh/python-build-standalone/releases/download/20261208/cpython-3.15.3%2B20261208-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz' \
+            --output "$python_archive"
+          echo "c2c2993b2596ecab4aeee241a61d3aa52b0420782604b3dfac499c0aa8942323  $python_archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/onegov-python"
+          tar -xzf "$python_archive" -C "$RUNNER_TEMP/onegov-python"
+          uv venv --python "$RUNNER_TEMP/onegov-python/python/bin/python3.15" .venv-secure
+          uv pip install --python .venv-secure/bin/python -e 'tooling[dev]' -r tooling/requirements-qualification.txt
+          .venv-secure/bin/python -m playwright install chromium
           # The JIT runner has no sudo. Extract missing distro packages into its job directory.
-          if ! deps="$(.venv/bin/python -m playwright install-deps --dry-run chromium)"; then
+          if ! deps="$(.venv-secure/bin/python -m playwright install-deps --dry-run chromium)"; then
             printf '%s\n' "$deps"
             mapfile -t packages < <(printf '%s\n' "$deps" | sed -nE 's/^  ([a-z0-9][a-z0-9.+:-]*)$/\1/p')
             test "${#packages[@]}" -gt 0
@@ -60,9 +66,12 @@ jobs:
             root="$RUNNER_TEMP/onegov-chromium"
             echo "LD_LIBRARY_PATH=$root/usr/lib/x86_64-linux-gnu" >> "$GITHUB_ENV"
             if test -d "$root/usr/share/fonts"; then
-              printf '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig><include>/etc/fonts/fonts.conf</include><dir>%s/usr/share/fonts</dir></fontconfig>\n' \
-                "$root" > "$root/fonts.conf"
+              printf '<?xml version="1.0"?><fontconfig><dir>%s/usr/share/fonts</dir><cachedir>%s/onegov-font-cache</cachedir></fontconfig>\n' \
+                "$root" "$RUNNER_TEMP" > "$root/fonts.conf"
               echo "FONTCONFIG_FILE=$root/fonts.conf" >> "$GITHUB_ENV"
+            fi
+            if test -d "$root/usr/share/X11/xkb"; then
+              echo "XKB_CONFIG_ROOT=$root/usr/share/X11/xkb" >> "$GITHUB_ENV"
             fi
           fi
           archive="$RUNNER_TEMP/gitleaks.tar.gz"
@@ -73,5 +82,23 @@ jobs:
           mkdir "$RUNNER_TEMP/onegov-bin"
           tar -xzf "$archive" -C "$RUNNER_TEMP/onegov-bin" gitleaks
           echo "$RUNNER_TEMP/onegov-bin" >> "$GITHUB_PATH"
+      - name: Verify Chromium and hybrid TLS support
+        env:
+          DEBUG: pw:browser
+        run: |
+          .venv-secure/bin/python - <<'PY'
+          import ssl
+          from playwright.sync_api import expect, sync_playwright
+
+          ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).set_groups("X25519MLKEM768")
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch()
+              page = browser.new_page()
+              page.set_content("<p>OneGov</p>")
+              expect(page.get_by_text("OneGov")).to_be_visible()
+              browser.close()
+          PY
       - name: Full release qualification
+        env:
+          DEBUG: pw:browser
         run: tooling/scripts/qualify.sh

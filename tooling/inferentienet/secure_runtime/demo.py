@@ -27,7 +27,7 @@ def local_request(url, token, classification, attempt=None, job=None):
     )
 
 
-def demo(world, directory):
+def demo(world, directory, *, observe=None):
     state = ClusterState.provision(directory)
     with cluster(world, state) as (urls, _):
         observations = []
@@ -55,7 +55,7 @@ def demo(world, directory):
             audit.proof(index, bundle)
         status, snap, _ = request_json(urls["ministerie"] + "/demo/v1/snapshot")
         require(status == 200, "snapshot_unavailable")
-        return {
+        result = {
             "profile": HYBRID_V1,
             "transport": f"TLS 1.3 {GROUP} mTLS",
             "openssl": ssl.OPENSSL_VERSION,
@@ -70,3 +70,7 @@ def demo(world, directory):
             "independent_proof_of_execution": False,
             "paid_provider_calls": 0,
         }
+
+        if observe is not None:
+            observe(urls, snap, result)
+        return result

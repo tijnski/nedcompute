@@ -2,7 +2,9 @@
 
 import argparse
 import json
+import os
 import secrets
+import ssl
 import sys
 import tempfile
 import threading
@@ -37,10 +39,19 @@ def stop(server):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-only", action="store_true", help="exit after the demo's checks")
+    parser.add_argument("--browser-check", action="store_true", help="verify the secure dashboard in Chromium")
+    parser.add_argument("--legacy", action="store_true", help="select only the bearer-authenticated mock profile")
     parser.add_argument(
         "--evaluation-dir", type=Path, default=ROOT / "evidence/integration/aef7b9a/scenarios"
     )
     args = parser.parse_args()
+    if args.browser_check and args.legacy:
+        parser.error("--browser-check is for the hybrid demo")
+    if not args.legacy:
+        try:
+            ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).set_groups("X25519MLKEM768")
+        except (AttributeError, ValueError, ssl.SSLError):
+            parser.error("hybrid mode requires Python 3.15 with OpenSSL support for X25519MLKEM768")
     sys.path.insert(0, str(HERE / "dashboard"))
     from server import SCHEMA, load_evaluation, make_handler, runtime_endpoint
 
@@ -132,12 +143,13 @@ def main():
         hybrid = run_hybrid_demo()
         require(all(hybrid["cases"].values()), "separate hybrid receipts and checkpoint demo")
         print("Signed trust and hybrid checks use temporary synthetic ledgers.", flush=True)
-        print(f"Dashboard {dashboard_url}/", flush=True)
-        if not args.check_only:
+        if args.legacy:
+            print(f"Dashboard {dashboard_url}/", flush=True)
+        if args.legacy and not args.check_only:
             print("Press Ctrl+C to stop the demo.", flush=True)
             threading.Event().wait()
     except KeyboardInterrupt:
-        pass
+        return
     finally:
         if dashboard:
             stop(dashboard)
@@ -145,6 +157,59 @@ def main():
             stop(server)
         for gateway in gateways.values():
             gateway.runtime.close()
+
+    if args.legacy:
+        return
+
+    from inferentienet.secure_runtime.demo import demo as secure_demo
+
+    def secure_dashboard(secure_urls, _snapshot, result):
+        require(
+            result["receipt_count"] == 4 and result["hybrid_checkpoint_attestations"] == 3,
+            "four hybrid runtime receipts and three checkpoint votes",
+        )
+        endpoint = runtime_endpoint(secure_urls["ministerie"])
+        handler = make_handler("runtime", endpoint, reports)
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as viewer:
+            threading.Thread(target=viewer.serve_forever, daemon=True).start()
+            try:
+                url = f"http://127.0.0.1:{viewer.server_port}"
+                code, envelope, _ = request_json(url + "/api/snapshot")
+                require(code == 200 and envelope["source"] == "runtime", "dashboard reads hybrid mock runtime")
+                Draft202012Validator(SCHEMA, format_checker=FormatChecker()).validate(envelope["snapshot"])
+                require(
+                    all(entry in envelope["snapshot"]["errors"] for entry in result["dashboard_security_status"]),
+                    "dashboard reports the secure runtime's receipt and audit status",
+                )
+                if args.browser_check:
+                    from playwright.sync_api import expect, sync_playwright
+
+                    chrome = Path(os.environ.get(
+                        "CHROME_EXECUTABLE", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+                    ))
+                    with sync_playwright() as pw:
+                        options = {"executable_path": str(chrome)} if chrome.exists() else {}
+                        browser = pw.chromium.launch(headless=True, **options)
+                        page = browser.new_page()
+                        page.goto(url)
+                        expect(page.locator("#security-profile")).to_contain_text(
+                            "Accepted receipts 4, covered by 3-of-4 checkpoints 4"
+                        )
+                        browser.close()
+                    print("PASS Chromium renders the secure runtime's reported status", flush=True)
+                print(f"Hybrid mock dashboard {url}/", flush=True)
+                if not args.check_only:
+                    print("Press Ctrl+C to stop the demo.", flush=True)
+                    threading.Event().wait()
+            finally:
+                viewer.shutdown()
+
+    print("SECURE MOCK · signed capacity, hybrid TLS and durable receipts", flush=True)
+    try:
+        with tempfile.TemporaryDirectory(prefix="onegov-secure-demo-") as directory:
+            secure_demo(world, Path(directory) / "state", observe=secure_dashboard)
+    except KeyboardInterrupt:
+        return
 
 
 if __name__ == "__main__":

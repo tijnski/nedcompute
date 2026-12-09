@@ -21,7 +21,7 @@ python -m inferentienet.post_quantum.benchmark --iterations 500
 python -m inferentienet.post_quantum.tls_demo
 ```
 
-The secure tests are a separate target so the existing Python 3.14 release qualification can still run its original scope. Secure qualification requires the 3.15+ transport tests to run without skips. The combined tooling suite also includes the standalone Agent 6 OpenSSL CLI check. Provide a compatible `openssl` on PATH for that check. The benchmark measures local key generation, signing and verification. The four demo latencies include routing, TLS, local mock inference and database commits. These single observations do not characterize throughput.
+Run the secure tests independently when developing this adapter. Integration release qualification uses Python 3.15 and requires all transport tests to run without skips. The combined tooling suite also includes the standalone Agent 6 OpenSSL CLI check. Provide a compatible `openssl` on PATH for that check. The benchmark measures local key generation, signing and verification. The four demo latencies include routing, TLS, local mock inference and database commits. These single observations do not characterize throughput.
 
 ## Run a persistent local cluster
 

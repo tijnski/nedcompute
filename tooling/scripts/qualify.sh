@@ -4,7 +4,7 @@ set -euo pipefail
 
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 cd "$root"
-python="$root/.venv/bin/python"
+python="$root/.venv-secure/bin/python"
 reports=$(mktemp -d "${TMPDIR:-/tmp}/onegov-qualification.XXXXXXXX")
 echo "Qualification output: $reports"
 git rev-parse HEAD
@@ -13,13 +13,14 @@ export PYTHONPATH="$root/tooling:$root"
 export PYTHONDONTWRITEBYTECODE=1
 export ONEGOV_DASHBOARD_BROWSER_PYTHON="$python"
 
-"$root/.venv/bin/ruff" check tooling
-"$root/.venv/bin/ruff" check --isolated --select E9,F submissions/fairshare/{demo.py,evaluation,dashboard,trust,performance,red-team}
+"$root/.venv-secure/bin/ruff" check tooling
+"$root/.venv-secure/bin/ruff" check --isolated --select E9,F submissions/fairshare/{demo.py,evaluation,dashboard,trust,performance,red-team,secure_runtime}
 gitleaks git --log-opts=HEAD --redact --no-banner .
 uv pip freeze --python "$python" | sed '/^-e /d' > "$reports/audit-pins.txt"
 "$python" -m pip_audit --strict --no-deps --disable-pip -r "$reports/audit-pins.txt"
 
 "$python" -m pytest tooling/tests submissions/fairshare/performance submissions/fairshare/red-team/tests \
+    submissions/fairshare/secure_runtime/tests \
     -q -rs --junitxml="$reports/tests.xml"
 "$python" - "$reports/tests.xml" <<'PY'
 import sys
@@ -72,5 +73,5 @@ browser="$reports/browser/submissions/fairshare/dashboard"
 "$python" -m inferentienet.litellm_config --check
 "$python" -m inferentienet.router --org gemeenten --data-class vertrouwelijk --task chat --load uvo-rc1=0.95
 "$python" tooling/examples/federation_demo.py
-"$python" -m submissions.fairshare.demo --check-only --evaluation-dir "$reports/scenarios"
+"$python" -m submissions.fairshare.demo --check-only --browser-check --evaluation-dir "$reports/scenarios"
 echo "Release qualification completed: $reports"

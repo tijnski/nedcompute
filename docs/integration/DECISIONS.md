@@ -11,3 +11,5 @@
 
 9. **Keep the performance planner selectable in replay.** Agent 8 improved the paired busy-day on-time score with unchanged original workload, critical trace and hard admissions. The completed tail grew. Keep deadline-spread out of default runtime routing until owners review this trade-off and qualify it against real dispatch semantics.
 10. **Treat entirely unresolved execution slots as degraded.** Keep their reservations intact and report a provider diagnostic under the existing snapshot schema. Make Agent 10’s ordinary backend-failure check required alongside the performance tests.
+
+11. **Require the secure mock profile in release qualification.** Preserve strict legacy HTTP for an explicit demo option and use the Agent 9 hybrid profile by default for the jury dashboard. Its native receipt leaves include full hybrid evidence. Python 3.15 and hybrid TLS support are required. The dashboard reports the gateway's status under the existing schema, and the CLI verifies receipts and checkpoint proofs.
