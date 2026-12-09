@@ -127,6 +127,12 @@ class NodeClient:
     def execution(self, grant, emit):
         return RemoteExecution(self, grant, emit)
 
+    def execution_packet(self, grant, request):
+        require(
+            request.messages == MESSAGES and request.max_output_tokens == OUTPUT, "worker_request_mismatch"
+        )
+        return self.command("execute", grant["job"])
+
 
 @dataclass
 class RemoteExecution:
@@ -142,14 +148,13 @@ class RemoteExecution:
             and request.provider_id == node.site
             and request.model_id == grant["model_id"]
             and request.origin_org == grant["org"]
-            and request.messages == MESSAGES
-            and request.max_output_tokens == OUTPUT,
+            and request.max_output_tokens == grant["output"],
             "worker_request_mismatch",
         )
         started = monotonic()
         parts = []
         final = None
-        with node.http.open("/execute", node.command("execute", grant["job"]), timeout=timeout_s) as response:
+        with node.http.open("/execute", node.execution_packet(grant, request), timeout=timeout_s) as response:
             for raw in lines(response, started + timeout_s):
                 packet = read_json(raw)
                 require(final is None, "unexpected_worker_frame")

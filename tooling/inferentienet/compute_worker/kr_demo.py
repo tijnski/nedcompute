@@ -115,7 +115,7 @@ def make_worker(site):
     )
 
 
-def prepare(directory, enrollments):
+def prepare(directory, enrollments, *, world=None):
     directory.mkdir(mode=0o700)
     authority_dir = directory / "authority"
     authority_dir.mkdir(mode=0o700)
@@ -143,7 +143,7 @@ def prepare(directory, enrollments):
         for value in (row["key"], row["receipt_key"]["ed25519"], row["receipt_key"]["mldsa65"])
     ]
     require(len(set(all_keys)) == len(all_keys), "shared_worker_keys")
-    world = rehearsal_world()
+    world = world or rehearsal_world()
     genesis, keys, validators = provision(
         world, workers={site: {**row, "execution_profile": WORKER_USAGE} for site, row in rows.items()}
     )

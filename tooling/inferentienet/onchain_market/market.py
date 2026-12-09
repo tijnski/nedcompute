@@ -8,7 +8,7 @@ from decimal import Decimal
 from math import ceil
 
 from ..router import Request, SiteSnapshot, hard_exclusions, planning_admission, resolve_model_class, route
-from .protocol import MarketRejected, fields, ident, integer, require
+from .protocol import MarketRejected, fields, hex32, ident, integer, require
 
 HOLDING = {"RESERVED", "DISPATCHED", "DISPUTED"}
 PRICE = 10
@@ -47,7 +47,8 @@ def eligible(state, world, demand, site_id):
         demand["org"], demand["tier"], demand["class"], demand["task"], demand["input"], demand["output"]
     )
     return (
-        (worker_profile(state, site_id) != WORKER_USAGE or demand["class"] == "openbaar")
+        (world.policy.version != "kr-chat-v1" or site_id in demand.get("provider_candidates", ()))
+        and (worker_profile(state, site_id) != WORKER_USAGE or demand["class"] == "openbaar")
         and site_id not in state["disabled"]
         and not state["restrictions"].get(demand["org"], {}).get(demand["class"], {}).get(relation)
         and world.network.model_for(site, demand["model"]) is not None
@@ -84,7 +85,29 @@ def publish_offer(state, world, actor, data, now):
 
 
 def prepare_bid(state, world, actor, data, now):
-    fields(data, "job class tier task input output max_price expires policy")
+    base_fields = "job class tier task input output max_price expires policy"
+    if world.policy.version == "kr-chat-v1":
+        fields(data, base_fields + " prompt_commitment provider_candidates")
+        hex32(data["prompt_commitment"])
+        candidates = data["provider_candidates"]
+        require(
+            type(candidates) is list
+            and 1 <= len(candidates) <= 2
+            and all(type(site) is str and site in world.network.sites for site in candidates)
+            and candidates == sorted(set(candidates)),
+            "invalid_provider_candidates",
+        )
+        require(
+            data["class"] == "openbaar"
+            and data["tier"] == "interactief"
+            and data["task"] == "chat"
+            and data["input"] == 1600
+            and type(data["output"]) is int
+            and 1 <= data["output"] <= 128,
+            "kr_chat_policy_denied",
+        )
+    else:
+        fields(data, base_fields)
     ident(data["job"])
     require(data["job"] not in state["jobs"], "duplicate_job")
     require(

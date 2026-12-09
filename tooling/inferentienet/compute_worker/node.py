@@ -52,9 +52,9 @@ MAX_REQUEST = 256 * 1024
 def worker_identity(world, worker, external=False):
     site = world.network.sites[worker.site]
     if external:
-        # Only the isolated, fixed-fixture rehearsal permits ownerless commercial workers.
+        # Only explicit, isolated Korean demo profiles permit ownerless commercial workers.
         require(
-            world.policy.version == "kr-synthetic-v1"
+            world.policy.version == ("kr-chat-v1" if external == "chat" else "kr-synthetic-v1")
             and site.kind == "commercieel"
             and site.owner is None
             and site.accepts_data_classes == ("openbaar",)
