@@ -10,6 +10,7 @@ SOURCE = "onegov-market/v1"
 EXECUTION = "secure_loopback_mock"
 TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
+HEX96 = re.compile(r"[0-9a-f]{96}")
 SAFE_INTEGER = 2**53 - 1
 
 
@@ -119,8 +120,9 @@ def validate(data):
     for name in ("validators", "finalized_by"):
         for signer in _items(data[name], f"$.{name}"):
             _text(signer, f"$.{name}")
-    for name in ("tx_root", "state_root"):
-        _text(data[name], f"$.{name}", HEX64)
+    # The producer uses the SHA-384 Merkle profile for transactions and SHA-256 for state.
+    _text(data["tx_root"], "$.tx_root", HEX96)
+    _text(data["state_root"], "$.state_root", HEX64)
     pressure = data["pressure"]
     _keys(pressure, "$.pressure", (
         "borrowing_observed", "borrowed_from", "concurrent_ordinary_market_result",

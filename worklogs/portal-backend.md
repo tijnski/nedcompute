@@ -40,3 +40,9 @@ Using the existing environment without modification:
 ## Remaining scope
 
 These are fixed mock demonstration reports on distinct ledgers. This slice does not introduce a combined execution ledger, live inference, mutable portal controls, report-file CLI inputs, or unified demonstration orchestration. Combined frontend/browser qualification belongs to the integrator after the other slices are merged.
+
+## Producer-width repair
+
+Combined qualification exposed a mismatch that the synthetic fixtures had missed: the actual market transaction root is a 96-character lowercase hexadecimal SHA-384 Merkle root, while the state root is a 64-character SHA-256 digest. The new validator had incorrectly required 64 characters for both. The repair validates the two exact widths separately; no fields are discarded and the closed shape is unchanged.
+
+The producer paths are `onchain_market/chain.py::make_block` (Merkle root and state digest), `post_quantum/merkle.py` (SHA-384 profile), and `onchain_market/protocol.py::digest` (SHA-256). A bounded actual mock-market demonstration with three benchmark blocks and a 0.01-second target interval reproduced the fixed error path/type, then passed `market_view.validate(summary(report))` after the correction. The isolated E9/F lint and diff check passed. The regression owner is correcting both synthetic transaction-root fixtures and adding wrong-width rejection coverage; root owns the final HTTP and full-gate rerun.
