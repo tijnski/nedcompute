@@ -6,7 +6,7 @@ import {$, ORG_IDS, ORG_NAMES, REASONS, STATUSES, UNKNOWN, append, bar, carryBar
 
 const TYPE_ORDER = ["chosen", "excluded", "denied"];
 const TYPE_LABEL = {chosen: "Gekozen", excluded: "Uitgesloten", denied: "Geweigerd"};
-const KIND_LABEL = {local: "Lokaal uitgevoerd", fed: "Rechtstreekse federatie", eu: "EU-cloud", other: "Overige bestemming", none: "Geen bestemming"};
+const KIND_LABEL = {local: "Lokale route gekozen", fed: "Rechtstreekse federatie", eu: "EU-cloud", other: "Overige bestemming", none: "Geen bestemming"};
 const PLAY_MS = 900;
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
@@ -322,7 +322,7 @@ export function createNetwork() {
     const s = snapshot, title = $("net-panel-title");
     title.tabIndex = -1;
     if (!s) { title.textContent = "Gemelde routes"; panel.replaceChildren(empty("Onbekend · geen geldige snapshot.")); return; }
-    const sourceMark = provenance(s.fixture ? "fixture" : "mock", s.fixture ? "Fixture · geen uitgevoerde run" : "Runtime-snapshot");
+    const sourceMark = provenance(s.fixture ? "fixture" : "runtime", s.fixture ? "Fixture · geen uitgevoerde run" : "Runtime-snapshot");
     if (!selected) {
       title.textContent = "Gemelde routes";
       const list = edges.filter(visible);
@@ -342,7 +342,7 @@ export function createNetwork() {
         fact("Als herkomst gekozen", num(count(out, "chosen")));
         fact("Als herkomst geweigerd", num(count(out, "denied")));
       }
-      fact("Ontvangen van anderen", num(incoming.reduce((n, e) => n + e.decisions.length, 0)));
+      fact("Gekozen door anderen", num(incoming.reduce((n, e) => n + e.decisions.length, 0)));
       panel.replaceChildren(backButton(), sourceMark, facts, edgeList(mine, "Geen gemelde routes van of naar deze partij."),
         el("p", "Tellingen zijn beslisrecords in deze snapshot, geen verkeersvolume.", "sub"));
       return;

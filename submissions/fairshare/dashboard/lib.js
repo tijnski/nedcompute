@@ -35,6 +35,18 @@ const wholePercent = new Intl.NumberFormat("nl-NL", {style: "percent", maximumFr
 export const percent0 = v => typeof v === "number" && Number.isFinite(v) ? wholePercent.format(v) : UNKNOWN;
 export const shortHash = v => typeof v === "string" && v.length > 12 ? v.slice(0, 12) : labels(v);
 
+export function isStale(s, now = Date.now()) {
+  const timestamp = Date.parse(s.generated_at);
+  return !Number.isFinite(timestamp) || timestamp > now + 5000 || now - timestamp > s.stale_after_s * 1000;
+}
+export function providerCurrent(p, s, fresh, now = Date.now()) {
+  if (s.fixture || !fresh || p.observed_at == null) return false;
+  const observed = Date.parse(p.observed_at);
+  return Number.isFinite(observed) && observed <= now + 5000 && now - observed <= s.stale_after_s * 1000;
+}
+export const reportedLive = (r, s) => !s.fixture && r.execution_mode === "live" && r.measurement_source === "provider_response" && r.state === "completed";
+export const attemptProvenance = (r, s) => s.fixture ? "fixture" : reportedLive(r, s) ? "live" : r.execution_mode === "live" ? "configured" : "mock";
+
 export function el(tag, text, cls) {
   const node = document.createElement(tag);
   if (text !== undefined && text !== null) node.textContent = String(text);
@@ -83,7 +95,9 @@ export function tag(text, kind = "") {
 export const PROVENANCE = {
   fixture: {label: "Fixture", detail: "Synthetische voorbeelddata; geen uitgevoerde run"},
   simulation: {label: "Simulatie", detail: "Opgeslagen offline simulatie met fictief referentiewerk"},
-  mock: {label: "Mock-runtime", detail: "Runtime-snapshot; uitvoering nagebootst, geen provider aangeroepen"},
+  runtime: {label: "Runtime-snapshot", detail: "Operationele metadata; de uitvoeringsmodus en meetbron staan per poging"},
+  mock: {label: "Mock-runtime", detail: "Uitvoering ingesteld als mock; geen echte modeluitvoering"},
+  configured: {label: "Live ingesteld", detail: "Live uitvoering ingesteld; geen afgeronde providerrespons bevestigd"},
   live: {label: "Live gemeld", detail: "Door de producer gemelde providerrespons; niet onafhankelijk geverifieerd"},
   recorded: {label: "Opgenomen testbewijs", detail: "Lokaal uitgevoerde test op synthetische gegevens; hashes gecontroleerd"},
   none: {label: "Geen bewijs", detail: "Niets aangeleverd"},

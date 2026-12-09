@@ -1,11 +1,11 @@
 // Page renderers. Each takes validated data and writes text nodes; derived numbers are
 // limited to counting visible records and simple ratios of reported values.
 import {$, MEASUREMENTS, MODES, MODE_LABELS, ORG_IDS, ORG_NAMES, REASONS, SCENARIOS, STATES, STATUSES, TIERS, UNKNOWN,
-  USAGE_SOURCES, append, bar, carryBars, dl, el, empty, icon, labels, measurement, money, num, org, percent, percent0,
-  provenance, replace, shortHash, table, tag, time, tooltip} from "./lib.js";
+  USAGE_SOURCES, append, attemptProvenance, bar, carryBars, dl, el, empty, icon, labels, measurement, money, num, org, percent, percent0,
+  provenance, providerCurrent, replace, reportedLive, shortHash, table, tag, time, tooltip} from "./lib.js";
 
 const STATE_TONE = {completed: "good", running: "run", queued: "queue", reserved: "reserve", rejected: "bad", failed: "bad", cancelled: "muted", unknown: "warn"};
-const sourceOf = s => s.fixture ? "fixture" : "mock";
+const sourceOf = s => s.fixture ? "fixture" : "runtime";
 const fillOf = (s, mode) => s.fixture ? "fill-fixture" : mode === "live" ? "fill-live" : "fill-mock";
 const plural = (n, one, many) => num(n) + " " + (n === 1 ? one : many);
 
@@ -18,8 +18,8 @@ export function providerName(id, s) {
   return p?.owner_org ? org(p.owner_org) + " · " + id : id;
 }
 export const matchingRequest = (d, s) => s.requests.find(x => x.attempt_id === d.attempt_id && x.request_id === d.request_id && x.origin_org === d.origin_org);
-export const attemptLabel = (r, s) => (s.fixture ? "Fixture · " : "") + r.execution_mode;
-export const reportedLive = (r, s) => !s.fixture && r.execution_mode === "live" && r.measurement_source === "provider_response" && r.state === "completed";
+export const attemptLabel = (r, s) => s.fixture ? "Fixture · " + r.execution_mode : reportedLive(r, s) ? "Live gemeld" : r.execution_mode === "live" ? "Live ingesteld" : "Mock-runtime";
+export {reportedLive};
 
 function statusTag(p, s) {
   const node = tag(STATUSES[p.status] || UNKNOWN);
@@ -38,22 +38,117 @@ function link(text, href) {
   return a;
 }
 
+// ── Session profiles and separately recorded module results ───────────────
+const PROFILE_LABELS = {federation: "Gatewayfederatie", market: "Computemarkt", confidential_audit: "Audit & privacy", combined: "Meerdere profielen · afzonderlijke grootboeken"};
+function recordedTime(milliseconds) {
+  const node = el("time", time(milliseconds == null ? null : new Date(milliseconds).toISOString()), "recorded-at");
+  if (milliseconds != null) node.dateTime = new Date(milliseconds).toISOString();
+  return node;
+}
+function recordedSource(data) {
+  return append(el("p", null, "module-time"), el("span", "Vastgelegd demomoment · "), recordedTime(data.as_of_ms));
+}
+function renderOnce(id, signature, build) {
+  const host = $(id), key = JSON.stringify(signature);
+  if (host.dataset.renderKey === key) return;
+  host.dataset.renderKey = key;
+  build(host);
+}
+const moduleStateText = state => state.status === "available" ? "Vastgelegde mockrun"
+  : state.status === "loading" ? "Samenvatting laden…"
+  : state.status === "not_configured" ? "Niet gestart in deze sessie"
+  : "Niet beschikbaar · " + (state.error || "samenvatting kon niet worden gelezen");
+function modulePlaceholder(state, name) {
+  return el("p", state.status === "not_configured" ? name + " is een afzonderlijk profiel en is hier niet gestart."
+    : state.status === "loading" ? "De serverbron wordt gelezen."
+    : "Geen bruikbare samenvatting. Vernieuwen probeert de bron opnieuw.", "sub");
+}
+function moduleLink(name, page) {
+  return append(el("p", null, "module-link"), link(name, page));
+}
+
+export function renderModules({snapshot: s, source, problem, fresh, portal, configProblem, modules}) {
+  const profile = $("portal-profile");
+  const profileLabel = portal ? "Profiel: " + PROFILE_LABELS[portal.profile] : configProblem ? "Profiel niet beschikbaar" : "Profiel laden…";
+  if (profile.textContent !== profileLabel) profile.textContent = profileLabel;
+  renderOnce("module-federation", [s?.run_id, s?.generated_at, s?.organisations.length, s?.requests.length, source, problem, fresh], () => {
+    const status = $("federation-status");
+    status.textContent = !s ? (problem ? "Niet beschikbaar · gatewaybron onbereikbaar" : "Snapshot laden…")
+      : s.fixture ? "Fixture · voorbeelddata" : fresh && !problem ? "Actuele gatewaysnapshot" : "Laatste gatewaysnapshot · verouderd";
+    status.className = "module-status" + (!s || s.fixture || !fresh || problem ? " warn" : "");
+    replace("federation-summary", ...(s ? [dl([["Organisaties", num(s.organisations.length)], ["Zichtbare pogingen", num(s.requests.length)]], "facts-list tight"),
+      append(el("p", null, "module-time"), el("span", "Snapshot · "), recordedTime(Date.parse(s.generated_at)))]
+      : [el("p", "Operationele routes en capaciteit zijn nog onbekend.", "sub")]));
+  });
+  for (const name of ["market", "audit"]) {
+    const state = modules[name], capability = portal?.capabilities[name];
+    renderOnce("module-" + name, [state, capability], () => {
+      const status = $(name + "-status"), at = $(name + "-as-of"), data = state.data;
+      status.textContent = moduleStateText(state);
+      status.className = "module-status" + (state.status === "error" ? " bad" : state.status === "available" ? "" : " warn");
+      at.replaceChildren();
+      if (state.status !== "available" || !data) {
+        replace(name + "-summary", modulePlaceholder(state, name === "market" ? "De computemarkt" : "Audit & privacy"));
+        return;
+      }
+      at.append(el("span", "Vastgelegd demomoment · "), recordedTime(data.as_of_ms));
+      const facts = name === "market"
+        ? [["Uitgegeven credits", num(data.issued)], ["Blokhoogte", num(data.height)], ["Afgewikkelde opdrachten", num(data.jobs.filter(job => job.state === "SETTLED").length) + " van " + num(data.jobs.length)]]
+        : [["Blokhoogte", num(data.ledger.height)], ["Geverifieerde bewijzen", num(data.envelopes.filter(envelope => envelope.verified).length) + " van " + num(data.envelopes.length)],
+          ["Vrijgegeven organisaties", num(data.streams.filter(stream => stream.disclosure !== null).length) + " van " + num(data.streams.length)]];
+      replace(name + "-summary", dl(facts, "facts-list tight"),
+        capability?.retention_clock === "injected_demo" ? el("p", "Bewaarstatus met gesimuleerde klok.", "sub") : null,
+        moduleLink(name === "market" ? "Computemarkt bekijken" : "Audit & privacy bekijken", capability.page));
+    });
+  }
+  const market = modules.market;
+  renderOnce("market-settlement", [market, portal?.capabilities.market], host => {
+    const heading = el("h3", "Computemarkt · fictieve credits");
+    if (market.status !== "available" || !market.data) {
+      host.replaceChildren(heading, el("p", moduleStateText(market), "module-status"), modulePlaceholder(market, "De computemarkt"));
+      return;
+    }
+    const data = market.data;
+    host.replaceChildren(heading, recordedSource(data),
+      el("p", "De afzonderlijke marktadministratie meldt " + num(data.issued) + " uitgegeven credits en " + num(data.jobs.filter(job => job.state === "SETTLED").length) + " afgewikkelde opdrachten van " + num(data.jobs.length) + ". Credits zijn fictieve rekeneenheden; deze saldi worden niet opgeteld bij de EUR-kosten hierboven.", "sub"),
+      table("Creditposities in het vastgelegde marktresultaat", ["Organisatie", "Beschikbare credits"], Object.entries(data.balances).map(([id, balance]) => [org(id), num(balance)]), {rowHeaders: true, numeric: [1]}),
+      moduleLink("Computemarkt bekijken", portal.capabilities.market.page));
+  });
+  const audit = modules.audit;
+  renderOnce("audit-integration", [audit, portal?.capabilities.audit], host => {
+    const intro = el("p", "Dit profiel gebruikt zero-knowledge-bewijzen voor verbruiksadministratie op een eigen grootboek. Het staat los van de native receiptcheckpoints hierboven.", "sub");
+    if (audit.status !== "available" || !audit.data) {
+      host.replaceChildren(el("p", moduleStateText(audit), "module-status"), intro, modulePlaceholder(audit, "Audit & privacy"));
+      return;
+    }
+    const data = audit.data;
+    host.replaceChildren(recordedSource(data), intro,
+      dl([["Blokhoogte", num(data.ledger.height)], ["Geverifieerde bewijzen", num(data.envelopes.filter(envelope => envelope.verified).length) + " van " + num(data.envelopes.length)]], "facts-list"),
+      portal.capabilities.audit.retention_clock === "injected_demo" ? el("p", "De bewaartermijn is gedemonstreerd met een gesimuleerde klok. De vastgelegde bewaarmelding is geen actuele acceptatie- of verwijderstatus.", "note") : null,
+      el("p", "Versleutelde gegevens per opdracht staan in de beheerde auditkluis en registraradministratie. De bewaartermijn wist niet automatisch runtimekopieën of exports. Een on-chain versleutelde blobledger is nog niet geïmplementeerd.", "note"),
+      moduleLink("Audit & privacy bekijken", portal.capabilities.audit.page));
+  });
+}
+
 // ── Overzicht ──────────────────────────────────────────────────────────────
 export function renderStatusFacts(s, fresh) {
   const local = s.providers.filter(p => p.kind === "organisation");
   const gp = s.providers.find(p => p.id === "greenpt-eu");
+  const observed = local.filter(p => providerCurrent(p, s, fresh));
   const unique = new Set(s.requests.map(r => JSON.stringify([r.origin_org, r.request_id])));
   const qualifier = s.fixture ? " · fixture" : fresh ? "" : " · niet actueel";
   replace("status-facts",
     fact("Routeermodus", s.routing_mode, "Beleid " + s.policy_version),
     fact("Organisaties met record", num(s.organisations.length) + " van " + num(ORG_IDS.length), "Elk met een eigen gateway"),
-    fact("Lokale aanbieders gereed", num(local.filter(p => p.status === "ready").length) + " van " + num(local.length), "Gemelde status" + qualifier),
-    fact("GreenPT EU", gp ? STATUSES[gp.status] || UNKNOWN : UNKNOWN, gp ? "Modus " + gp.execution_mode + qualifier : "Geen providerrecord"),
+    fact("Actueel als gereed gemeld", s.fixture ? "Niet van toepassing" : !fresh || !observed.length ? "Niet bevestigd" : num(observed.filter(p => p.status === "ready").length),
+      s.fixture || !fresh ? "Lokale aanbieders" + qualifier : num(observed.length) + " van " + num(local.length) + " lokale aanbieders recent waargenomen; overige onbekend"),
+    fact("GreenPT EU", gp ? STATUSES[gp.status] || UNKNOWN : UNKNOWN,
+      gp ? "Modus " + gp.execution_mode + (s.fixture ? " · fixture" : providerCurrent(gp, s, fresh) ? " · actueel gemeld" : " · niet actueel bevestigd") : "Geen providerrecord"),
     fact("Zichtbare pogingen", num(s.requests.length), plural(unique.size, "unieke aanvraag", "unieke aanvragen")),
     fact("Beslisrecords", num(s.decisions.length), plural(s.decisions.filter(d => !d.allowed).length, "weigering", "weigeringen")));
 }
 
-export function renderLadder({snapshot: s, source, problem, evaluation, security}) {
+export function renderLadder({snapshot: s, source, problem, fresh, evaluation, security}) {
   const rows = [];
   const item = (kind, title, meaning, state, on, href, linkText) => {
     const li = el("li", null, "rung" + (on ? " is-on" : ""));
@@ -64,7 +159,7 @@ export function renderLadder({snapshot: s, source, problem, evaluation, security
     rows.push(li);
   };
   item("fixture", "Fixture", "Synthetische voorbeelddata. Laat zien hoe het portaal werkt.",
-    source === "fixture" ? (s ? "Geladen. Dit is wat u nu ziet." : "Gekozen bron, maar nog geen snapshot.") : "Niet in gebruik. Het portaal leest de runtime.",
+    source === "fixture" ? (s ? "Geladen. Dit is wat u nu ziet." : "Gekozen bron, maar nog geen snapshot.") : source === "runtime" ? "Niet in gebruik. Het portaal leest de runtime." : "Bron nog niet vastgesteld.",
     source === "fixture" && Boolean(s), "/", "Netwerk bekijken");
   const evalOk = evaluation?.source === "saved_simulator_reports" && !evaluation.error;
   item("simulation", "Simulatie", "Opgeslagen offline simulaties van drie routeermodi op dezelfde workload.",
@@ -76,13 +171,13 @@ export function renderLadder({snapshot: s, source, problem, evaluation, security
   item("mock", "Mock-runtime", "Echte gateways en echte toelating; de modeluitvoering is nagebootst.",
     source !== "runtime" ? "Niet verbonden. Start het portaal met een runtime-URL."
       : !s ? "Runtime gekozen, maar geen bruikbare snapshot."
-      : problem ? "Laatste snapshot is verouderd; " + plural(mock, "poging", "pogingen") + " in mock-modus."
-      : "Verbonden. " + plural(mock, "poging", "pogingen") + " in mock-modus.",
-    source === "runtime" && Boolean(s) && !problem, "/routering", "Routebeslissingen bekijken");
+      : problem || !fresh ? "Laatste snapshot is verouderd; " + plural(mock, "poging", "pogingen") + " in mock-modus."
+      : "Actuele snapshot. " + plural(mock, "poging", "pogingen") + " in mock-modus.",
+    source === "runtime" && Boolean(s) && fresh && !problem && mock > 0, "/routering", "Routebeslissingen bekijken");
   const live = s && source === "runtime" ? s.requests.filter(r => reportedLive(r, s)).length : 0;
   item("live", "Live gemeld", "Een afgeronde poging met een door de producer gemelde providerrespons.",
     source !== "runtime" ? "Geen. Een fixture kan geen live bewijs bevatten."
-      : live ? plural(live, "afgeronde poging", "afgeronde pogingen") + " met gemelde providerrespons. Niet onafhankelijk geverifieerd."
+      : live ? plural(live, "afgeronde poging", "afgeronde pogingen") + " met gemelde providerrespons" + (fresh && !problem ? " in deze snapshot. " : " in de laatste, verouderde snapshot. ") + "Niet onafhankelijk geverifieerd."
       : "Geen live providerrespons gemeld.",
     live > 0, "/verrekening", "Tokens en kosten bekijken");
   const secOk = security?.source === "recorded_local_evidence" && !security.error;
@@ -171,8 +266,8 @@ export function renderOrganisations(s) {
         append(el("p", null, "gateway"), icon("gateway"), el("span", "Eigen gateway beslist over toelating")));
       const c = routeCounts(id, s);
       const routes = append(el("div", null, "profile-routes"), el("h4", "Gemelde routes"),
-        dl([["Lokaal uitgevoerd", num(c.local)], ["Naar een andere organisatie", num(c.fed)], ["Naar de EU-cloud", num(c.eu)],
-          ...(c.other ? [["Overige bestemming", num(c.other)]] : []), ["Geweigerd als herkomst", num(c.denied)], ["Ontvangen van anderen", num(c.received)]], "facts-list tight"),
+        dl([["Lokale route gekozen", num(c.local)], ["Naar een andere organisatie", num(c.fed)], ["Naar de EU-cloud", num(c.eu)],
+          ...(c.other ? [["Overige bestemming", num(c.other)]] : []), ["Geweigerd als herkomst", num(c.denied)], ["Gekozen door anderen", num(c.received)]], "facts-list tight"),
         el("p", "Beslisrecords in deze snapshot, geen verkeersvolume.", "sub"));
       const providers = el("div", null, "profile-providers");
       if (record) {
@@ -234,50 +329,40 @@ export function renderUtilisation(s) {
 }
 
 export function renderShares(s) {
-  const columns = ["Organisatie", "Klasse", "Gewicht", "Gereserveerd (RWU)", "Bediend (RWU)", "Geleend (RWU)", "Herkomst"];
-  replace("share-data", table("Fair-sharegegevens", columns, s.shares.map(x => [org(x.org_id), x.tier, num(x.weight), num(x.reserved_work_units), num(x.served_work_units), num(x.borrowed_work_units), measurement(x.measurement_source) + (s.fixture ? " · fixture" : " · uitvoeringsmodus onbekend")]), {numeric: [2, 3, 4, 5]}));
+  const columns = ["Organisatie", "Klasse", "Gewicht", "Gereserveerd (RWU)", "Waarvan actief geleend (RWU)", "Afgerond in rekenvenster (RWU)", "Herkomst"];
+  replace("share-data", table("Fair-sharegegevens", columns, s.shares.map(x => [org(x.org_id), x.tier, num(x.weight), num(x.reserved_work_units), num(x.borrowed_work_units), num(x.served_work_units), measurement(x.measurement_source) + (s.fixture ? " · fixture" : " · uitvoeringsmodus onbekend")]), {numeric: [2, 3, 4, 5]}));
   const host = $("share-chart");
   if (!s.shares.length) { host.replaceChildren(empty("Geen fair-sharerecords in deze snapshot.")); return; }
-  const scale = Math.max(1, ...s.shares.map(x => Math.max(x.reserved_work_units ?? 0, (x.served_work_units ?? 0) + (x.borrowed_work_units ?? 0))));
+  // Borrowed work counts active reservations; served work counts completed work in
+  // the gateway's accounting window. They are separate measures, never a stack.
+  const fields = [
+    ["reserved_work_units", "Gereserveerd", "share-reserved"],
+    ["borrowed_work_units", "Waarvan actief geleend", "share-borrowed"],
+    ["served_work_units", "Afgerond in rekenvenster", "share-served"],
+  ];
+  const scale = Math.max(1, ...s.shares.flatMap(x => fields.map(([field]) => x[field] ?? 0)));
   const body = el("div", null, "share-groups");
   for (const tier of Object.keys(TIERS)) {
     const group = s.shares.filter(x => x.tier === tier);
     if (!group.length) continue;
     const total = group.reduce((n, x) => n + x.weight, 0);
-    const rows = el("div", null, "bar-rows");
+    const organisations = el("div", null, "share-measures");
     for (const x of group) {
-      const stack = el("div", null, "stack");
-      stack.setAttribute("role", "img");
-      stack.setAttribute("aria-label", org(x.org_id) + ": gereserveerd " + num(x.reserved_work_units) + ", bediend " + num(x.served_work_units) + ", geleend " + num(x.borrowed_work_units) + " RWU");
-      const segment = (value, cls) => {
-        if (typeof value !== "number" || value <= 0) return;
-        const part = el("span", null, "stack-part " + cls);
-        part.style.inlineSize = value / scale * 100 + "%";
-        stack.append(part);
-      };
-      segment(x.served_work_units, "part-served " + (s.fixture ? "fill-fixture" : ""));
-      segment(x.borrowed_work_units, "part-borrowed");
-      if (typeof x.reserved_work_units === "number" && x.reserved_work_units > 0) {
-        const tick = el("span", null, "stack-tick");
-        tick.style.insetInlineStart = Math.min(100, x.reserved_work_units / scale * 100) + "%";
-        stack.append(tick);
+      const rows = el("div", null, "bar-rows compact");
+      for (const [field, label, fill] of fields) {
+        rows.append(append(el("div", null, "bar-row"), el("p", label, "bar-label"),
+          bar({value: x[field], max: scale, label: org(x.org_id) + ": " + label.toLowerCase() + " " + num(x[field]) + " RWU", fill: s.fixture ? "fill-fixture" : fill}),
+          append(el("p", null, "bar-value"), el("strong", num(x[field]) + " RWU"))));
       }
-      rows.append(append(el("div", null, "bar-row"),
-        append(el("p", null, "bar-label"), el("strong", org(x.org_id)), el("span", "aandeel " + percent0(x.weight / total) + " · gewicht " + num(x.weight))),
-        stack,
-        append(el("p", null, "bar-value"), el("strong", num(x.served_work_units) + " + " + num(x.borrowed_work_units) + " RWU"), el("span", "gereserveerd " + num(x.reserved_work_units)))));
+      organisations.append(append(el("div", null, "share-organisation"),
+        append(el("div", null, "chart-head"), el("h5", org(x.org_id)), el("p", "Gewicht " + num(x.weight) + " · " + percent0(x.weight / total) + " van de gewichten in deze klasse", "sub")), rows));
     }
-    body.append(append(el("div", null, "share-group"), el("h4", "Serviceklasse " + TIERS[tier].toLowerCase()), rows));
+    body.append(append(el("div", null, "share-group"), el("h4", "Serviceklasse " + TIERS[tier].toLowerCase()), organisations));
   }
-  const legend = el("ul", null, "legend");
-  legend.setAttribute("aria-label", "Legenda");
-  append(legend, append(el("li"), el("span", null, "key key-served"), el("span", "Bediend uit eigen aandeel")),
-    append(el("li"), el("span", null, "key key-borrowed"), el("span", "Geleend van ongebruikt aandeel")),
-    append(el("li"), el("span", null, "key key-tick"), el("span", "Gereserveerd")));
   host.replaceChildren(
-    chartHead("Bediend en geleend werk per organisatie", "Referentiewerkeenheden (RWU) · waarde rechts: bediend + geleend", provenance(sourceOf(s), s.fixture ? "Fixture" : "Runtime-snapshot")),
-    legend, body,
-    el("p", "Bron: snapshot " + s.run_id + ". Aandeel = gewicht gedeeld door de som van gewichten binnen de klasse. Van wie geleend is, staat niet in het contract.", "chart-source"));
+    chartHead("Reserveringen en afgerond werk per organisatie", "Afzonderlijke waarden in referentiewerkeenheden (RWU)", provenance(sourceOf(s))),
+    body,
+    el("p", "Bron: snapshot " + s.run_id + ". Actief geleend werk is onderdeel van gereserveerd werk. Afgerond werk is de teller van het rekenvenster; de venstergrenzen worden niet geleverd. De drie waarden worden niet opgeteld.", "chart-source"));
 }
 
 export function renderCounts(s) {
@@ -360,7 +445,7 @@ export function renderDetails(s, filter) {
       append(el("span", null, "record-route"), append(el("span", null, "route-line"), el("strong", r.request_id))),
       append(el("span", null, "record-meta"), el("span", org(r.origin_org) + " → " + providerName(r.provider_id, s)), el("span", r.data_class + " / " + r.tier)),
       tag(STATES[r.state] || UNKNOWN, tone)],
-    [append(el("p", null, "record-explanation"), provenance(s.fixture ? "fixture" : live ? "live" : r.execution_mode === "live" ? "live" : "mock", attemptLabel(r, s)),
+    [append(el("p", null, "record-explanation"), provenance(attemptProvenance(r, s), attemptLabel(r, s)),
         el("span", measurement(r.measurement_source) + (live ? " · live providerrespons gemeld (producer)" : ""), "sub")),
       lifecycle(r),
       dl([["Poging", r.attempt_id], ["Reden", REASONS[r.reason_code] || r.reason_code], ["Beleid", r.policy_version], ["Modelprofiel", r.model_profile], ["Model", labels(r.model_id)],
@@ -380,7 +465,7 @@ export function renderDetails(s, filter) {
     el("p", "Kostengrondslag: gerapporteerd kostbedrag + tariefversie. Het contract heeft geen afzonderlijke kostenbron; tokenbron is niet automatisch kostenbron. Geen totaal of verrekening afgeleid.", "note"));
 }
 
-export function renderSettlementSteps({snapshot: s, security}) {
+export function renderSettlementSteps({snapshot: s, security, fresh}) {
   const hybrid = runtimeProfile(s);
   const secOk = security?.source === "recorded_local_evidence" && !security.error;
   const withCost = s ? s.requests.filter(r => typeof r.usage.cost_eur === "number").length : 0;
@@ -390,13 +475,13 @@ export function renderSettlementSteps({snapshot: s, security}) {
       s ? provenance(sourceOf(s), s.fixture ? "Fixture" : "Runtime-snapshot") : provenance("none", "Onbekend"), withCost > 0),
     step("Receipt ondertekend", hybrid ? "Zie Veiligheid voor het aantal gemelde receipts. De snapshot bevat geen receipt per poging."
       : secOk ? "Receiptcontrole is afzonderlijk getest met synthetische gegevens." : "Geen receiptbewijs ingeladen.",
-      hybrid ? provenance("mock", "Gemeld in mockruntime-snapshot")
+      hybrid ? provenance("runtime", fresh ? "Gemeld in actuele runtime-snapshot" : "Gemeld in verouderde runtime-snapshot")
         : provenance(secOk ? "recorded" : "none", secOk ? "Getest buiten de runtime" : "Niet beschikbaar"), Boolean(hybrid || secOk)),
     step("Vastgelegd in auditlog", hybrid ? "Zie Veiligheid voor de gemelde checkpointdekking. De snapshot bevat geen controleerbaar bewijs per receipt."
       : secOk && security.audit ? "Een checkpoint met " + num(security.audit.quorum.participating_audit_nodes) + " van " + num(security.audit.quorum.configured_audit_nodes) + " handtekeningen is afzonderlijk getest." : "Geen controleerbaar checkpoint ingeladen.",
-      hybrid ? provenance("mock", "Gemeld in mockruntime-snapshot")
+      hybrid ? provenance("runtime", fresh ? "Gemeld in actuele runtime-snapshot" : "Gemeld in verouderde runtime-snapshot")
         : provenance(secOk && security.audit ? "recorded" : "none", secOk && security.audit ? "Getest buiten de runtime" : "Niet beschikbaar"), Boolean(hybrid || secOk && security.audit)),
-    step("Verrekend tussen organisaties", "De snapshot bevat geen afgewikkelde posities. Er is geen saldo per organisatie.", provenance("none", "Niet beschikbaar"), false));
+    step("Verrekend tussen organisaties", "De gatewaysnapshot bevat geen afgewikkelde posities. Het afzonderlijke marktprofiel hieronder heeft een eigen creditadministratie.", provenance("none", "Niet geleverd door deze bron"), false));
 }
 
 // ── Veiligheid ─────────────────────────────────────────────────────────────
