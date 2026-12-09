@@ -98,7 +98,9 @@ def front(gateway, auction):
                     }
                     for row in auction.models()
                 ]
-                value = {**value, "data": [*value["data"], *extra]}
+                # The priority models lead the list: a chat client takes the first as its default,
+                # and Automatisch is the one that shows a visitor the auction without a choice.
+                value = {**value, "data": [*extra, *value["data"]]}
             super().send_json(status, value, headers)
 
         def caller(self):

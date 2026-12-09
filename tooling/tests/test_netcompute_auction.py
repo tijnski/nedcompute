@@ -105,6 +105,8 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
         status, models, _ = request_json(api + "/v1/models", headers=auth)
         listed = {row["id"]: row for row in models["data"]}
         assert status == 200 and "nedcompute-auto" in listed and set(MODELS) <= set(listed)
+        # A chat client defaults to the first model: Automatisch, which shows the auction.
+        assert models["data"][0]["id"] == PREFIX + "automatisch"
         spoed = listed[PREFIX + "spoed"]["nedcompute"]["auction"]
         assert (spoed["label"], spoed["objective_ms"], spoed["multiplier"]) == ("Spoed", 5_000, 150)
 
