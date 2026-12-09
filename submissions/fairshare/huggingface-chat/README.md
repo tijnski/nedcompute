@@ -4,6 +4,8 @@ This package builds the real [Hugging Face Chat UI](https://github.com/huggingfa
 
 Upstream is pinned to [`4c3e8dbcc6af77dea2f6703c0140349f194f4e61`](https://github.com/huggingface/chat-ui/tree/4c3e8dbcc6af77dea2f6703c0140349f194f4e61), package version 0.20.0, Apache-2.0. The source and dependencies stay in ignored `.runtime/chat-ui/`. The bootstrap uses the pinned upstream npm lockfile. Our explicit source modifications live in `patch_upstream.py` and `adapter.ts`; the patcher refuses unknown local edits and is idempotent.
 
+The deployed demo is available at [tijnhoorneman.com/chat/](https://tijnhoorneman.com/chat/). See [macOS operations](ops/macos.md) for the actual supervised two-host setup, diagnosis, and rollback.
+
 ## Build and start
 
 Requirements: Git, Python 3.9+, Node 22.19+ (tested with Node 25.8.2 on macOS arm64), npm, and an isolated MongoDB deployment. No Hugging Face token or account is required.
