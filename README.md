@@ -44,3 +44,5 @@ The [official Dutch challenge](resources/OneGov3_Challenge_Brief_Overheid_Infere
 ## Licence and attribution
 
 Code is [Apache 2.0](LICENSE). Data and documentation follow [CC BY 4.0](LICENSE-DATA), subject to listed exceptions. The project extends the GovTechNL starter at `c81608da3e368592b72e409346fea0f96d481634`. This is a hackathon prototype using simulated organisations, capacity and workload.
+
+The [permissioned compute-market demo](submissions/fairshare/onchain-market/README.md) runs separately with signed credit reservations, hybrid mocked inference receipts and a read-only market view.
