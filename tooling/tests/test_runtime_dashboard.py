@@ -22,10 +22,11 @@ DASHBOARD = ROOT / "submissions/fairshare/dashboard/server.py"
 ORGS = ("ministerie", "uitvoering", "provincie", "gemeenten")
 
 
-def test_runtime_dashboard_proxy_and_optional_browser(world):
+def test_runtime_dashboard_proxy_and_optional_browser(world, monkeypatch):
     pytest.importorskip("inferentienet.admission", reason="agent 1 not present on isolated branch")
     if not DASHBOARD.is_file():
         pytest.skip("agent 3 dashboard not present on isolated branch")
+    monkeypatch.syspath_prepend(str(DASHBOARD.parent))
     spec = importlib.util.spec_from_file_location("onegov_dashboard_server", DASHBOARD)
     dashboard = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(dashboard)
