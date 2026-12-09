@@ -1,6 +1,6 @@
 # Portal profile and data contract
 
-The read-only portal discovers the backend profile through `GET /api/config`. This additive response leaves snapshot `0.1.0`, market `onegov-market/v1` and audit `onegov-confidential-audit/v1` unchanged. The configured gateway snapshot, recorded market result and recorded audit result are separate data sources.
+The portal discovers the backend profile through `GET /api/config`. It is read-only in every recorded profile; only the [live demonstration profile](#live-demonstration-profile) adds one writable route. This additive response leaves snapshot `0.1.0`, market `onegov-market/v1` and audit `onegov-confidential-audit/v1` unchanged. The configured gateway snapshot, recorded market result and recorded audit result are separate data sources.
 
 ## Discovery
 
@@ -36,7 +36,28 @@ The profile identifies which inputs were supplied, even if a supplied summary is
 - Market and audit values are loaded only from their advertised summary endpoints. Their original `as_of_ms` remains fixed when the gateway snapshot refreshes. An unavailable/failed summary must not be presented as a successful run or replaced by example data.
 - Native runtime receipts/checkpoints are distinct from market certification and confidential Groth16 proofs. Market credits are fictional internal accounting units, separate from runtime EUR fields. Do not infer settlement balances from token or cost rows.
 - `combined` means that two separately recorded profiles are mounted. It does not establish one shared ledger, one job path, confidential financial settlement or a live combined runtime.
-- All pages remain read-only. Private auditor lookup, erasure and signed market submission are outside this unauthenticated public-summary surface.
+- All pages of these profiles remain read-only. Private auditor lookup, erasure and signed market submission are outside this unauthenticated public-summary surface.
+
+## Live demonstration profile
+
+A launcher that owns a running session may mount it with `make_handler(..., live=session)` ([`python -m inferentienet.netcompute`](../netcompute-live/README.md)). Only then:
+
+- `profile` is `live_demo` and `capabilities.live` and `capabilities.explorer` are present, each with `available: true`, `status: "available"`, its `page` (`/demo`, `/verkenner`), its `endpoint`, `data_mode: "live_demo"` and `execution: "secure_loopback_mock"`. They carry no `as_of_ms`: the values are current, not recorded. Without a session neither capability, page nor route exists, and every response of the other profiles is unchanged.
+- This is the one profile with **one job path**: an open-class job is reserved and settled on the market ledger and proven on the audit ledger; a sealed-class job is proven on the audit ledger only. The two ledgers stay separate chains with separate genesis documents. Confidential financial settlement remains unavailable.
+
+| Route | Answer |
+|---|---|
+| `GET /api/live/v1/state` | `schema_version` `netcompute-live/v1`, `execution`, `trusted_setup`, `as_of_ms`, `accepting`, `options` (organisations, classes with their `path`, tiers, tasks, the fixed synthetic prompt), `credits`, `chains` (profile, chain identifier, height, validator count per ledger), `audit` (circuit, cohort minimum, one row per organisation stream), `jobs` (latest twenty) |
+| `GET /api/live/v1/jobs/<handle>` | One job: the nine steps `intake`, `routing`, `reservation`, `execution`, `receipt`, `settlement`, `registration`, `proof`, `finalized`, each with `status` (`pending`, `active`, `done`, `skipped`, `refused`, `failed`), `at_ms`, `facts` and `ledger` (`chain`, `height`, `kind`, or null). 404 for an unknown handle |
+| `GET /api/live/v1/explorer` | Per ledger: profile, chain identifier, height, quorum, validators and the latest thirty blocks with height, time, hash, parent, transaction root, state root, signers and transactions (`index`, `kind`, `actor`, `bytes`, `fields`) |
+| `POST /api/live/v1/jobs` | `202 {"handle"}`; `400 invalid_request`, `403 cross_origin_refused`, `413 request_too_large`, `415 unsupported_media_type`, `429 queue_full`, `503 not_accepting`, `502 live_backend_unavailable` |
+
+Rules:
+
+- The request is a JSON object with exactly `organisation`, `class`, `tier` and `task`, each a short string from the advertised choices. There is no free-text field; the prompt is fixed and synthetic. The `Origin` header must equal the portal's own loopback origin and the `Host` rule of every other route applies. Every other method and path keeps answering 405.
+- `facts` and `fields` are closed lists of names with text values. The portal reduces every backend answer to the contract's names before serving it; an unknown name is dropped, an unexpected type becomes null and is shown as unknown, never as zero. A backend failure is answered with a fixed code and is not echoed.
+- The step timeline is the submitter's view, held in memory by the launcher. It is not ledger data. The explorer shows exactly what the certified blocks contain; the audit ledger's transactions therefore name no job, attempt, class, task, usage or receipt.
+- A handle is a per-session counter and not a credential. The profile is for a single presenter on loopback: anyone who can open the page can read every timeline of that session.
 
 ## Capacity and routing semantics
 

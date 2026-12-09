@@ -72,6 +72,7 @@ browser="$reports/browser/submissions/fairshare/dashboard"
     --security-evidence-dir "$root/evidence/post_quantum"
 "$python" "$browser/test_security_view.py" --security-evidence-dir "$root/evidence/post_quantum"
 "$python" "$browser/test_audit_view.py"
+"$python" "$browser/test_live_view.py"
 "$python" "$browser/test_evaluation_view.py" --evaluation-dir "$reports/scenarios" \
     --evidence-revision "$(git rev-parse HEAD)"
 
@@ -84,4 +85,6 @@ browser="$reports/browser/submissions/fairshare/dashboard"
 "$python" -m inferentienet.confidential_audit.demo --rows 8 --output "$reports/confidential-audit.json"
 "$python" -m inferentienet.confidential_audit.demo --verify "$reports/confidential-audit.json" \
     --genesis "$("$python" -c 'import json,sys; print(json.load(open(sys.argv[1]))["genesis_hash"])' "$reports/confidential-audit.json")"
+# Live profile: one job of each path across the gateways, the market ledger and the audit ledger.
+"$python" -m inferentienet.netcompute --selftest --rows 8
 echo "Release qualification completed: $reports"

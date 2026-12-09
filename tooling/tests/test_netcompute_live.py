@@ -1,0 +1,358 @@
+"""Qualify the live profile: one job path across gateways, market ledger and confidential audit.
+
+Everything runs for real on loopback: four secure mock gateways, two quorum logs with
+four validator processes each, the registrar, the vault and the Groth16 prover.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+
+import pytest
+from confidential_audit_support import toolchain
+
+from inferentienet.confidential_audit import deploy
+from inferentienet.httpjson import request_json
+from inferentienet.netcompute import session as live
+from inferentienet.onchain_market.protocol import MarketRejected, digest
+
+OPEN = {"organisation": "gemeenten", "class": "openbaar", "tier": "interactief", "task": "chat"}
+SEALED = {"organisation": "provincie", "class": "vertrouwelijk", "tier": "interactief", "task": "samenvatten"}
+DENIED = {"organisation": "gemeenten", "class": "bijzonder", "tier": "batch", "task": "analyse"}
+FACTS = set(
+    "input_tokens_estimate max_output_tokens route_basis destination relation model eligible "
+    "estimated_delay_ms reason reference escrow_credits unit_price skipped_reason execution_mode "
+    "measurement_source input_tokens output_tokens units_milli_rwu receipt_profile receipt_verified "
+    "matches_market_settlement cost_credits refund_credits provider record_encrypted retention_hours "
+    "outcome charge_credits charge_matches_market circuit proof_ms proof_bytes epoch gap validators".split()
+)
+FIELDS = set(
+    "stream epoch revision root policy verification circuit proof_bytes new_acc batch_commitment gap "
+    "attestation_bytes job class tier task input output max_price site capacity price units "
+    "input_tokens output_tokens source native_receipt attempt id limit proposal action subject "
+    "events attempts".split()
+)
+
+
+@pytest.fixture(scope="module")
+def session(tmp_path_factory):
+    zk = toolchain()
+    directory = tmp_path_factory.mktemp("netcompute") / "run"
+    with live.LiveSession(directory, zk.binary, zk.artifacts, curve=zk.manifest["curve"], rows=8) as value:
+        yield value
+
+
+def run(session, request, timeout=90):
+    status, body = session.submit(request)
+    assert status == 202, body
+    return wait(session, body["handle"], timeout)
+
+
+def wait(session, handle, timeout=90):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        view = session.job(handle)
+        if view["state"] != "running":
+            return view
+        time.sleep(0.05)
+    raise AssertionError(f"job did not finish: {session.job(handle)}")
+
+
+def steps(view):
+    assert [step["id"] for step in view["steps"]] == list(live.STEPS)
+    for step in view["steps"]:
+        assert set(step) == {"id", "status", "at_ms", "facts", "ledger"}
+        assert set(step["facts"]) <= FACTS
+        assert all(type(value) is str for value in step["facts"].values())
+    return {step["id"]: step for step in view["steps"]}
+
+
+def raw(session, name):
+    """The certified history of one ledger, as any consortium member holds it."""
+    network, lock = (
+        (session.market, session.market_lock)
+        if name == "market"
+        else (session.audit_chain, session.audit_client.lock)
+    )
+    with lock:
+        return network.call(next(iter(network.nodes)), "history", 0)
+
+
+def settle(session):
+    """Wait until the mirrors hold every certified block."""
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        heights = {name: raw(session, name)[-1]["block"]["header"]["height"] for name in ("market", "audit")}
+        if session.state()["chains"]["market"]["height"] == heights["market"] and (
+            session.state()["chains"]["audit"]["height"] == heights["audit"]
+        ):
+            return
+        time.sleep(0.05)
+    raise AssertionError("ledger mirrors did not catch up")
+
+
+def test_open_class_job_is_reserved_executed_settled_and_proven_as_one_job(session):
+    before = session.state()["credits"]["balances"]["gemeenten"]
+    view = run(session, OPEN)
+    step = steps(view)
+    assert view["state"] == "completed" and view["path"] == "market"
+    assert all(item["status"] == "done" for item in step.values())
+    assert [step[name]["ledger"] and step[name]["ledger"]["chain"] for name in live.STEPS] == [
+        None, None, "market", None, None, "market", None, None, "audit",
+    ]  # fmt: skip
+    reference = step["reservation"]["facts"]["reference"]
+    routing = step["routing"]["facts"]
+    assert routing["route_basis"] == "market_offers" and routing["destination"] in routing["eligible"]
+    assert step["execution"]["facts"]["execution_mode"] == "mock"
+    assert step["receipt"]["facts"] == {
+        "receipt_profile": "ed25519+mldsa65",
+        "receipt_verified": "true",
+        "matches_market_settlement": "true",
+    }
+    assert step["registration"]["facts"]["charge_matches_market"] == "true"
+    assert step["registration"]["facts"]["retention_hours"] == "720"
+    assert step["proof"]["facts"]["proof_bytes"] == "244"
+    assert step["finalized"]["facts"] == {
+        "epoch": step["finalized"]["facts"]["epoch"],
+        "gap": "0",
+        "validators": "4",
+    }
+
+    # The market ledger states the same job, cost and receipt, independently of the timeline.
+    market = raw(session, "market")
+    reserved = market[step["reservation"]["ledger"]["height"] - 1]["block"]["transactions"][0]
+    settled = market[step["settlement"]["ledger"]["height"] - 1]["block"]["transactions"][0]
+    assert reserved["kind"] == "bid" and reserved["payload"]["job"] == reference
+    assert settled["kind"] == "settle" and settled["payload"]["job"] == reference
+    job = session.market.state()["jobs"][reference]
+    assert job["state"] == "SETTLED" and str(job["cost"]) == step["settlement"]["facts"]["cost_credits"]
+    settle(session)
+    assert session.state()["credits"]["balances"]["gemeenten"] == before - job["cost"]
+
+    # The organisation's auditor finds the same attempt, with the receipt the settlement names.
+    audit = session.audits["gemeenten"]
+    (event,) = audit.service.detail(reference)
+    assert event["record"]["charge_credits"] == job["cost"]
+    assert event["evidence_check"] == {
+        "commitment_matches_journal": True,
+        "receipt": event["evidence_check"]["receipt"],
+    }
+    assert event["evidence_check"]["receipt"]["verified"] is True
+    assert event["status"]["proof_verified"] and event["status"]["audit_transition_finalized"]
+    assert live.LiveSession._receipt_digest(audit, reference) == settled["payload"]["native_receipt"]
+
+    # The audit ledger accepted a proof for that interval and names nothing about the job.
+    chain = raw(session, "audit")
+    batch = chain[step["finalized"]["ledger"]["height"] - 1]["block"]["transactions"][0]
+    assert batch["kind"] == "batch" and batch["payload"]["stream"] == "gemeenten"
+    assert batch["payload"]["epoch"] == int(step["finalized"]["facts"]["epoch"])
+    public = json.dumps(chain)
+    assert reference not in public and settled["payload"]["native_receipt"] not in public
+    assert reference in json.dumps(market)
+
+
+def test_sealed_class_job_is_proven_without_any_per_job_ledger_entry(session):
+    settle(session)
+    jobs = set(session.market.state()["jobs"])
+    view = run(session, SEALED)
+    step = steps(view)
+    assert view["state"] == "completed" and view["path"] == "audit_only"
+    assert step["reservation"]["status"] == step["settlement"]["status"] == "skipped"
+    assert step["reservation"]["facts"] == {"skipped_reason": "sealed_class_no_per_job_transaction"}
+    assert step["settlement"]["facts"] == {"skipped_reason": "confidential_settlement_unavailable"}
+    assert step["reservation"]["ledger"] is None and step["settlement"]["ledger"] is None
+    assert step["routing"]["facts"]["route_basis"] == "gateway_policy"
+    assert step["receipt"]["facts"] == {"receipt_profile": "ed25519+mldsa65", "receipt_verified": "true"}
+    assert step["finalized"]["ledger"]["chain"] == "audit"
+
+    attempt = session.jobs[view["handle"]].attempt
+    assert set(session.market.state()["jobs"]) == jobs
+    assert attempt not in json.dumps(raw(session, "market")) and attempt not in json.dumps(
+        raw(session, "audit")
+    )
+    # Still individually inspectable by the organisation's own auditor during retention.
+    (event,) = session.audits["provincie"].service.detail(attempt)
+    assert event["record"]["classification"] == "vertrouwelijk" and event["status"]["proof_verified"]
+    assert event["status"]["financial_settlement_finalized"] is False
+    assert session.audits["gemeenten"].service.detail(attempt) == []
+
+    # The market ledger refuses the class itself; this is not only a choice of this session.
+    with pytest.raises(MarketRejected, match="confidential_profile_requires_audit_path"), session.market_lock:
+        session.operator.bid(session.employees["provincie"], "vertrouwelijk")
+
+
+def test_policy_refusal_is_audited_without_execution(session):
+    view = run(session, DENIED)
+    step = steps(view)
+    assert view["state"] == "refused"
+    assert step["routing"]["status"] == "refused" and step["routing"]["facts"]["reason"] == "policy_denied"
+    assert [step[name]["status"] for name in ("reservation", "execution", "receipt", "settlement")] == [
+        "skipped"
+    ] * 4
+    assert step["registration"]["facts"]["outcome"] == "rejected"
+    assert "charge_credits" not in step["registration"]["facts"]
+    assert step["proof"]["status"] == step["finalized"]["status"] == "done"
+
+
+def test_requests_are_validated_and_bounded(session):
+    for request in (
+        None,
+        [],
+        {},
+        {**OPEN, "prompt": "x"},
+        {**OPEN, "organisation": "elders"},
+        {**OPEN, "organisation": ["gemeenten"]},
+        {**OPEN, "class": "geheim"},
+        {**OPEN, "tier": "kritiek"},
+        {**OPEN, "task": {"a": 1}},
+        {key: value for key, value in OPEN.items() if key != "task"},
+    ):
+        assert session.submit(request) == (400, {"error": {"code": "invalid_request"}})
+    assert session.job("j-9999") is None
+
+    known = len(session.order)
+    handles = []
+    with session.market_lock:  # the sequencer is busy: the worker cannot start a market job
+        while len(handles) <= live.MAX_QUEUE + 1:
+            status, body = session.submit(OPEN)
+            if status == 429:
+                assert body == {"error": {"code": "queue_full"}}
+                break
+            assert status == 202
+            handles.append(body["handle"])
+        else:
+            raise AssertionError("the queue never filled")
+    assert live.MAX_QUEUE <= len(handles) <= live.MAX_QUEUE + 1 and len(session.order) == known + len(handles)
+    assert {wait(session, handle)["state"] for handle in handles} == {"completed"}
+
+
+def test_market_ledger_capacity_is_refused_before_it_is_exceeded(session, monkeypatch):
+    settle(session)
+    height = session.state()["chains"]["market"]["height"]
+    monkeypatch.setattr(live, "MARKET_STATE_BUDGET", 0)
+    view = run(session, OPEN)
+    step = steps(view)
+    assert view["state"] == "refused"
+    assert step["routing"]["facts"] == {
+        "route_basis": "market_offers",
+        "reason": "market_ledger_capacity_reached",
+    }
+    assert all(step[name]["status"] == "skipped" for name in live.STEPS[2:])
+    assert raw(session, "market")[-1]["block"]["header"]["height"] == height
+    # A sealed class does not depend on that ledger.
+    assert run(session, SEALED)["state"] == "completed"
+
+
+def test_state_and_explorer_show_the_ledgers_and_nothing_private(session):
+    run(session, SEALED)
+    settle(session)
+    state = session.state()
+    assert set(state) == {
+        "schema_version", "execution", "trusted_setup", "as_of_ms", "accepting", "options", "credits",
+        "chains", "audit", "jobs",
+    }  # fmt: skip
+    assert state["schema_version"] == "netcompute-live/v1" and state["accepting"] is True
+    assert state["execution"] == "secure_loopback_mock" and state["trusted_setup"] == deploy.DEV_SETUP
+    assert state["options"]["organisations"] == ["ministerie", "uitvoering", "provincie", "gemeenten"]
+    assert {row["id"]: row["path"] for row in state["options"]["classes"]} == {
+        "openbaar": "market", "intern": "market", "vertrouwelijk": "audit_only", "bijzonder": "audit_only",
+    }  # fmt: skip
+    assert sum(state["credits"]["balances"].values()) == state["credits"]["issued"] == 100_000
+    assert len(state["jobs"]) <= 20 and state["jobs"][0]["handle"] == session.order[-1]
+    summary = {"handle", "organisation", "class", "tier", "task", "path", "state", "submitted_ms"}
+    assert all(set(job) == summary for job in state["jobs"])
+    assert [row["organisation"] for row in state["audit"]["streams"]] == state["options"]["organisations"]
+    assert state["audit"]["circuit"] == toolchain().manifest["circuit_id"]
+
+    explorer = session.explorer()
+    assert [chain["id"] for chain in explorer["chains"]] == ["market", "audit"]
+    for chain in explorer["chains"]:
+        history = raw(session, chain["id"])
+        network = session.market if chain["id"] == "market" else session.audit_chain
+        assert chain["chain"] == digest(network.genesis) and chain["quorum"] == 3
+        assert chain["height"] == state["chains"][chain["id"]]["height"] == len(history)
+        assert 0 < len(chain["blocks"]) <= live.BLOCKS
+        for newer, older in zip(chain["blocks"], chain["blocks"][1:], strict=False):
+            assert newer["height"] == older["height"] + 1 and newer["parent"] == older["hash"]
+        for block in chain["blocks"]:
+            record = history[block["height"] - 1]
+            assert block["hash"] == digest(record["block"]["header"])
+            assert block["signers"] == sorted(record["votes"]) and len(block["signers"]) >= chain["quorum"]
+            assert len(block["transactions"]) == len(record["block"]["transactions"])
+            for tx in block["transactions"]:
+                assert (
+                    set(tx) == {"index", "kind", "actor", "bytes", "fields"} and set(tx["fields"]) <= FIELDS
+                )
+                assert all(type(value) is str and len(value) <= 80 for value in tx["fields"].values())
+    kinds = {
+        chain["id"]: {tx["kind"] for block in chain["blocks"] for tx in block["transactions"]}
+        for chain in explorer["chains"]
+    }
+    assert {"bid", "dispatch", "settle"} <= kinds["market"] and {"source", "batch"} <= kinds["audit"]
+    audit_fields = {
+        key
+        for block in explorer["chains"][1]["blocks"]
+        for tx in block["transactions"]
+        for key in tx["fields"]
+    }
+    assert not audit_fields & {"job", "attempt", "class", "task", "tier", "units", "native_receipt", "site"}
+
+    # Nothing the session publishes carries the prompt, a credential or a private opening.
+    published = json.dumps([state, explorer, [session.job(handle) for handle in session.order]])
+    prompt = state["options"].pop("prompt")
+    assert published.count(prompt) == 1
+    for org in state["options"]["organisations"]:
+        assert session.runtime_state.workload_token(org, "openbaar") not in published
+        assert all(token not in published for token in session.audits[org].tokens.values())
+
+
+def test_portal_serves_the_live_profile_end_to_end(session):
+    from http.server import ThreadingHTTPServer
+    from threading import Thread
+
+    from inferentienet.netcompute.__main__ import serve
+
+    server, url = serve(session)
+    assert isinstance(server, ThreadingHTTPServer)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        status, config, _ = request_json(url + "/api/config")
+        assert status == 200 and config["profile"] == "live_demo"
+        assert config["capabilities"]["live"]["data_mode"] == "live_demo"
+        assert config["capabilities"]["explorer"]["data_mode"] == "live_demo"
+        origin = {"Origin": url}
+        assert request_json(url + "/api/live/v1/jobs", OPEN)[0] == 403  # no same-origin proof
+        assert request_json(url + "/api/live/v1/jobs", OPEN, {"Origin": "http://example.invalid"})[0] == 403
+        assert request_json(url + "/api/live/v1/jobs", {**OPEN, "extra": "1"}, origin)[0] == 400
+        status, body, _ = request_json(url + "/api/live/v1/jobs", SEALED, origin)
+        assert status == 202
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
+            status, view, _ = request_json(f"{url}/api/live/v1/jobs/{body['handle']}")
+            assert status == 200
+            if view["state"] != "running":
+                break
+            time.sleep(0.1)
+        assert view["state"] == "completed" and steps(view)["finalized"]["ledger"]["chain"] == "audit"
+        status, state, _ = request_json(url + "/api/live/v1/state")
+        assert status == 200 and state["jobs"][0]["handle"] == body["handle"]
+        status, explorer, _ = request_json(url + "/api/live/v1/explorer")
+        assert status == 200 and [chain["id"] for chain in explorer["chains"]] == ["market", "audit"]
+        assert request_json(url + "/api/live/v1/jobs/j-9999")[0] == 404
+        # Every other route of the portal stays read-only.
+        assert request_json(url + "/api/config", {}, origin)[0] == 405
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_a_closed_session_accepts_nothing(tmp_path):
+    zk = toolchain()
+    with live.LiveSession(
+        tmp_path / "run", zk.binary, zk.artifacts, curve=zk.manifest["curve"], rows=8
+    ) as value:
+        assert run(value, OPEN)["state"] == "completed"
+    assert value.submit(OPEN) == (503, {"error": {"code": "not_accepting"}})
+    assert value.state()["accepting"] is False
