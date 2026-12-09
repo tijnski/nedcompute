@@ -184,6 +184,7 @@ def evaluate(
     *,
     request_counts: dict[str, int] | None = None,
     remaining_without_attempt: set[str] | None = None,
+    awaiting_retry: set[str] | None = None,
     provider_owners: dict[str, str | None] | None = None,
     attempt_costs: dict[str, float | None] | None = None,
 ) -> dict:
@@ -195,6 +196,7 @@ def evaluate(
     """
     originals = manifest_index(offered)
     remaining = remaining_without_attempt or set()
+    awaiting_retry = awaiting_retry or set()
     owners = provider_owners or {}
     costs = attempt_costs or {}
     invalid: set[str] = set()
@@ -205,7 +207,7 @@ def evaluate(
         invalid.update(known)
         issues.append({"message": message, "workload_ids": known})
 
-    if remaining - originals.keys():
+    if (remaining | awaiting_retry) - originals.keys():
         issue("remaining sidecar references unknown workload")
     if request_counts is not None:
         for wid, count in request_counts.items():
@@ -311,6 +313,9 @@ def evaluate(
 
     for wid in sorted(remaining & finals.keys()):
         issue("remaining-without-attempt conflicts with observed attempt", wid)
+    for wid in sorted(awaiting_retry & originals.keys()):
+        if not finals[wid] or any(event["state"] != "rejected" for event in finals[wid]):
+            issue("awaiting retry requires exclusively rejected attempts", wid)
 
     totals = _new_group()
     by_org = {org: _new_group() for org in ORGS}
@@ -346,7 +351,7 @@ def evaluate(
             bucket = "late" if all(t is False for t in timing) and not partial_or_uncertain else "unknown"
         elif partial_or_uncertain or not events and wid not in remaining:
             bucket = "unknown"
-        elif not events or any(e["state"] in ORDER for e in events):
+        elif not events or wid in awaiting_retry or any(e["state"] in ORDER for e in events):
             bucket = "remaining"
         elif any(e["state"] == "failed" for e in events):
             bucket = "failed"

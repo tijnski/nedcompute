@@ -11,10 +11,10 @@ import gzip
 import hashlib
 import importlib.metadata
 import json
-import math
 import platform
 import subprocess
 import sys
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -135,58 +135,20 @@ def group_placement(result, world, originals: dict[str, dict]) -> dict:
     return {"by_org_tier": rows, "by_org": by_org, "source": "simulator placement ledger"}
 
 
-def adapt_records(result, offered: list[dict], world) -> tuple[list[dict], set[str]]:
+def native_observations(result, offered: list[dict]) -> tuple[list[dict], set[str], set[str]]:
     originals = manifest_index(offered)
-    observed = set()
-    remaining = set()
-    events = []
-    for rec in result.records:
-        wid = rec.chunk_id
-        if wid not in originals or wid in observed:
-            raise ValueError(f"unknown or duplicate simulator chunk record {wid}")
-        original = originals[wid]
-        for attr, key in (
-            ("org", "origin_org"),
-            ("tier", "tier"),
-            ("data_class", "data_class"),
-            ("arrival_slot", "arrival_slot"),
-        ):
-            if getattr(rec, attr) != original[key]:
-                raise ValueError(f"simulator record conflicts with manifest: {wid}/{key}")
-        observed.add(wid)
-        if rec.outcome == "uitgesteld" and not rec.site and rec.realized_delay_s is None:
-            remaining.add(wid)
-            continue
-        if rec.outcome == "geweigerd" and not rec.site and rec.realized_delay_s is None:
-            state, reason, done, on_time = "rejected", "provider_unavailable", 0.0, None
-        elif rec.site and rec.outcome in ("lokaal", "federatie", "extern"):
-            if rec.realized_delay_s is not None:
-                if not math.isfinite(rec.realized_delay_s) or rec.realized_delay_s < 0:
-                    raise ValueError(f"negative delay: {wid}")
-                state, reason, done = "completed", "completed", original["offered_ref_work"]
-                on_time = rec.realized_delay_s <= world.policy.tiers[rec.tier].max_delay_s
-            else:
-                state, reason, done, on_time = "queued", "accepted", 0.0, None
-        else:
-            raise ValueError(f"unrecognised simulator record {wid}/{rec.outcome}/{rec.site}")
-        events.append(
-            {
-                "workload_id": wid,
-                "request_id": wid,
-                "attempt_id": f"sim:{wid}",
-                "provider_id": rec.site or None,
-                "state": state,
-                "completed_ref_work": done,
-                "completed_at": None,
-                "on_time": on_time,
-                "execution_mode": "mock",
-                "measurement_source": "simulator",
-                "reason_code": reason,
-                "event_sequence": 0,
-            }
-        )
-    # Missing records are not inferred to be rejected or unfinished.
-    return events, remaining
+    native = manifest_index([asdict(row) for row in result.offered])
+    if originals != native:
+        raise ValueError("native offered workload differs from pre-routing capture")
+
+    events = [asdict(event) for event in result.attempts]
+    observed = {event["workload_id"] for event in events}
+    unplaced = {
+        record.chunk_id
+        for record in result.records
+        if record.outcome == "uitgesteld" and not record.site and record.realized_delay_s is None
+    }
+    return events, unplaced - observed, unplaced & observed
 
 
 def run_one(
@@ -298,18 +260,20 @@ def run_one(
         raise
     if captures != 1:
         raise ValueError("no pre-routing capture; simulator integration adapter needs review")
-    events, remaining = adapt_records(result, manifest, world)
+    events, remaining, awaiting_retry = native_observations(result, manifest)
     owners = {site.id: site.owner for site in world.network.sites.values()}
     evaluation = evaluate(
         manifest,
         events,
         request_counts=request_counts,
         remaining_without_attempt=remaining,
+        awaiting_retry=awaiting_retry,
         provider_owners=owners,
     )
     # Retain exact observations independently, not only rolled-up results.
     write_gzip(out / "attempts.json.gz", events)
     write_gzip(out / "remaining-without-attempt.json.gz", sorted(remaining))
+    write_gzip(out / "awaiting-retry.json.gz", sorted(awaiting_retry))
     write_gzip(out / "outcomes.json.gz", evaluation.pop("outcomes"))
     evaluation.pop("attempts")
     placements = group_placement(result, world, manifest_index(manifest))
@@ -323,14 +287,15 @@ def run_one(
         "offered_manifest_sha256": metadata["offered_manifest_sha256"],
         "request_counts_sha256": metadata["request_counts_sha256"],
         **evaluation,
+        "attempt_history_source": "native-simulator",
         "placement": placements,
         "inherited_summary": result.summary,
         "limitations": [
             "All demand and model coefficients are fictional; no physical GPU or energy measurement.",
             "Completion is a full simulator chunk with a non-null realized_delay_s, not placement.",
             "Slot-relative norm is not TTFT; no meaningful calendar timestamp, deadline=null.",
-            "No runtime reservation, usage or cost telemetry; only final simulated records.",
-            "Deferral is not a new offered request or an execution attempt; missing records are unknown.",
+            "Native simulated routing and execution observations carry no live usage or cost telemetry.",
+            "Deferred routing attempts preserve the original offered denominator across retries.",
             "No GreenPT call; simulated eu-cloud is not GreenPT.",
         ],
         "artifacts": [
@@ -339,12 +304,10 @@ def run_one(
             "request-counts.json.gz",
             "attempts.json.gz",
             "remaining-without-attempt.json.gz",
+            "awaiting-retry.json.gz",
             "outcomes.json.gz",
         ],
     }
-    # No runtime reservation observations; absence is not zero.
-    for group in [report["metrics"], *report["by_org"].values(), *report["by_org_tier"].values()]:
-        group["observed_reserved_original_ref_work"] = None
     if metadata["input_hashes"] != input_hashes(scenario_id):
         raise ValueError("input changed during evaluation")
     metadata["finished_utc"] = now()

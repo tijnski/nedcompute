@@ -53,15 +53,24 @@ def verify(root: Path) -> int:
         require(report["status"] == "evaluated", f"{key}: inconsistent report")
         for filename, hash_value in manifest["artifact_hashes"].items():
             require(digest((path.parent / filename).read_bytes()) == hash_value, f"{key}: {filename} hash")
+        source = report.get("attempt_history_source", "legacy-final-records")
+        require(source in {"native-simulator", "legacy-final-records"}, f"{key}: attempt history source")
+        awaiting_retry = set()
+        if source == "native-simulator":
+            name = "awaiting-retry.json.gz"
+            require(name in manifest["artifact_hashes"], f"{key}: missing retry sidecar hash")
+            awaiting_retry = set(read(path.parent / name))
         result = evaluate(
             offered,
             read(path.parent / "attempts.json.gz"),
             request_counts=requests,
             remaining_without_attempt=set(read(path.parent / "remaining-without-attempt.json.gz")),
+            awaiting_retry=awaiting_retry,
             provider_owners=owners,
         )
-        for group in [result["metrics"], *result["by_org"].values(), *result["by_org_tier"].values()]:
-            group["observed_reserved_original_ref_work"] = None
+        if source == "legacy-final-records":
+            for group in [result["metrics"], *result["by_org"].values(), *result["by_org_tier"].values()]:
+                group["observed_reserved_original_ref_work"] = None
         for field in ("status", "metrics", "by_org", "by_org_tier", "inconsistencies"):
             require(result[field] == report[field], f"{key}: recomputed {field} differs")
         require(result["outcomes"] == read(path.parent / "outcomes.json.gz"), f"{key}: outcomes")

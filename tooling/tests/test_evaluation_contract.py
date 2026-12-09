@@ -224,3 +224,15 @@ def test_completion_conflict_across_missing_timing_observation():
     report = evaluate([original()], [event(), event(seq=1, on_time=None), event(seq=2, on_time=False)])
     assert report["status"] == "inconsistent"
     assert bucket(report, "unknown") == 10
+
+
+def test_native_rejected_attempt_can_remain_eligible_for_retry_at_cutoff():
+    rejected = event(state="rejected", work=0, on_time=None, provider=None)
+    report = evaluate([original()], [rejected], awaiting_retry={"a"})
+    assert report["status"] == "evaluated"
+    assert bucket(report, "remaining") == 10
+    assert report["metrics"]["observed_attempts"] == 1
+    assert bucket(evaluate([original()], [rejected]), "rejected") == 10
+
+    completed = event(aid="a2")
+    assert evaluate([original()], [rejected, completed], awaiting_retry={"a"})["status"] == "inconsistent"
