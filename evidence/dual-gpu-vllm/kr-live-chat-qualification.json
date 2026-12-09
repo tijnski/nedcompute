@@ -1,0 +1,102 @@
+{
+  "scope": "isolated non-government live demo; all prompts fictional",
+  "auth_denied": true,
+  "consent_denied": true,
+  "parallel": [
+    {
+      "http": 200,
+      "elapsed_s": 7.693,
+      "model": "netcompute/qwen3-8b",
+      "settlement": {
+        "job": "9eb5fb34-1fbc-4ccb-ab74-37e720bf5826",
+        "provider": "vast-64968904-gpu0",
+        "jurisdiction": "KR",
+        "state": "SETTLED",
+        "credits": 3,
+        "chain": "6dc54480d851421eb8588f6642a2726902d9e61697e3541550faa9fee700fa73",
+        "receipt_verified": true
+      },
+      "usage": {
+        "prompt_tokens": 24,
+        "completion_tokens": 30,
+        "total_tokens": 54
+      },
+      "visible_output": true
+    },
+    {
+      "http": 200,
+      "elapsed_s": 6.787,
+      "model": "netcompute/qwen-coder-7b",
+      "settlement": {
+        "job": "91cfa7c4-3eed-4758-bd15-cbe77c19731c",
+        "provider": "vast-64968904-gpu1",
+        "jurisdiction": "KR",
+        "state": "SETTLED",
+        "credits": 5,
+        "chain": "6dc54480d851421eb8588f6642a2726902d9e61697e3541550faa9fee700fa73",
+        "receipt_verified": true
+      },
+      "usage": {
+        "prompt_tokens": 45,
+        "completion_tokens": 47,
+        "total_tokens": 92
+      },
+      "visible_output": true
+    }
+  ],
+  "auto_sse": {
+    "http": 200,
+    "elapsed_s": 10.005,
+    "model": "netcompute/qwen3-8b",
+    "settlement": {
+      "job": "5c12ace8-9d78-4b38-a9e7-dc2597e78a66",
+      "provider": "vast-64968904-gpu0",
+      "jurisdiction": "KR",
+      "state": "SETTLED",
+      "credits": 5,
+      "chain": "6dc54480d851421eb8588f6642a2726902d9e61697e3541550faa9fee700fa73",
+      "receipt_verified": true
+    },
+    "sse_done": true,
+    "visible_output": true
+  },
+  "duplicate_rejected": true,
+  "status": {
+    "profile": "kr-chat-v1",
+    "scope": "non-government opt-in demo",
+    "workers": [
+      {
+        "id": "vast-64968904-gpu0",
+        "model": "netcompute/qwen3-8b",
+        "jurisdiction": "KR",
+        "online": true,
+        "available_slots": 1,
+        "signed_offer_active": true
+      },
+      {
+        "id": "vast-64968904-gpu1",
+        "model": "netcompute/qwen-coder-7b",
+        "jurisdiction": "KR",
+        "online": true,
+        "available_slots": 1,
+        "signed_offer_active": true
+      }
+    ],
+    "jobs_recorded": 3,
+    "job_limit": 20,
+    "settled": 3
+  },
+  "replay_verified": true,
+  "height": 32,
+  "credits_issued": 100000,
+  "balances": {
+    "gemeenten": 14987,
+    "ministerie": 40000,
+    "provincie": 20000,
+    "uitvoering": 25000,
+    "vast-64968904-gpu0": 8,
+    "vast-64968904-gpu1": 5
+  },
+  "settled_jobs": 3,
+  "prompt_commitments_only": true
+}

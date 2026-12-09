@@ -49,9 +49,28 @@ from .node_protocol import (
 MAX_REQUEST = 256 * 1024
 
 
-def enroll(directory, worker, world):
-    owner = world.network.sites[worker.site].owner
-    require(owner, "worker_owner_required")
+def worker_identity(world, worker, external=False):
+    site = world.network.sites[worker.site]
+    if external:
+        # Only explicit, isolated Korean demo profiles permit ownerless commercial workers.
+        require(
+            world.policy.version == ("kr-chat-v1" if external == "chat" else "kr-synthetic-v1")
+            and site.kind == "commercieel"
+            and site.owner is None
+            and site.accepts_data_classes == ("openbaar",)
+            and site.accepts_tiers == ("interactief",)
+            and not site.properties
+            and worker.hardware.get("jurisdiction") == "KR"
+            and set(world.network.sites) == {"vast-64968904-gpu0", "vast-64968904-gpu1"},
+            "external_worker_profile_required",
+        )
+        return site.id
+    require(site.owner, "worker_owner_required")
+    return site.owner
+
+
+def enroll(directory, worker, world, *, external=False):
+    owner = worker_identity(world, worker, external)
     directory.mkdir(mode=0o700)
     signer = write_signer(directory, owner)
     provider = Ed25519PrivateKey.generate()
@@ -70,8 +89,8 @@ def enrollment(worker, signer, provider):
 
 
 class Node:
-    def __init__(self, directory, worker, world, genesis, trusted_digest):
-        owner = world.network.sites[worker.site].owner
+    def __init__(self, directory, worker, world, genesis, trusted_digest, *, external=False):
+        owner = worker_identity(world, worker, external)
         require(
             directory.is_dir()
             and not directory.is_symlink()

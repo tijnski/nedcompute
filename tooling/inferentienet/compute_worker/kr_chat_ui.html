@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEDcompute | Live GPU demo</title>
+<style>
+body{font:16px system-ui,sans-serif;color:#14243b;max-width:740px;margin:40px auto;padding:0 20px}
+label,button,select,input,textarea{display:block;width:100%;box-sizing:border-box;margin:12px 0}
+input[type=checkbox]{display:inline;width:auto}button{padding:12px;background:#164783;color:#fff;border:0;border-radius:4px}
+textarea,input,select{padding:9px;font:inherit}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef3f8;padding:16px}
+small{color:#4d5e71} .notice{border-left:4px solid #a34a15;padding:8px 14px;background:#fff8ef}
+</style>
+</head>
+<body>
+<p><a href="/chat/">NEDcompute chat</a> / Live GPU demonstration</p>
+<h1>Live inference in South Korea</h1>
+<p class="notice">Separate voluntary hackathon demo, not government processing. Text goes to a rented GPU host in South Korea.
+Do not enter government information, personal data, credentials, or confidential material. Provider retention is not certified.
+The demo ledger retains metering and salted commitments, not the prompt text. Responses are released after settlement.</p>
+<form id="chat">
+<label>Demo access code<input id="key" type="password" autocomplete="off" required></label>
+<label>Model<select id="model"><option value="nedcompute-kr-auto">Auto · compute market</option>
+<option value="netcompute/qwen3-8b">Qwen3 8B</option><option value="netcompute/qwen-coder-7b">Qwen2.5 Coder 7B</option></select></label>
+<label>Your test message<textarea id="prompt" rows="4" maxlength="700" required placeholder="Ask a fictional or non-sensitive test question."></textarea></label>
+<label><input id="consent" type="checkbox" required> I understand that this demo sends my message to South Korea and confirm it contains no government, personal or confidential data.</label>
+<button id="send">Submit via NEDcompute</button>
+</form>
+<p><small>Single-turn UI. 768 UTF-8 input bytes, 128 output tokens, bounded demo budget. No automatic retries.</small></p>
+<pre id="result" aria-live="polite">Ready.</pre>
+<script>
+const form=document.getElementById("chat"), result=document.getElementById("result"), send=document.getElementById("send");
+form.addEventListener("submit",async e=>{
+e.preventDefault();
+const prompt=document.getElementById("prompt").value;
+if(new TextEncoder().encode(prompt).length>768){result.textContent="Test message exceeds 768 bytes.";return;}
+if(!document.getElementById("consent").checked)return;
+send.disabled=true;result.textContent="Request submitted; waiting for inference and settlement.";
+try{
+const r=await fetch("/chat/kr/v1/chat/completions",{method:"POST",headers:{
+"Content-Type":"application/json","Authorization":"Bearer "+document.getElementById("key").value,
+"X-NEDcompute-Demo-Consent":"KR-NON-GOVERNMENT-V1","Idempotency-Key":crypto.randomUUID().replaceAll("-","")},
+body:JSON.stringify({model:document.getElementById("model").value,messages:[{role:"user",content:prompt}],max_tokens:128})});
+const d=await r.json();
+result.textContent=r.ok?d.choices[0].message.content+"\n\n"+d.model+" · "+d.nedcompute.provider+" · "+d.nedcompute.credits+" credits · SETTLED\nJob: "+d.nedcompute.job:
+(d.error?.message||"Request unavailable")+(d.error?.job?"\nJob: "+d.error.job:"");
+}catch{result.textContent="Connection interrupted. Check the job status with the operator; no automatic retry.";}
+finally{send.disabled=false;}
+});
+</script>
+</body></html>
