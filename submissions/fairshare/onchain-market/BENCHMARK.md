@@ -17,17 +17,17 @@ export PYTHONPATH="$PWD/tooling:$PWD"
 cmp /tmp/onegov-sample-a.json /tmp/onegov-sample-b.json
 ```
 
-All four modes see the same three isolated slots per scenario, at 09:30, 10:30 and 17:30. This spans the enforcement, ministry outage and grid-congestion overlays. Each source row supplies one probe per started 120 requests, capped at six. Token estimates are bounded to the prototype's input and output limits. Each slot has a reduced reference-work budget proportional to the site's catalogue rate and scenario availability. Bids use identical caps within the market mode, with credits priced from the fictional catalogue. Slots are independent and reserve work without simulating its completion. Mode totals below are placements out of offered probes.
+All four modes see the same three isolated slots per scenario, at 09:30, 10:30 and 17:30. This spans the enforcement, ministry outage and grid-congestion overlays. Each source row supplies one probe per started 120 requests, capped at six. Token estimates are bounded to the prototype's input and output limits. Ordinary work retains the same 250 ms reference-work budget proportional to the site's catalogue rate and scenario availability. Each site also quotes aggregate outstanding capacity derived from its available rate over five seconds, capped by the market's offer limit. The regular budget is part of that aggregate, and the same configured external share still applies. The four modes use these same inputs. The market checks that the applicable share of the quoted rate can clear held and requested work by the deadline, including transfer time. The comparison scores critical latency using that estimate for all four modes. Bids use identical caps within the market mode, with credits priced from the fictional catalogue. Slots are independent and reserve work without simulating its completion. Mode totals below are placements out of offered probes.
 
 | Scenario | Local only | Naive federation | Coordinated fair-share | Credit market |
 |---|---:|---:|---:|---:|
-| Werkdag | 189/615 | 615/615 | 311/615 | 308/615 |
-| Piek uitvoering | 189/615 | 615/615 | 311/615 | 308/615 |
-| Handhaving | 189/617 | 617/617 | 311/617 | 308/617 |
-| Netcongestie | 178/615 | 615/615 | 308/615 | 303/615 |
-| Storing ministerie | 167/615 | 615/615 | 291/615 | 288/615 |
-| Drukke dag | 178/617 | 617/617 | 308/617 | 303/617 |
+| Werkdag | 189/615 | 615/615 | 312/615 | 309/615 |
+| Piek uitvoering | 189/615 | 615/615 | 312/615 | 309/615 |
+| Handhaving | 189/617 | 617/617 | 314/617 | 311/617 |
+| Netcongestie | 178/615 | 615/615 | 309/615 | 304/615 |
+| Storing ministerie | 167/615 | 615/615 | 292/615 | 289/615 |
+| Drukke dag | 178/617 | 617/617 | 311/617 | 306/617 |
 
-No sampled placements violated classification. In the combined sample three critical probes were offered. The naive planner estimated all three within the delay objective. The other modes placed none within the objective under this reduced-slot capacity model. The isolated pressure demo above exercises the critical reserve under a separate curated load. Probe counts are capped, which can suppress the demand multiplier's effect in the peak-day sample.
+The combined sample places **3 of 3** critical market probes inside the five-second objective, with the highest estimated delay at **1,788 ms**. All three are modelled on the only eligible large-model government site, and no sampled placement violated classification. In the [earlier capacity-only profile](https://github.com/tijnski/onegov3-inferentie-netwerk/blob/3e8b7ea413594f193d6edf06242b34f59360ae6a/submissions/fairshare/onchain-market/scenario-samples.json), the site's 937.5 milli-RWU external budget was below even the first probe's 984 milli-RWU requirement. The regression test keeps that deferral. The updated result depends on the explicit capacity quote and represents a placement estimate for synthetic work. Probe caps can suppress the peak-day multiplier's effect in this sample.
 
 The [machine-readable comparison](scenario-samples.json) includes counts by organisation, deferral and refusal, modeled reserved and offered work, p50/p95/p99 of planned delay for placed jobs, and market escrow. The naive baseline can place work beyond the available reference-work capacity. Percentiles have different admitted sets across modes. Neither inference completion nor physical GPU usage, energy or latency is measured by this comparison.

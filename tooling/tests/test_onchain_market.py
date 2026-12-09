@@ -14,6 +14,7 @@ from urllib.request import urlopen
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from inferentienet import catalog
 from inferentienet.httpjson import request_json
 from inferentienet.model import load_world
 from inferentienet.onchain_market.chain import (
@@ -33,11 +34,13 @@ from inferentienet.onchain_market.demo import (
     provision,
     provision_employee,
 )
-from inferentienet.onchain_market.market import accounting_units, eligible
+from inferentienet.onchain_market.evaluate import examine, new_book
+from inferentienet.onchain_market.market import accounting_units, eligible, pick
 from inferentienet.onchain_market.protocol import MarketRejected, digest, transaction
 from inferentienet.onchain_market.runtime import seal_settlement
 from inferentienet.onchain_market.state import apply, initial_state
 from inferentienet.post_quantum.signing import HybridSigner
+from inferentienet.simulate import apply_overlays, scenario_by_id
 
 
 @pytest.fixture
@@ -366,3 +369,94 @@ def test_expiry_spending_caps_and_reconciliation(market, tmp_path):
         assert net.state()["balances"]["ministerie"] == 40_000
         with pytest.raises(MarketRejected, match="invalid_dispute_state"):
             op.send("admin-ministerie", "resolve", {"job": ref, "action": "refund", "reference": "audit-01"})
+
+
+def test_combined_stress_places_critical_market_probes_within_objective():
+    world = load_world()
+    scenario = scenario_by_id("drukke-dag")
+    rows, windows = apply_overlays(
+        catalog.read_demand(catalog.DATA_DIR / scenario["demand"]), scenario["overlays"]
+    )
+    result = examine(world, "credit_market", rows, windows)
+    counts = result["counts"]
+    assert counts["critical_offered"] == counts["critical_assigned_within_objective"] == 3
+    assert result["critical_max_estimated_delay_ms"] == 1788
+    assert counts["policy_violations"] == 0
+
+
+def test_timed_critical_offer_requires_headroom_and_time_to_finish(market):
+    world, *_ = market
+    now = 1000
+    demand = {
+        "org": "provincie",
+        "tier": "kritiek",
+        "class": "vertrouwelijk",
+        "task": "analyse",
+        "model": "groot",
+        "input": 4000,
+        "output": 256,
+        "job": "enforcement",
+        "max_price": 150,
+        "expires": now + 5000,
+    }
+    book = new_book(world, {"uvo-rc1": 3750, "eu-cloud": 100_000}, now)
+    # The original 937.5 milli-RWU external cap cannot take 984 milli-RWU.
+    assert pick(book, world, demand, now)["state"] == "DEFERRED"
+    offer = book["offers"]["uvo-rc1"]
+    offer.update(capacity=75_000, regular_capacity=3750, service_rate=15_000)
+    selected = pick(book, world, demand, now)
+    assert selected["site"] == "uvo-rc1"
+    assert selected["estimated_delay_ms"] == 1263
+    assert pick(book, world, {**demand, "expires": now + 1262}, now)["state"] == "DEFERRED"
+    offer["expires"] = now + 1262
+    assert pick(book, world, demand, now)["state"] == "DEFERRED"
+    offer["expires"] = now + 5000
+    offer["capacity"] = 3750
+    assert pick(book, world, demand, now)["state"] == "DEFERRED"
+
+
+def test_signed_timed_offer_preserves_critical_hold_and_rechecks_at_dispatch(market, tmp_path):
+    world, genesis, keys, validators = market
+    with Network(tmp_path, world, genesis, validators) as net:
+        op = Operator(net, keys)
+        user = provision_employee(op, "provincie", "timed", ["kritiek"])
+        now = clock_ms()
+        offer = {
+            "site": "uvo-rc1",
+            "capacity": 75_000,
+            "regular_capacity": 3750,
+            "service_rate": 15_000,
+            "start": now,
+            "expires": now + 30_000,
+            "price": 21,
+        }
+        with pytest.raises(MarketRejected, match="invalid_integer"):
+            op.send("provider-uvo-rc1", "offer", {**offer, "regular_capacity": 75_001})
+        op.send("provider-uvo-rc1", "offer", offer)
+
+        now = clock_ms() + 10
+        bid = {
+            "job": "critical-first",
+            "class": "vertrouwelijk",
+            "tier": "kritiek",
+            "task": "analyse",
+            "input": 4000,
+            "output": 256,
+            "max_price": 150,
+            "expires": now + 1400,
+            "policy": genesis["policy"],
+        }
+        net.finalize([op.sign(user, "bid", bid)], now=now)
+        first = net.state()["jobs"][bid["job"]]
+        assert first["state"] == "RESERVED" and first["estimated_delay_ms"] == 1263
+        net.finalize(
+            [op.sign(user, "bid", {**bid, "job": "critical-second", "expires": now + 5000})], now=now + 1
+        )
+        second = net.state()["jobs"]["critical-second"]
+        assert second["state"] == "DEFERRED" and second["reason"] == "no_timely_critical_offer"
+
+        with pytest.raises(MarketRejected, match="reservation_invalidated"):
+            net.finalize([op.sign(user, "dispatch", {"job": first["job"]})], now=now + 138)
+        assert net.state()["jobs"][first["job"]]["state"] == "RESERVED"
+        net.finalize([op.sign(user, "dispatch", {"job": first["job"]})], now=now + 137)
+        assert net.state()["jobs"][first["job"]]["state"] == "DISPATCHED"

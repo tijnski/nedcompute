@@ -13,7 +13,7 @@ from ..model import load_world
 from ..router import Request, SiteSnapshot, hard_exclusions, resolve_model_class, route
 from ..simulate import apply_overlays
 from .demo import DEFAULT_ALLOCATIONS
-from .market import WORK_SCALE, pick
+from .market import MAX_OFFER_CAPACITY, WORK_SCALE, critical_eta_ms, pick
 from .protocol import MarketRejected, world_commitment
 from .state import authorize_amount, initial_state
 
@@ -44,26 +44,34 @@ def probes(world, rows, slot):
             )
 
 
-def new_book(world, capacities, now):
+def new_book(world, capacities, now, *, service_rates=None):
     state = initial_state(
         {"allocations": DEFAULT_ALLOCATIONS, "actors": {}, "policy": "fixed-scenario-policy"}
     )
     for site_id, units in capacities.items():
         if units:
             site = world.network.sites[site_id]
-            state["offers"][site_id] = {
+            offer = {
                 "site": site_id,
                 "capacity": units,
                 "price": round(site.tariff_eur_per_gpu_hour * PRICE_SCALE),
                 "start": now,
-                "expires": now + 900_000,
+                "expires": now + world.policy.slot_seconds * 1000,
             }
+            if service_rates is not None:
+                rate = service_rates[site_id]
+                window = world.policy.tiers["kritiek"].max_delay_s
+                offer.update(
+                    capacity=min(MAX_OFFER_CAPACITY, rate * window), regular_capacity=units, service_rate=rate
+                )
+            state["offers"][site_id] = offer
     return state
 
 
 def market_probe(world, book, req, now):
     model, _ = resolve_model_class(req, world)
     demand = {
+        "expires": now + world.policy.tiers[req.tier].max_delay_s * 1000,
         "org": req.org,
         "tier": req.tier,
         "class": req.data_class,
@@ -92,7 +100,7 @@ def market_probe(world, book, req, now):
     )
 
 
-def starter_probe(world, mode, snapshots, req):
+def starter_probe(world, mode, snapshots, req, *, service_rate=None):
     excluded = (
         [site.id for site in world.network.sites.values() if site.owner != req.org]
         if mode == "local_only"
@@ -104,8 +112,15 @@ def starter_probe(world, mode, snapshots, req):
     site = world.network.sites[decision.site]
     external = world.network.relation(req.org, site) != "eigen"
     origin = req.org if mode != "naive" else None
-    snapshots[site.id].add(world.policy.tiers[req.tier].priority, decision.work_s, external, req.tier, origin)
-    return "assigned", site.id, round(decision.est_delay_s * 1000), ceil(decision.work_s * WORK_SCALE), 0
+    work = ceil(decision.work_s * WORK_SCALE)
+    snapshot = snapshots[site.id]
+    delay = round(decision.est_delay_s * 1000)
+    if service_rate is not None:
+        delay = critical_eta_ms(
+            world, site, req.org, service_rate[site.id], round(snapshot.total_load_s * WORK_SCALE) + work
+        )
+    snapshot.add(world.policy.tiers[req.tier].priority, decision.work_s, external, req.tier, origin)
+    return "assigned", site.id, delay, work, 0
 
 
 def percentile(values, ratio):
@@ -115,27 +130,31 @@ def percentile(values, ratio):
 
 
 def examine(world, mode, rows, windows):
-    counts, by_org, delays = Counter(), Counter(), []
-    work = supply = escrow = 0
+    counts, by_org, delays, critical_delays = Counter(), Counter(), [], []
+    work = supply = critical_window_supply = escrow = 0
     for slot in sorted(SLOTS):
         now = slot * world.policy.slot_seconds * 1000
-        capacity = {
-            site.id: round(
-                site.rate(slot / 4, windows.get(site.id, ())) * SAMPLE_CAPACITY_SECONDS * WORK_SCALE
-            )
+        rates = {
+            site.id: round(site.rate(slot / 4, windows.get(site.id, ())) * WORK_SCALE)
             for site in world.network.sites.values()
         }
+        capacity = {site: round(rate * SAMPLE_CAPACITY_SECONDS) for site, rate in rates.items()}
         supply += sum(capacity.values())
-        snapshots = {
-            site: SiteSnapshot(
-                units / WORK_SCALE,
-                now=now / 1000,
-                window_started_at=now / 1000,
-                reserved_by_org_tier={} if mode != "naive" else None,
-            )
-            for site, units in capacity.items()
-        }
-        book = new_book(world, capacity, now)
+        book = new_book(world, capacity, now, service_rates=rates)
+        full = {site: offer["capacity"] for site, offer in book["offers"].items()}
+        critical_window_supply += sum(full.values())
+        snapshots, critical_snapshots = (
+            {
+                site: SiteSnapshot(
+                    units / WORK_SCALE,
+                    now=now / 1000,
+                    window_started_at=now / 1000,
+                    reserved_by_org_tier={} if mode != "naive" else None,
+                )
+                for site, units in budget.items()
+            }
+            for budget in (capacity, full)
+        )
         for req in probes(world, rows, slot):
             counts["offered"] += 1
             by_org[(req.org, "offered")] += 1
@@ -144,7 +163,13 @@ def examine(world, mode, rows, windows):
             outcome, site_id, delay, units, reserved = (
                 market_probe(world, book, req, now)
                 if mode == "credit_market"
-                else starter_probe(world, mode, snapshots, req)
+                else starter_probe(
+                    world,
+                    mode,
+                    critical_snapshots if req.tier == "kritiek" else snapshots,
+                    req,
+                    service_rate=rates if req.tier == "kritiek" else None,
+                )
             )
             counts[outcome] += 1
             by_org[(req.org, outcome)] += 1
@@ -153,9 +178,12 @@ def examine(world, mode, rows, windows):
             site = world.network.sites[site_id]
             relation = world.network.relation(req.org, site)
             counts["policy_violations"] += bool(hard_exclusions(req, site, relation, world))
-            if req.tier == "kritiek" and delay <= world.policy.tiers["kritiek"].max_delay_s * 1000:
-                counts["critical_assigned_within_objective"] += 1
-            delays.append(delay)
+            if delay is not None:
+                if req.tier == "kritiek":
+                    critical_delays.append(delay)
+                    if delay <= world.policy.tiers["kritiek"].max_delay_s * 1000:
+                        counts["critical_assigned_within_objective"] += 1
+                delays.append(delay)
             work += units
             escrow += reserved
         assert (
@@ -184,6 +212,8 @@ def examine(world, mode, rows, windows):
         },
         "reserved_milli_rwu": work,
         "available_milli_rwu": supply,
+        "critical_window_capacity_milli_rwu": critical_window_supply,
+        "critical_max_estimated_delay_ms": max(critical_delays, default=None),
         "synthetic_escrow_total": escrow if mode == "credit_market" else None,
     }
 
@@ -205,6 +235,8 @@ def compare():
             (catalog.DATA_DIR / "scenarios.yaml").read_bytes()
         ).hexdigest(),
         "capacity_scale_seconds": SAMPLE_CAPACITY_SECONDS,
+        "critical_offer_window_seconds": world.policy.tiers["kritiek"].max_delay_s,
+        "critical_delay_model": "all_held_work_at_applicable_provider_rate_plus_transfer",
         "selected_slots": sorted(SLOTS),
         "source_requests_per_probe": DEMAND_DIVISOR,
         "probe_cap_per_row": MAX_PROBES_PER_ROW,

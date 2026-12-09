@@ -1,5 +1,7 @@
 {
   "capacity_scale_seconds": 0.25,
+  "critical_delay_model": "all_held_work_at_applicable_provider_rate_plus_transfer",
+  "critical_offer_window_seconds": 5,
   "probe_cap_per_row": 6,
   "results": {
     "drukke-dag": {
@@ -21,8 +23,8 @@
               "rejected": 0
             },
             "provincie": {
-              "assigned": 64,
-              "deferred": 82,
+              "assigned": 67,
+              "deferred": 79,
               "offered": 146,
               "rejected": 0
             },
@@ -34,20 +36,22 @@
             }
           },
           "counts": {
-            "assigned": 308,
-            "critical_assigned_within_objective": 0,
+            "assigned": 311,
+            "critical_assigned_within_objective": 3,
             "critical_offered": 3,
-            "deferred": 309,
+            "deferred": 306,
             "offered": 617,
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1788,
+          "critical_window_capacity_milli_rwu": 667500,
           "estimated_delay_ms": {
             "p50": 1000,
             "p95": 2000,
             "p99": 2000
           },
-          "reserved_milli_rwu": 43514,
+          "reserved_milli_rwu": 46466,
           "synthetic_escrow_total": null
         },
         "credit_market": {
@@ -66,8 +70,8 @@
               "rejected": 0
             },
             "provincie": {
-              "assigned": 64,
-              "deferred": 82,
+              "assigned": 67,
+              "deferred": 79,
               "offered": 146,
               "rejected": 0
             },
@@ -79,21 +83,23 @@
             }
           },
           "counts": {
-            "assigned": 303,
-            "critical_assigned_within_objective": 0,
+            "assigned": 306,
+            "critical_assigned_within_objective": 3,
             "critical_offered": 3,
-            "deferred": 314,
+            "deferred": 311,
             "offered": 617,
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1788,
+          "critical_window_capacity_milli_rwu": 667500,
           "estimated_delay_ms": {
             "p50": 1000,
             "p95": 2000,
             "p99": 2000
           },
-          "reserved_milli_rwu": 43401,
-          "synthetic_escrow_total": 16122
+          "reserved_milli_rwu": 46353,
+          "synthetic_escrow_total": 17067
         },
         "local_only": {
           "available_milli_rwu": 48375,
@@ -132,6 +138,8 @@
             "policy_violations": 0,
             "rejected": 54
           },
+          "critical_max_estimated_delay_ms": null,
+          "critical_window_capacity_milli_rwu": 667500,
           "estimated_delay_ms": {
             "p50": 0,
             "p95": 0,
@@ -177,9 +185,11 @@
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1788,
+          "critical_window_capacity_milli_rwu": 667500,
           "estimated_delay_ms": {
-            "p50": 208694,
-            "p95": 2130576,
+            "p50": 193448,
+            "p95": 2113949,
             "p99": 2626840
           },
           "reserved_milli_rwu": 109510,
@@ -206,8 +216,8 @@
               "rejected": 0
             },
             "provincie": {
-              "assigned": 68,
-              "deferred": 78,
+              "assigned": 71,
+              "deferred": 75,
               "offered": 146,
               "rejected": 0
             },
@@ -219,20 +229,22 @@
             }
           },
           "counts": {
-            "assigned": 311,
-            "critical_assigned_within_objective": 0,
+            "assigned": 314,
+            "critical_assigned_within_objective": 3,
             "critical_offered": 3,
-            "deferred": 306,
+            "deferred": 303,
             "offered": 617,
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1788,
+          "critical_window_capacity_milli_rwu": 705000,
           "estimated_delay_ms": {
             "p50": 1000,
             "p95": 2000,
             "p99": 2000
           },
-          "reserved_milli_rwu": 45200,
+          "reserved_milli_rwu": 48152,
           "synthetic_escrow_total": null
         },
         "credit_market": {
@@ -251,8 +263,8 @@
               "rejected": 0
             },
             "provincie": {
-              "assigned": 68,
-              "deferred": 78,
+              "assigned": 71,
+              "deferred": 75,
               "offered": 146,
               "rejected": 0
             },
@@ -264,21 +276,23 @@
             }
           },
           "counts": {
-            "assigned": 308,
-            "critical_assigned_within_objective": 0,
+            "assigned": 311,
+            "critical_assigned_within_objective": 3,
             "critical_offered": 3,
-            "deferred": 309,
+            "deferred": 306,
             "offered": 617,
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1788,
+          "critical_window_capacity_milli_rwu": 705000,
           "estimated_delay_ms": {
             "p50": 1000,
             "p95": 2000,
             "p99": 2000
           },
-          "reserved_milli_rwu": 45098,
-          "synthetic_escrow_total": 16481
+          "reserved_milli_rwu": 48050,
+          "synthetic_escrow_total": 17426
         },
         "local_only": {
           "available_milli_rwu": 50250,
@@ -317,6 +331,8 @@
             "policy_violations": 0,
             "rejected": 54
           },
+          "critical_max_estimated_delay_ms": null,
+          "critical_window_capacity_milli_rwu": 705000,
           "estimated_delay_ms": {
             "p50": 0,
             "p95": 0,
@@ -362,10 +378,12 @@
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1788,
+          "critical_window_capacity_milli_rwu": 705000,
           "estimated_delay_ms": {
-            "p50": 172820,
-            "p95": 1893216,
-            "p99": 2099088
+            "p50": 152640,
+            "p95": 1882600,
+            "p99": 2082144
           },
           "reserved_milli_rwu": 109486,
           "synthetic_escrow_total": null
@@ -391,8 +409,8 @@
               "rejected": 0
             },
             "provincie": {
-              "assigned": 64,
-              "deferred": 80,
+              "assigned": 65,
+              "deferred": 79,
               "offered": 144,
               "rejected": 0
             },
@@ -404,20 +422,22 @@
             }
           },
           "counts": {
-            "assigned": 308,
-            "critical_assigned_within_objective": 0,
+            "assigned": 309,
+            "critical_assigned_within_objective": 1,
             "critical_offered": 1,
-            "deferred": 307,
+            "deferred": 306,
             "offered": 615,
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1263,
+          "critical_window_capacity_milli_rwu": 667500,
           "estimated_delay_ms": {
             "p50": 1000,
             "p95": 2000,
             "p99": 2000
           },
-          "reserved_milli_rwu": 43510,
+          "reserved_milli_rwu": 44494,
           "synthetic_escrow_total": null
         },
         "credit_market": {
@@ -436,8 +456,8 @@
               "rejected": 0
             },
             "provincie": {
-              "assigned": 64,
-              "deferred": 80,
+              "assigned": 65,
+              "deferred": 79,
               "offered": 144,
               "rejected": 0
             },
@@ -449,21 +469,23 @@
             }
           },
           "counts": {
-            "assigned": 303,
-            "critical_assigned_within_objective": 0,
+            "assigned": 304,
+            "critical_assigned_within_objective": 1,
             "critical_offered": 1,
-            "deferred": 312,
+            "deferred": 311,
             "offered": 615,
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1263,
+          "critical_window_capacity_milli_rwu": 667500,
           "estimated_delay_ms": {
             "p50": 1000,
             "p95": 2000,
             "p99": 2000
           },
-          "reserved_milli_rwu": 43398,
-          "synthetic_escrow_total": 16122
+          "reserved_milli_rwu": 44382,
+          "synthetic_escrow_total": 16437
         },
         "local_only": {
           "available_milli_rwu": 48375,
@@ -502,6 +524,8 @@
             "policy_violations": 0,
             "rejected": 52
           },
+          "critical_max_estimated_delay_ms": null,
+          "critical_window_capacity_milli_rwu": 667500,
           "estimated_delay_ms": {
             "p50": 0,
             "p95": 0,
@@ -547,9 +571,11 @@
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1263,
+          "critical_window_capacity_milli_rwu": 667500,
           "estimated_delay_ms": {
-            "p50": 203080,
-            "p95": 2130576,
+            "p50": 196436,
+            "p95": 2113632,
             "p99": 2626840
           },
           "reserved_milli_rwu": 107518,
@@ -576,8 +602,8 @@
               "rejected": 0
             },
             "provincie": {
-              "assigned": 68,
-              "deferred": 76,
+              "assigned": 69,
+              "deferred": 75,
               "offered": 144,
               "rejected": 0
             },
@@ -589,20 +615,22 @@
             }
           },
           "counts": {
-            "assigned": 311,
-            "critical_assigned_within_objective": 0,
+            "assigned": 312,
+            "critical_assigned_within_objective": 1,
             "critical_offered": 1,
-            "deferred": 304,
+            "deferred": 303,
             "offered": 615,
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1263,
+          "critical_window_capacity_milli_rwu": 705000,
           "estimated_delay_ms": {
             "p50": 1000,
             "p95": 2000,
             "p99": 2000
           },
-          "reserved_milli_rwu": 45205,
+          "reserved_milli_rwu": 46189,
           "synthetic_escrow_total": null
         },
         "credit_market": {
@@ -621,8 +649,8 @@
               "rejected": 0
             },
             "provincie": {
-              "assigned": 68,
-              "deferred": 76,
+              "assigned": 69,
+              "deferred": 75,
               "offered": 144,
               "rejected": 0
             },
@@ -634,21 +662,23 @@
             }
           },
           "counts": {
-            "assigned": 308,
-            "critical_assigned_within_objective": 0,
+            "assigned": 309,
+            "critical_assigned_within_objective": 1,
             "critical_offered": 1,
-            "deferred": 307,
+            "deferred": 306,
             "offered": 615,
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1263,
+          "critical_window_capacity_milli_rwu": 705000,
           "estimated_delay_ms": {
             "p50": 1000,
             "p95": 2000,
             "p99": 2000
           },
-          "reserved_milli_rwu": 45102,
-          "synthetic_escrow_total": 16481
+          "reserved_milli_rwu": 46086,
+          "synthetic_escrow_total": 16796
         },
         "local_only": {
           "available_milli_rwu": 50250,
@@ -687,6 +717,8 @@
             "policy_violations": 0,
             "rejected": 52
           },
+          "critical_max_estimated_delay_ms": null,
+          "critical_window_capacity_milli_rwu": 705000,
           "estimated_delay_ms": {
             "p50": 0,
             "p95": 0,
@@ -732,10 +764,12 @@
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1263,
+          "critical_window_capacity_milli_rwu": 705000,
           "estimated_delay_ms": {
-            "p50": 163720,
-            "p95": 1893533,
-            "p99": 2099088
+            "p50": 152640,
+            "p95": 1882732,
+            "p99": 2082461
           },
           "reserved_milli_rwu": 107542,
           "synthetic_escrow_total": null
@@ -761,8 +795,8 @@
               "rejected": 0
             },
             "provincie": {
-              "assigned": 68,
-              "deferred": 76,
+              "assigned": 69,
+              "deferred": 75,
               "offered": 144,
               "rejected": 0
             },
@@ -774,20 +808,22 @@
             }
           },
           "counts": {
-            "assigned": 291,
-            "critical_assigned_within_objective": 0,
+            "assigned": 292,
+            "critical_assigned_within_objective": 1,
             "critical_offered": 1,
-            "deferred": 324,
+            "deferred": 323,
             "offered": 615,
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1263,
+          "critical_window_capacity_milli_rwu": 645000,
           "estimated_delay_ms": {
             "p50": 1000,
             "p95": 2000,
             "p99": 2000
           },
-          "reserved_milli_rwu": 42470,
+          "reserved_milli_rwu": 43454,
           "synthetic_escrow_total": null
         },
         "credit_market": {
@@ -806,8 +842,8 @@
               "rejected": 0
             },
             "provincie": {
-              "assigned": 68,
-              "deferred": 76,
+              "assigned": 69,
+              "deferred": 75,
               "offered": 144,
               "rejected": 0
             },
@@ -819,21 +855,23 @@
             }
           },
           "counts": {
-            "assigned": 288,
-            "critical_assigned_within_objective": 0,
+            "assigned": 289,
+            "critical_assigned_within_objective": 1,
             "critical_offered": 1,
-            "deferred": 327,
+            "deferred": 326,
             "offered": 615,
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1263,
+          "critical_window_capacity_milli_rwu": 645000,
           "estimated_delay_ms": {
             "p50": 1000,
             "p95": 2000,
             "p99": 2000
           },
-          "reserved_milli_rwu": 42426,
-          "synthetic_escrow_total": 15833
+          "reserved_milli_rwu": 43410,
+          "synthetic_escrow_total": 16148
         },
         "local_only": {
           "available_milli_rwu": 47250,
@@ -872,6 +910,8 @@
             "policy_violations": 0,
             "rejected": 52
           },
+          "critical_max_estimated_delay_ms": null,
+          "critical_window_capacity_milli_rwu": 645000,
           "estimated_delay_ms": {
             "p50": 0,
             "p95": 0,
@@ -917,10 +957,12 @@
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1263,
+          "critical_window_capacity_milli_rwu": 645000,
           "estimated_delay_ms": {
-            "p50": 187760,
-            "p95": 2472144,
-            "p99": 2771200
+            "p50": 184628,
+            "p95": 2460000,
+            "p99": 2767872
           },
           "reserved_milli_rwu": 107518,
           "synthetic_escrow_total": null
@@ -946,8 +988,8 @@
               "rejected": 0
             },
             "provincie": {
-              "assigned": 68,
-              "deferred": 76,
+              "assigned": 69,
+              "deferred": 75,
               "offered": 144,
               "rejected": 0
             },
@@ -959,20 +1001,22 @@
             }
           },
           "counts": {
-            "assigned": 311,
-            "critical_assigned_within_objective": 0,
+            "assigned": 312,
+            "critical_assigned_within_objective": 1,
             "critical_offered": 1,
-            "deferred": 304,
+            "deferred": 303,
             "offered": 615,
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1263,
+          "critical_window_capacity_milli_rwu": 705000,
           "estimated_delay_ms": {
             "p50": 1000,
             "p95": 2000,
             "p99": 2000
           },
-          "reserved_milli_rwu": 45200,
+          "reserved_milli_rwu": 46184,
           "synthetic_escrow_total": null
         },
         "credit_market": {
@@ -991,8 +1035,8 @@
               "rejected": 0
             },
             "provincie": {
-              "assigned": 68,
-              "deferred": 76,
+              "assigned": 69,
+              "deferred": 75,
               "offered": 144,
               "rejected": 0
             },
@@ -1004,21 +1048,23 @@
             }
           },
           "counts": {
-            "assigned": 308,
-            "critical_assigned_within_objective": 0,
+            "assigned": 309,
+            "critical_assigned_within_objective": 1,
             "critical_offered": 1,
-            "deferred": 307,
+            "deferred": 306,
             "offered": 615,
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1263,
+          "critical_window_capacity_milli_rwu": 705000,
           "estimated_delay_ms": {
             "p50": 1000,
             "p95": 2000,
             "p99": 2000
           },
-          "reserved_milli_rwu": 45098,
-          "synthetic_escrow_total": 16481
+          "reserved_milli_rwu": 46082,
+          "synthetic_escrow_total": 16796
         },
         "local_only": {
           "available_milli_rwu": 50250,
@@ -1057,6 +1103,8 @@
             "policy_violations": 0,
             "rejected": 52
           },
+          "critical_max_estimated_delay_ms": null,
+          "critical_window_capacity_milli_rwu": 705000,
           "estimated_delay_ms": {
             "p50": 0,
             "p95": 0,
@@ -1102,10 +1150,12 @@
             "policy_violations": 0,
             "rejected": 0
           },
+          "critical_max_estimated_delay_ms": 1263,
+          "critical_window_capacity_milli_rwu": 705000,
           "estimated_delay_ms": {
-            "p50": 163720,
-            "p95": 1893216,
-            "p99": 2099088
+            "p50": 152640,
+            "p95": 1882600,
+            "p99": 2082144
           },
           "reserved_milli_rwu": 107518,
           "synthetic_escrow_total": null
