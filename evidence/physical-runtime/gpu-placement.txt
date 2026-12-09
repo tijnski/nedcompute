@@ -1,0 +1,10 @@
+M3 Pro / Ollama 0.40.6
+NAME                            ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+smollm2:360m-instruct-q4_K_M    4ca41655e80e    378 MB    100% GPU     2048       llamacpp    4 minutes from now
+load_tensors: offloaded 33/33 layers to GPU
+ggml_metal_init: found device: Apple M3 Pro
+
+M4 / llama.cpp b13101
+0.00.098.856 I llama_prepare_model_devices: using device MTL0 (Apple M4) (unknown id) - 10922 MiB free
+0.00.122.727 I load_tensors: offloaded 33/33 layers to GPU
+0.00.122.728 I load_tensors:  MTL0_Mapped model buffer size =   256.35 MiB

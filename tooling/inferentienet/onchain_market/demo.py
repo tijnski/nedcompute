@@ -92,8 +92,8 @@ class Operator:
     def send(self, actor, kind, payload):
         return self.network.finalize([self.sign(actor, kind, payload)])
 
-    def enroll(self, admin, name, cap, tiers):
-        key = self.keys[name] = Ed25519PrivateKey.generate()
+    def enroll(self, admin, name, cap, tiers, *, key=None):
+        key = self.keys[name] = key or Ed25519PrivateKey.generate()
         return self.send(
             admin,
             "delegate",

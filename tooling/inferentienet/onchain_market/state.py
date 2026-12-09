@@ -6,7 +6,16 @@ from collections import defaultdict
 from copy import deepcopy
 
 from ..post_quantum.signing import HybridPublicKey, verify_signature
-from .market import HOLDING, accounting_units, check_dispatch, credits, pick, prepare_bid, publish_offer
+from .market import (
+    HOLDING,
+    WORKER_USAGE,
+    accounting_units,
+    check_dispatch,
+    credits,
+    pick,
+    prepare_bid,
+    publish_offer,
+)
 from .protocol import MarketRejected, digest, fields, hex32, ident, integer, require, verify
 
 DAY = 86_400_000
@@ -299,7 +308,9 @@ def job_operation(state, world, chain, actor, kind, data, now):
         ident(data["attempt"])
         require(data["attempt"] == job["job"], "wrong_attempt")
         hex32(data["native_receipt"])
-        require(data["source"] == "mock_token_estimate", "unsupported_usage_source")
+        source = actor.get("execution_profile", "mock_token_estimate")
+        require(source in {"mock_token_estimate", WORKER_USAGE} and data["source"] == source,
+                "unsupported_usage_source")
         estimated_in = integer(data["input_tokens"], 1, job["input"])
         estimated_out = integer(data["output_tokens"], 0, job["output"])
         model = world.network.models[job["model_id"]]

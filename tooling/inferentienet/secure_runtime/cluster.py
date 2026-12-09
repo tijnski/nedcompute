@@ -209,6 +209,7 @@ class ClusterState:
 def cluster(
     world, state, *, execution_mode="mock", provider_config=None, use_default_ports=False,
     organization=None, credentials_dir=None, peer_endpoints=None, peer_port=0,
+    gateway_factory=SecureGateway,
 ):
     """Serve the existing local ingress and separate mTLS-only federation listeners."""
     require(state.registry.orgs == set(world.network.organisations), "world_membership_mismatch")
@@ -239,7 +240,7 @@ def cluster(
 
     def factory(gw, *args, **kwargs):
         signer, fingerprint, client_ctx, grants = identities[gw.org]
-        return SecureGateway(
+        return gateway_factory(
             gw,
             *args,
             registry=state.registry,

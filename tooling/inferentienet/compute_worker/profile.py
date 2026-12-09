@@ -1,0 +1,349 @@
+"""A local demo sequencer using canonical credit reservation and receipt verification."""
+
+from __future__ import annotations
+
+import fcntl
+import json
+import time
+from contextlib import contextmanager
+from functools import partial
+from pathlib import Path
+from threading import Lock
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from ..model import load_world
+from ..onchain_market.chain import WORKER_VERSION, Network, audit_chain, clock_ms
+from ..onchain_market.demo import Operator, provision
+from ..onchain_market.market import HOLDING, WORKER_OFFER_MS, WORKER_USAGE
+from ..onchain_market.protocol import digest, require
+from ..onchain_market.runtime import execute, seal_settlement
+from ..secure_runtime.cluster import ClusterState, cluster, read_private, sync_directory, write_private
+from ..secure_runtime.registry import uuid_id
+from .gateway import BODY, INPUT_BUDGET, OUTPUT, MarketGateway
+
+ORIGIN = "gemeenten"
+
+
+def key_data(keys):
+    return {name: key.private_bytes_raw().hex() for name, key in keys.items()}
+
+
+def load_keys(rows):
+    return {name: Ed25519PrivateKey.from_private_bytes(bytes.fromhex(value)) for name, value in rows.items()}
+
+
+def atomic_json(path, value):
+    temp = path.with_suffix(".tmp")
+    # Keep one private staging file. Only the single sequencer can write here.
+    temp.unlink(missing_ok=True)
+    write_private(temp, json.dumps(value, allow_nan=False).encode())
+    temp.replace(path)
+    sync_directory(path.parent)
+
+
+@contextmanager
+def profile(directory, workers):
+    directory = Path(directory)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    require(not directory.is_symlink() and not directory.stat().st_mode & 0o077, "private_profile_required")
+    lock_path = directory / "sequencer.lock"
+    with lock_path.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        world = load_world()
+        require(bool(workers), "no_workers_configured")
+        for site, worker in workers.items():
+            require(site == worker.site and world.network.sites[site].owner, "invalid_worker_site")
+        config_file = directory / "market.json"
+        runtime_dir = directory / "runtime"
+        runtime = ClusterState(runtime_dir) if runtime_dir.exists() else ClusterState.provision(runtime_dir)
+        worker_bindings = {
+            site: {
+                "runtime": row.adapter.name,
+                "model": row.model,
+                "model_digest": row.digest,
+                "context": row.context,
+                "hardware": row.hardware,
+                "version": row.version,
+                "observe_local_nvidia": row.observe_local_nvidia,
+            }
+            for site, row in workers.items()
+        }
+        if config_file.exists():
+            config = json.loads(read_private(config_file))
+            require(config["workers"] == worker_bindings, "worker_registration_changed")
+            genesis, keys, validators = (
+                config["genesis"],
+                load_keys(config["keys"]),
+                load_keys(config["validators"]),
+            )
+        else:
+            require(not any(directory.glob("*.db")), "market_key_material_missing")
+            publics = {org: runtime.identity(org)[0].public_key for org in world.network.organisations}
+            genesis, keys, validators = provision(world, receipt_keys=publics)
+            genesis["version"] = WORKER_VERSION
+            for site, binding in worker_bindings.items():
+                actor = genesis["actors"][f"provider-{site}"]
+                actor["execution_profile"] = WORKER_USAGE
+                actor["worker_registration"] = binding
+            config = {
+                "genesis": genesis,
+                "keys": key_data(keys),
+                "validators": key_data(validators),
+                "workers": worker_bindings,
+            }
+            atomic_json(config_file, config)
+        streams = {}
+        with (
+            Network(directory, world, genesis, validators) as net,
+            cluster(
+                world,
+                runtime,
+                gateway_factory=partial(MarketGateway, workers=workers, network=net, streams=streams),
+            ) as (urls, gateways),
+        ):
+            operator = Operator(net, keys)
+            enrollment = directory / "employee.json"
+            actors = ("dept-physical-demo", "team-physical-demo", "worker-physical-demo")
+            if not enrollment.exists():
+                atomic_json(enrollment, key_data({name: Ed25519PrivateKey.generate() for name in actors}))
+            operator.keys.update(load_keys(json.loads(read_private(enrollment))))
+            parent = f"admin-{ORIGIN}"
+            for actor, cap in zip(actors, (2000, 1000, 500), strict=True):
+                key = operator.keys[actor]
+                registered = net.state()["actors"].get(actor)
+                if registered is None:
+                    operator.enroll(parent, actor, cap, ["interactief"], key=key)
+                else:
+                    require(
+                        registered["key"] == key.public_key().public_bytes_raw().hex(), "actor_key_changed"
+                    )
+                parent = actor
+            session = Market(directory, workers, operator, runtime, gateways, streams, actor, urls)
+            session.resume_settlements()
+            yield session
+
+
+class Market:
+    def __init__(self, path, workers, operator, runtime, gateways, streams, actor, urls):
+        self.path, self.workers, self.operator, self.runtime = path, workers, operator, runtime
+        self.gateways, self.streams, self.actor, self.urls = gateways, streams, actor, urls
+        self.net = operator.network
+        self.intake = Lock()
+        self.latest = None
+        self.audit = runtime.audit()
+        self.counts = {"accepted": 0, "settled": 0, "rejected": 0, "reconciliation_required": 0}
+        self.holding = set()
+
+    def workers_status(self):
+        origin = self.gateways[ORIGIN]
+        owners = self.net.world.network.sites
+        result = []
+        for site, worker in self.workers.items():
+            owner = owners[site].owner
+            verifier = self.gateways["ministerie"] if owner == ORIGIN else origin
+            try:
+                _, status, _ = verifier.peer_status(owner, verifier.gw.peers[owner])
+                row = status["compute_workers"][site]
+                require(
+                    row["observed_ms"] <= clock_ms() < row["expires_ms"] and row["worker_id"] == site,
+                    "stale_worker_status",
+                )
+                held = site in self.holding
+                result.append(
+                    {
+                        **row,
+                        "organisation": owner,
+                        "hybrid_verified": True,
+                        "outstanding_reservations": int(held),
+                        "available_slots": 0 if held else row["available_slots"],
+                    }
+                )
+            except (OSError, ValueError, KeyError, TypeError):
+                result.append(
+                    {
+                        "worker_id": site,
+                        "organisation": owner,
+                        "runtime": worker.adapter.name,
+                        "model": worker.model,
+                        "online": False,
+                        "available_slots": 0,
+                        "hybrid_verified": False,
+                        "observed_ms": None,
+                    }
+                )
+        return result
+
+    def snapshot(self):
+        return {"workers": self.workers_status(), "latest": self.latest, "counts": dict(self.counts)}
+
+    def refresh_offers(self):
+        state = self.net.state()
+        self.holding = {j["site"] for j in state["jobs"].values() if j["state"] in HOLDING}
+        for row in self.workers_status():
+            site = row["worker_id"]
+            if row["available_slots"] and site not in state["disabled"]:
+                now = clock_ms()
+                self.operator.send(
+                    f"provider-{site}",
+                    "offer",
+                    {
+                        "site": site,
+                        "capacity": 400,
+                        "price": 15,
+                        "start": now,
+                        "expires": min(row["expires_ms"], now + WORKER_OFFER_MS),
+                    },
+                )
+            elif site not in self.holding and site in state["offers"]:
+                # An earlier signed offer can still be valid. Wait out that bounded
+                # window before a new bid instead of routing on stale offline capacity.
+                until = state["offers"][site]["expires"]
+                if until > clock_ms():
+                    time.sleep((until - clock_ms()) / 1000)
+
+    def reserve(self, job):
+        return self.operator.send(
+            self.actor,
+            "bid",
+            {
+                "job": job,
+                "class": "openbaar",
+                "tier": "interactief",
+                "task": "chat",
+                "input": INPUT_BUDGET,
+                "output": OUTPUT,
+                "max_price": 100,
+                "policy": self.net.state()["policy"],
+                "expires": clock_ms() + 40_000,
+            },
+        )
+
+    def settlement(self, job, usage):
+        site = job["site"]
+        owner = self.net.world.network.sites[site].owner
+        sealed = seal_settlement(self.net.genesis, self.gateways[owner], job, usage)
+        return self.operator.send(f"provider-{site}", "settle", sealed)
+
+    def resume_settlements(self):
+        state = self.net.state()
+        for path in self.path.glob("pending-*.json"):
+            usage = json.loads(read_private(path))
+            job = state["jobs"][usage["job"]]
+            if job["state"] == "DISPATCHED":
+                self.settlement(job, usage)
+            else:
+                require(
+                    job["state"] == "SETTLED" and job["receipt"] == usage,
+                    "settlement_reconciliation_required",
+                )
+            path.unlink()
+        self.holding = {j["site"] for j in self.net.state()["jobs"].values() if j["state"] in HOLDING}
+
+    def run(self, identifier, emit):
+        uuid_id(identifier)
+        started = time.monotonic()
+        require(self.intake.acquire(blocking=False), "demo_busy")
+        try:
+            require(identifier not in self.net.state()["jobs"], "duplicate_job")
+            self.refresh_offers()
+            mark = time.monotonic()
+            reserved = self.reserve(identifier)
+            job = self.net.state()["jobs"][identifier]
+            self.latest = {
+                "request_id": identifier,
+                "organisation": ORIGIN,
+                "classification": "openbaar",
+                "priority": "interactief",
+                "site": job.get("site"),
+                "state": job["state"],
+                "escrow": job.get("escrow"),
+                "receipt_verified": None,
+                "audit": "separate_profile",
+            }
+            emit("job", self.latest)
+            if job["state"] != "RESERVED":
+                self.counts["rejected"] += 1
+                return self.latest
+            self.counts["accepted"] += 1
+            self.holding.add(job["site"])
+            dispatched = self.operator.send(self.actor, "dispatch", {"job": identifier})
+            self.latest = {
+                **self.latest,
+                "state": "DISPATCHED",
+                "dispatch_height": dispatched["block"]["header"]["height"],
+            }
+            emit("job", self.latest)
+            receipt_path = self.path / f"pending-{identifier}.json"
+            try:
+                self.streams[identifier] = lambda fragment: emit("delta", {"text": fragment})
+                mark_exec = time.monotonic()
+                usage, response = execute(
+                    self.net,
+                    self.gateways[ORIGIN],
+                    self.audit,
+                    self.runtime.workload_token(ORIGIN, "openbaar"),
+                    identifier,
+                    BODY,
+                    worker=True,
+                )
+                atomic_json(receipt_path, usage)
+            except Exception:
+                # The durable ledger and receiver attempt fence remain in place.
+                self.latest = {**self.latest, "state": "RECONCILIATION_REQUIRED"}
+                self.counts["reconciliation_required"] += 1
+                emit("job", self.latest)
+                return self.latest
+            finally:
+                self.streams.pop(identifier, None)
+            mark_settle = time.monotonic()
+            self.latest = {
+                **self.latest,
+                "state": "SETTLEMENT_PENDING",
+                "receipt_verified": True,
+                "receipt_digest": usage["native_receipt"],
+                "measurements": response["measurements"],
+                "usage": response["usage"],
+            }
+            emit("job", self.latest)
+            final = self.settlement(job, usage)
+            receipt_path.unlink()
+            record = self.net.state()["jobs"][identifier]
+            self.holding.remove(job["site"])
+            self.counts["settled"] += 1
+            self.latest = {
+                **self.latest,
+                "state": record["state"],
+                "charge": record["cost"],
+                "refund": record["escrow"] - record["cost"],
+                "settlement_height": final["block"]["header"]["height"],
+                "reservation_height": reserved["block"]["header"]["height"],
+                "tariff": record["unit_price"],
+                "tariff_profile": WORKER_VERSION,
+                "timings_ms": {
+                    "offer_refresh": round((mark - started) * 1000, 3),
+                    "reservation_and_dispatch": round((mark_exec - mark) * 1000, 3),
+                    "secure_execution_and_receipt": round((mark_settle - mark_exec) * 1000, 3),
+                    "settlement": round((time.monotonic() - mark_settle) * 1000, 3),
+                },
+            }
+            emit("job", self.latest)
+            return self.latest
+        finally:
+            self.intake.release()
+
+    def evidence(self):
+        genesis = self.net.genesis
+        history = self.net.call(next(iter(self.net.nodes)), "history", 0)
+        head, state = audit_chain(self.net.world, genesis, history, digest(genesis))
+        require(state == self.net.state(), "market_replay_mismatch")
+        self.audit.verify_entries(self.runtime.registry.ledger.entries())
+        return {
+            "genesis": genesis,
+            "genesis_hash": digest(genesis),
+            "history": history,
+            "head": head,
+            "issued": state["issued"],
+            "balances": state["balances"],
+            "snapshot": self.snapshot(),
+        }

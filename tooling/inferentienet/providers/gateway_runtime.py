@@ -339,7 +339,7 @@ class StrictGateway:
                     {
                         "index": 0,
                         "message": {"role": "assistant", "content": r.content},
-                        "finish_reason": "stop",
+                        "finish_reason": r.finish_reason,
                     }
                 ],
                 usage={
@@ -353,6 +353,8 @@ class StrictGateway:
                     "max_output_tokens": a.backend_request.max_output_tokens,
                 },
             )
+            if r.measurements is not None:
+                response["measurements"] = r.measurements
             return 200, response, {"X-Simulated": str(r.execution_mode == "mock").lower()}
         response["error"] = {"message": a.reason, "type": a.reason}
         status = (

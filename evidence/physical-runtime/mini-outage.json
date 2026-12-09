@@ -1,0 +1,205 @@
+{
+  "workers_during_outage": [
+    {
+      "worker_id": "min-rc1",
+      "runtime": "ollama",
+      "model": "smollm2:360m-instruct-q4_K_M",
+      "runtime_version": "0.40.6",
+      "hardware": {
+        "accelerator": "Apple Metal",
+        "chip": "Apple M3 Pro",
+        "accelerator_count": 1,
+        "unified_memory_bytes": 19327352832,
+        "source": "system_profiler + sysctl"
+      },
+      "model_digest": "4ca41655e80ee494d564982eb1480e01af4ca817575c149b54f4c2aa0d225cc8",
+      "context_limit": 2048,
+      "operations": [
+        "health",
+        "discover_models",
+        "stream",
+        "execute",
+        "usage",
+        "model_placement"
+      ],
+      "observed_ms": 1796838103489,
+      "expires_ms": 1796838118489,
+      "online": true,
+      "admitted_limit": 1,
+      "active_requests": 0,
+      "available_slots": 1,
+      "queue_depth": null,
+      "telemetry": {
+        "source": "ollama_api_ps",
+        "model_loaded_bytes": 378389134,
+        "model_gpu_bytes": 378389134,
+        "context_tokens": 2048
+      },
+      "quantization": "Q4_K_M",
+      "organisation": "ministerie",
+      "hybrid_verified": true,
+      "outstanding_reservations": 0
+    },
+    {
+      "worker_id": "uvo-rc1",
+      "runtime": "llama.cpp",
+      "model": "smollm2:360m-instruct-q4_K_M",
+      "runtime_version": "b13101 (882eca0e0)",
+      "hardware": {
+        "accelerator": "Apple Metal",
+        "chip": "Apple M4",
+        "accelerator_count": 1,
+        "unified_memory_bytes": 17179869184,
+        "source": "system_profiler + sysctl; GGUF digest verified on the worker over SSH"
+      },
+      "model_digest": "9ab1ce2cb2faca2f83ec775648ae5bb5493184469d1efd3efdd8191ff78b4d8e",
+      "context_limit": 2048,
+      "operations": [
+        "health",
+        "discover_models",
+        "stream",
+        "execute",
+        "usage"
+      ],
+      "observed_ms": 1796838103496,
+      "expires_ms": 1796838118496,
+      "online": false,
+      "admitted_limit": 1,
+      "active_requests": 0,
+      "available_slots": 0,
+      "queue_depth": null,
+      "telemetry": {
+        "source": "unavailable"
+      },
+      "organisation": "uitvoering",
+      "hybrid_verified": true,
+      "outstanding_reservations": 0
+    }
+  ],
+  "job_during_outage": {
+    "request_id": "f9a65f36-5259-41d4-9ee4-aad1394af2f6",
+    "organisation": "gemeenten",
+    "classification": "openbaar",
+    "priority": "interactief",
+    "site": "min-rc1",
+    "state": "SETTLED",
+    "escrow": 8,
+    "receipt_verified": true,
+    "audit": "separate_profile",
+    "dispatch_height": 11,
+    "receipt_digest": "33fcab3c21a96c793490381252b852550335b5609b2a9924765a534e07b7f78a",
+    "measurements": {
+      "model": "smollm2:360m-instruct-q4_K_M",
+      "model_digest": "4ca41655e80ee494d564982eb1480e01af4ca817575c149b54f4c2aa0d225cc8",
+      "runtime": "ollama",
+      "runtime_version": "0.40.6",
+      "started_ms": 1796838103569,
+      "finished_ms": 1796838103888,
+      "ttft_ms": 21.5,
+      "elapsed_ms": 318.925,
+      "runtime_ns": 316735709,
+      "load_ns": 413500,
+      "generation_ns": 297678000,
+      "tokens_per_second": 214.997
+    },
+    "usage": {
+      "prompt_tokens": 69,
+      "completion_tokens": 64,
+      "total_tokens": 133,
+      "usage_source": "provider_reported",
+      "input_tokens_estimate": 52,
+      "max_output_tokens": 64
+    },
+    "charge": 7,
+    "refund": 1,
+    "settlement_height": 12,
+    "reservation_height": 10,
+    "tariff": 15,
+    "tariff_profile": "onegov-market-worker/v1",
+    "timings_ms": {
+      "offer_refresh": 35.228,
+      "reservation_and_dispatch": 27.675,
+      "secure_execution_and_receipt": 331.209,
+      "settlement": 16.49
+    }
+  },
+  "delta_events": 64,
+  "workers_after_restart": [
+    {
+      "worker_id": "min-rc1",
+      "runtime": "ollama",
+      "model": "smollm2:360m-instruct-q4_K_M",
+      "runtime_version": "0.40.6",
+      "hardware": {
+        "accelerator": "Apple Metal",
+        "chip": "Apple M3 Pro",
+        "accelerator_count": 1,
+        "unified_memory_bytes": 19327352832,
+        "source": "system_profiler + sysctl"
+      },
+      "model_digest": "4ca41655e80ee494d564982eb1480e01af4ca817575c149b54f4c2aa0d225cc8",
+      "context_limit": 2048,
+      "operations": [
+        "health",
+        "discover_models",
+        "stream",
+        "execute",
+        "usage",
+        "model_placement"
+      ],
+      "observed_ms": 1796838127029,
+      "expires_ms": 1796838142029,
+      "online": true,
+      "admitted_limit": 1,
+      "active_requests": 0,
+      "available_slots": 1,
+      "queue_depth": null,
+      "telemetry": {
+        "source": "ollama_api_ps",
+        "model_loaded_bytes": 378389134,
+        "model_gpu_bytes": 378389134,
+        "context_tokens": 2048
+      },
+      "quantization": "Q4_K_M",
+      "organisation": "ministerie",
+      "hybrid_verified": true,
+      "outstanding_reservations": 0
+    },
+    {
+      "worker_id": "uvo-rc1",
+      "runtime": "llama.cpp",
+      "model": "smollm2:360m-instruct-q4_K_M",
+      "runtime_version": "b13101 (882eca0e0)",
+      "hardware": {
+        "accelerator": "Apple Metal",
+        "chip": "Apple M4",
+        "accelerator_count": 1,
+        "unified_memory_bytes": 17179869184,
+        "source": "system_profiler + sysctl; GGUF digest verified on the worker over SSH"
+      },
+      "model_digest": "9ab1ce2cb2faca2f83ec775648ae5bb5493184469d1efd3efdd8191ff78b4d8e",
+      "context_limit": 2048,
+      "operations": [
+        "health",
+        "discover_models",
+        "stream",
+        "execute",
+        "usage"
+      ],
+      "observed_ms": 1796838127039,
+      "expires_ms": 1796838142039,
+      "online": true,
+      "admitted_limit": 1,
+      "active_requests": 0,
+      "available_slots": 1,
+      "queue_depth": null,
+      "telemetry": {
+        "source": "unavailable"
+      },
+      "quantization": null,
+      "organisation": "uitvoering",
+      "hybrid_verified": true,
+      "outstanding_reservations": 0
+    }
+  ]
+}

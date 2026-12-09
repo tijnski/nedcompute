@@ -12,7 +12,8 @@ BASE_PAGES = (
     ("/veiligheid", "Veiligheid"),
     ("/over", "Over dit netwerk"),
 )
-OPTIONAL_PAGES = (("market", "/markt", "Computemarkt"), ("audit", "/audit", "Audit & privacy"))
+OPTIONAL_PAGES = (("market", "/markt", "Computemarkt"), ("audit", "/audit", "Audit & privacy"),
+                  ("compute", "/rekeninfrastructuur", "Rekeninfrastructuur"))
 
 
 def header(current_path, portalconfig=None):

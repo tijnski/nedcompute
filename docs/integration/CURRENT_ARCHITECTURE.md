@@ -18,6 +18,10 @@ The shared portal now discovers its supplied profile and validated optional summ
 
 The GreenPT adapter belongs to the ordinary runtime and has [one recorded, bounded live EU request](../../submissions/fairshare/runtime/evidence/55d293f9-e311-4880-a052-34521d4a6efb.json). That receipt is separate evidence from the mock demonstrations. The market and audit flows do not establish live external-provider settlement or physical GPU savings.
 
+## Opt-in physical compute profile
+
+Registered worker sites can execute the approved synthetic workload on dedicated private inference runtimes. The physical market uses the same receiver admission and hybrid receipts with its own replayable genesis profile. A separate path registers real runtime counters in the Groth16 audit pipeline. See the [physical compute operations guide](PHYSICAL_COMPUTE.md) for the trust boundary, independent replay, Linux adapter and evidence.
+
 ## Cryptographic boundaries
 
 | Layer | Implemented mechanism | What it establishes |

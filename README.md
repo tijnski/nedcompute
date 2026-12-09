@@ -41,6 +41,10 @@ export PYTHONPATH="$PWD/tooling:$PWD"
 | Compute market | Signed offers, delegated internal credits, atomic escrow and settlement against hybrid receipts | Government local/peer mock execution. [Export and independent replay](submissions/fairshare/onchain-market/README.md#start-and-verify) |
 | Confidential audit | Encrypted private job records, registrar attestations, Groth16 batches, organisation-scoped lookup and expiry | Separate audit-ledger profile; confidential financial settlement is unavailable. [Export and proof verification](submissions/fairshare/zk-audit/README.md#run-and-verify) |
 
+## Physical compute demonstration
+
+The opt-in physical worker profile connects private Ollama and OpenAI-compatible engines to the existing secure gateway and credit market. Follow the [physical compute guide](docs/integration/PHYSICAL_COMPUTE.md) for the loopback dashboard, a two-machine rehearsal, and independent ledger and proof verification.
+
 ## Qualification
 
 Install Gitleaks and either a local Chrome browser or the matching Playwright Chromium with `.venv-secure/bin/python -m playwright install chromium`. On Linux, Chromium also needs its system libraries. Ensure `openssl`, `uv`, `gitleaks` and the required `go` are on `PATH`. The advisory audit needs network access.

@@ -29,6 +29,7 @@ from .state import apply, expire, initial_state
 QUORUM = 3
 BLOCK_LIMIT = 12
 AUDIT_VERSION = "onegov-audit/v1"
+WORKER_VERSION = "onegov-market-worker/v1"
 
 
 class Rules(NamedTuple):
@@ -50,11 +51,16 @@ def rules(genesis):
     transactions and votes can never be replayed on a market chain or vice versa.
     """
     version = genesis.get("version")
-    require(version in (VERSION, AUDIT_VERSION), "unsupported_ledger_profile")
+    require(version in (VERSION, AUDIT_VERSION, WORKER_VERSION), "unsupported_ledger_profile")
     if version == AUDIT_VERSION:
         from ..confidential_audit import ledger
 
         return Rules(ledger.VERSION, ledger.initial_state, ledger.apply, ledger.expire)
+    if version == WORKER_VERSION:
+        return MARKET._replace(version=WORKER_VERSION)
+    require(
+        not any("execution_profile" in row for row in genesis["actors"].values()), "worker_profile_required"
+    )
     return MARKET
 
 

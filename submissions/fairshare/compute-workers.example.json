@@ -1,0 +1,30 @@
+{
+  "min-rc1": {
+    "url": "http://127.0.0.1:21434",
+    "runtime": "ollama",
+    "model": "smollm2:360m-instruct-q4_K_M",
+    "digest": "4ca41655e80ee494d564982eb1480e01af4ca817575c149b54f4c2aa0d225cc8",
+    "hardware": {
+      "accelerator": "Apple Metal",
+      "chip": "Apple M3 Pro",
+      "accelerator_count": 1,
+      "unified_memory_bytes": 19327352832,
+      "source": "system_profiler + sysctl"
+    }
+  },
+  "uvo-rc1": {
+    "url": "http://127.0.0.1:21435",
+    "runtime": "llama.cpp",
+    "model": "smollm2:360m-instruct-q4_K_M",
+    "digest": "9ab1ce2cb2faca2f83ec775648ae5bb5493184469d1efd3efdd8191ff78b4d8e",
+    "version": "b13101 (882eca0e0)",
+    "hardware": {
+      "accelerator": "Apple Metal",
+      "chip": "Apple M4",
+      "accelerator_count": 1,
+      "unified_memory_bytes": 17179869184,
+      "source": "system_profiler + sysctl; GGUF digest verified on the worker over SSH"
+    },
+    "key_env": "NETCOMPUTE_MINI_KEY"
+  }
+}
