@@ -44,12 +44,14 @@ MARKET = Rules(VERSION, initial_state, apply, expire)
 
 
 def rules(genesis):
-    """Select the state machine by the genesis profile. The v1 market stays the default.
+    """Select only an explicitly supported genesis profile.
 
     The confidential-audit profile has its own genesis, so its chain identifier,
     transactions and votes can never be replayed on a market chain or vice versa.
     """
-    if genesis.get("version") == AUDIT_VERSION:
+    version = genesis.get("version")
+    require(version in (VERSION, AUDIT_VERSION), "unsupported_ledger_profile")
+    if version == AUDIT_VERSION:
         from ..confidential_audit import ledger
 
         return Rules(ledger.VERSION, ledger.initial_state, ledger.apply, ledger.expire)
