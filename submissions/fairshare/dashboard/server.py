@@ -3,6 +3,8 @@ import argparse
 import datetime as dt
 import json
 import math
+import re
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import URLError
@@ -14,6 +16,7 @@ CONTRACTS = ROOT.parent / "contracts"
 SCHEMA = json.loads((CONTRACTS / "snapshot.schema.json").read_text())
 FIXTURE = CONTRACTS / "fixtures" / "snapshot.mock.json"
 MAX_BYTES = 8 * 1024 * 1024
+UTC_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z")
 
 
 class InvalidSnapshot(ValueError):
@@ -43,7 +46,7 @@ def validate(value, schema=SCHEMA, path="$"):
             "object": isinstance(value, dict), "array": isinstance(value, list),
             "string": isinstance(value, str), "null": value is None,
             "boolean": type(value) is bool,
-            "integer": type(value) is int,
+            "integer": type(value) is int or (type(value) is float and value.is_integer()),
             "number": type(value) is int or (type(value) is float and math.isfinite(value)),
         }
         if not any(matches.get(t, False) for t in types):
@@ -63,17 +66,24 @@ def validate(value, schema=SCHEMA, path="$"):
         for index, item in enumerate(value):
             validate(item, schema["items"], f"{path}[{index}]")
     if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeError:
+            fail()
         if len(value) < schema.get("minLength", 0):
             fail()
         if schema.get("format") == "date-time":
             try:
                 # The shared contract requires UTC ISO 8601 with Z.
-                if not value.endswith("Z") or "T" not in value:
+                if not UTC_DATE.fullmatch(value):
                     fail()
                 dt.datetime.fromisoformat(value[:-1] + "+00:00")
             except ValueError:
                 fail()
     if type(value) in (int, float):
+        # The browser must not silently round an integer token/count to a different integer.
+        if abs(value) > 2**53 - 1:
+            fail()
         if "minimum" in schema and value < schema["minimum"]:
             fail()
         if "exclusiveMinimum" in schema and value <= schema["exclusiveMinimum"]:
@@ -110,8 +120,15 @@ def load_snapshot(source, endpoint=None):
     try:
         def reject_constant(_):
             raise ValueError("Invalid JSON constant")
-        snap = json.loads(raw, parse_constant=reject_constant)
-    except (ValueError, UnicodeError):
+        def unique_object(pairs):
+            obj = {}
+            for key, value in pairs:
+                if key in obj:
+                    raise ValueError("Duplicate key")
+                obj[key] = value
+            return obj
+        snap = json.loads(raw, parse_constant=reject_constant, object_pairs_hook=unique_object)
+    except (ValueError, UnicodeError, RecursionError):
         raise InvalidSnapshot("Snapshot bevat geen geldige JSON") from None
     validate(snap)
     if source == "runtime" and snap["fixture"]:
@@ -142,6 +159,15 @@ def make_handler(source, endpoint):
             self.send_bytes(status, json.dumps(value, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
         def do_GET(self):
+            # Reject non-loopback Host headers (including DNS-rebinding origins).
+            port = self.server.server_port
+            allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+            if port == 80:
+                allowed_hosts.update({"127.0.0.1", "localhost"})
+            hosts = self.headers.get_all("Host") or []
+            if len(hosts) != 1 or hosts[0].lower() not in allowed_hosts:
+                self.json(403, {"error": "Alleen lokale dashboardorigin toegestaan"})
+                return
             if self.path == "/api/config":
                 self.json(200, {"source": source})
             elif self.path == "/api/snapshot":
@@ -150,7 +176,7 @@ def make_handler(source, endpoint):
                     self.json(200, {"source": source, "snapshot": snap})
                 except InvalidSnapshot as exc:
                     self.json(502, {"source": source, "error": str(exc)})
-                except (URLError, OSError, TimeoutError, ValueError):
+                except (URLError, OSError, TimeoutError, ValueError, HTTPException, RecursionError):
                     self.json(502, {"source": source, "error": "Snapshotbron onbereikbaar of onleesbaar"})
             else:
                 static = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),

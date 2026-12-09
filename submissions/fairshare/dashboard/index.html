@@ -11,7 +11,7 @@
 <a class="skip" href="#main">Naar hoofdinhoud</a>
 <header class="top">
   <div class="brand"><span class="mark" aria-hidden="true">◈</span> ONEGOV <span class="edition">/ 03</span></div>
-  <div class="topright"><span class="read-only">Alleen lezen</span><button id="refresh" type="button">Vernieuwen ↻</button></div>
+  <div class="topright"><span id="top-source" class="top-source">Bron laden…</span><span class="read-only">Alleen lezen</span><button id="refresh" type="button">Vernieuwen ↻</button></div>
 </header>
 <main id="main">
   <div class="hero">
@@ -28,6 +28,11 @@
   <section id="network" aria-labelledby="network-title">
     <div class="section-head"><div><p class="eyebrow">01 / TOPOLOGIE</p><h2 id="network-title">Vier eigen grenzen</h2></div><p>Lokale gateway → eigen backend. Federatieroutes zijn rechtstreeks en per taak toegestaan, geen centrale promptbroker.</p></div>
     <div id="orgs" class="org-grid"></div>
+    <div class="route-overview">
+      <div class="row-top"><h3>Gemelde routes in één oogopslag</h3><span class="tag">Beslisrecords, geen netwerkpolicy</span></div>
+      <p class="sub">Van organisatie (rij) naar bestemming (kolom). Gekozen en uitgesloten routes zijn afzonderlijke beslisrecords, gegroepeerd per eigenaar. Niet gemeld betekent niet verboden.</p>
+      <div id="route-overview"></div>
+    </div>
     <div id="cloud" class="cloud-grid"></div>
     <p class="note">Capaciteit is uitgedrukt in referentiewerkeenheden (RWU), geen gemeten GPU-bezetting. De voortgangsbalk toont uitstaand werk ten opzichte van de gemelde limiet.</p>
   </section>
@@ -35,11 +40,19 @@
     <div class="section-head"><div><p class="eyebrow">02 / LEVENSCYCLUS</p><h2 id="work-title">Van aanvraag tot eindstatus</h2></div><p>Een poging is geen unieke aanvraag. Reservering is geen afgeronde levering.</p></div>
     <div id="counts" class="counts"></div>
     <p class="note" id="work-note"></p>
+    <div class="filter-panel">
+      <div><label for="origin-filter">Focus op herkomst</label>
+      <select id="origin-filter"><option value="">Alle organisaties</option><option value="ministerie">Ministerie</option><option value="uitvoering">Uitvoering</option><option value="provincie">Provincie</option><option value="gemeenten">Gemeenten</option></select></div>
+      <div><label for="mode-filter">Uitvoeringsmodus</label>
+      <select id="mode-filter"><option value="">Alle modi</option><option value="mock">Mock</option><option value="live">Live</option><option value="unknown">Onbekend</option></select></div>
+      <p class="sub">Filtert pogingdetails, routingbeslissingen en tokens/kosten. De netwerktellers blijven ongewijzigd.</p>
+      <p id="filter-summary" class="sub" role="status"></p>
+    </div>
     <div id="requests" class="stack"></div>
   </section>
   <section id="routes" aria-labelledby="routes-title">
     <div class="section-head"><div><p class="eyebrow">03 / BESLISSINGEN</p><h2 id="routes-title">Waarom deze route?</h2></div><p>Alleen gerapporteerde beslissingen, geen afgeleide toelatingslijst. Een toegestane route betekent niet dat uitvoering is afgerond.</p></div>
-    <div id="decisions" class="stack"></div>
+    <p id="route-filter-summary" class="note"></p><div id="decisions" class="stack"></div>
   </section>
   <section id="shares" aria-labelledby="shares-title">
     <div class="section-head"><div><p class="eyebrow">04 / VERDELING</p><h2 id="shares-title">Eerlijke aandelen</h2></div><p>Gewichten verdelen vrije ruimte binnen een serviceklasse. Lenen betreft werkruimte, geen geldbudget.</p></div>

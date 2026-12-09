@@ -10,7 +10,11 @@ const reasons = {accepted:"Toegelaten",policy_denied:"Beleid verbiedt route",una
 const measurements = {simulator:"Simulator (referentiemodel)",gateway_clock:"Gatewayklok",provider_response:"Providerrespons",gpu_telemetry:"GPU-telemetrie"};
 const usageSources = {estimated:"Geschat",provider_reported:"Provider gerapporteerd",unavailable:"Niet beschikbaar"};
 const labels = v => v == null ? unknown : String(v);
-const num = (v, suffix="") => typeof v === "number" && Number.isFinite(v) ? number.format(v) + suffix : unknown;
+const num = (v, suffix="") => {
+  if(typeof v!=="number"||!Number.isFinite(v))return unknown;
+  // Do not turn a nonzero sub-micro amount into a displayed zero.
+  return (v!==0&&Math.abs(v)<0.000001?v.toExponential(3).replace(".",","):number.format(v))+suffix;
+};
 const money = v => num(v," EUR");
 const time = v => v == null || !Number.isFinite(Date.parse(v)) ? unknown : date.format(new Date(v))+" NL";
 const org = v => names[v] || labels(v);
@@ -40,17 +44,32 @@ function dl(pairs){
   return d;
 }
 function rowTop(title,badge){return append(el("div",null,"row-top"),el("h3",title),badge);}
-function table(title, columns, rows){
-  if(!rows.length) return empty("Geen records in deze snapshot. Volledig aanbod of verbruik blijft onbekend.");
+function table(title, columns, rows, rowHeaders=false, emptyMessage="Geen records in deze snapshot. Volledig aanbod of verbruik blijft onbekend."){
+  if(!rows.length) return empty(emptyMessage);
   const wrap=el("div",null,"table-wrap");wrap.tabIndex=0;wrap.setAttribute("role","region");wrap.setAttribute("aria-label",title+"; horizontaal scrollbaar indien nodig");
   const t=el("table"), header=el("tr");
   for(const column of columns){const th=el("th",column);th.scope="col";header.append(th);}
   append(t,append(el("thead"),header));
   const body=el("tbody");
-  for(const row of rows){const tr=el("tr");for(const value of row) tr.append(el("td",value));body.append(tr);}
+  for(const row of rows){
+    const tr=el("tr");
+    row.forEach((value,i)=>{
+      const cell=el(rowHeaders&&i===0?"th":"td");
+      if(rowHeaders&&i===0)cell.scope="row";
+      if(value instanceof Node)cell.append(value);else cell.textContent=value;
+      tr.append(cell);
+    });
+    body.append(tr);
+  }
   return append(wrap,append(t,body));
 }
 let snapshot=null, source=null, problem=null, loading=false;
+const originFilter=$("origin-filter"), modeFilter=$("mode-filter");
+function passesOrigin(orgId){return !originFilter.value||originFilter.value===orgId;}
+function passesMode(mode){return !modeFilter.value||modeFilter.value===(mode||"unknown");}
+function matchingRequest(d,s){return s.requests.find(x=>x.attempt_id===d.attempt_id&&x.request_id===d.request_id&&x.origin_org===d.origin_org);}
+function attemptLabel(r,s){return (s.fixture?"Fixture · ":"")+r.execution_mode;}
+
 function isStale(s, now=Date.now()){
   const timestamp=Date.parse(s.generated_at);
   return !Number.isFinite(timestamp) || timestamp>now+5000 || now-timestamp>s.stale_after_s*1000;
@@ -71,11 +90,15 @@ function updateFreshness(){
   else if(!s){msg="Geen bruikbare snapshot beschikbaar.";cls="warn";}
   else if(s.fixture){msg="VOORBEELDDATA · Synthetische fixture, geen uitgevoerde run. "+(isStale(s)?"Verouderde historische snapshot.":"Geen live bewijs.");cls="warn";}
   else if(isStale(s)){msg="VEROUDERD · Snapshot buiten versheidsgrens of tijdstip ligt in de toekomst. Geen actuele toestand bevestigd.";cls="warn";}
-  else {msg="RUNTIME · Actuele snapshot ontvangen. Alleen records met live uitvoering én providerrespons vormen providerbewijs.";cls="";}
+  else {msg="RUNTIME · Actuele snapshot ontvangen. Een afgeronde live providerrespons is alleen gemeld bewijs van de producer, niet onafhankelijk geverifieerd.";cls="";}
   if(notice.textContent!==msg) notice.textContent=msg;
   notice.className="notice"+(cls?" "+cls:"");
+  const sticky=$("top-source");
+  const stickyText=problem?"Storing · data niet actueel":!s?"Geen snapshot":s.fixture?"Fixture · voorbeelddata":isStale(s)?"Runtime · verouderd":"Runtime · actueel";
+  if(sticky.textContent!==stickyText)sticky.textContent=stickyText;
+  sticky.className="top-source"+(problem?" bad":(!s||s.fixture||isStale(s))?" warn":"");
   if(s){
-    replace("metadata",dl([["Routermodus",s.routing_mode],["Laatste update",time(s.generated_at)],["Dataversheid",problem||isStale(s)?"Verouderd / onbekend":"Binnen grens"],["Versheidsgrens",num(s.stale_after_s," s")],["Meetperiode","Onbekend (niet geleverd)"],["Run-ID",s.run_id],["Commit",labels(s.commit_sha)],["Beleid",s.policy_version]]));
+    replace("metadata",dl([["Routermodus",s.routing_mode],["Laatste update",time(s.generated_at)],["Dataversheid",problem||isStale(s)?"Verouderd / onbekend":"Binnen grens"],["Snapshotleeftijd",Date.parse(s.generated_at)>Date.now()?unknown:num(Math.floor((Date.now()-Date.parse(s.generated_at))/1000)," s")],["Versheidsgrens",num(s.stale_after_s," s")],["Meetperiode","Onbekend (niet geleverd)"],["Run-ID",s.run_id],["Commit",labels(s.commit_sha)],["Beleid",s.policy_version]]));
     for(const node of document.querySelectorAll("[data-provider-index]")){
       const p=s.providers[Number(node.dataset.providerIndex)];
       if(!p) continue;
@@ -90,6 +113,40 @@ function providerName(id,s){
   if(id==="greenpt-eu")return "GreenPT EU";
   const p=s.providers.find(x=>x.id===id);
   return p?.owner_org ? org(p.owner_org)+" · "+id : id;
+}
+function renderRouteOverview(s){
+  if(!s.decisions.length){replace("route-overview",empty("Geen beslisrecords ontvangen; toegestane routes onbekend."));return;}
+  const destinations=[...Object.keys(names),"greenpt-eu","other","none"];
+  const destLabel={...names,"greenpt-eu":"GreenPT EU",other:"Overig / onbekend",none:"Geen bestemming"};
+  const destination=id=>{
+    if(id===null)return "none";
+    if(id==="greenpt-eu")return id;
+    const owner=s.providers.find(p=>p.id===id)?.owner_org;
+    return Object.hasOwn(names,owner)?owner:"other";
+  };
+  const matrix=new Map();
+  function record(origin,dest,type){
+    const key=origin+"|"+dest;
+    if(!matrix.has(key))matrix.set(key,{chosen:0,excluded:0,denied:0});
+    matrix.get(key)[type]++;
+  }
+  for(const d of s.decisions){
+    if(d.allowed&&d.selected_provider_id!==null)record(d.origin_org,destination(d.selected_provider_id),"chosen");
+    if(!d.allowed)record(d.origin_org,destination(d.selected_provider_id),"denied");
+    // Deduplicate repeated destination groups within one decision. A group represents decision records, not provider counts.
+    for(const dest of new Set(d.excluded_provider_ids.map(destination)))record(d.origin_org,dest,"excluded");
+  }
+  const visibleDest=destinations.filter(d=>d!=="other"&&d!=="none"||[...matrix.keys()].some(k=>k.endsWith("|"+d)));
+  const rows=Object.keys(names).map(origin=>[names[origin],...visibleDest.map(dest=>{
+    const v=matrix.get(origin+"|"+dest);
+    if(!v)return el("span","Niet gemeld","matrix-empty");
+    const cell=el("div",null,"matrix-cell");
+    if(v.chosen)cell.append(tag(num(v.chosen)+" gekozen","chosen"));
+    if(v.excluded)cell.append(tag(num(v.excluded)+" uitgesloten","bad"));
+    if(v.denied)cell.append(tag(num(v.denied)+" geweigerd","bad"));
+    return cell;
+  })]);
+  replace("route-overview",table("Gemelde routes",["Herkomst → bestemming",...visibleDest.map(d=>destLabel[d])],rows,true));
 }
 function providerCard(p,s){
   const c=p.capacity, v=c.outstanding_work_units, max=c.limit_work_units;
@@ -108,6 +165,7 @@ function providerCard(p,s){
   return box;
 }
 function render(s){
+  renderRouteOverview(s);
   const cards=[];
   for(const [id,name] of Object.entries(names)){
     const o=s.organisations.find(x=>x.id===id);
@@ -140,22 +198,34 @@ function render(s){
   }
   replace("counts",...counts);
   $("work-note").textContent="Tellers betreffen uitsluitend zichtbare records (geen volledig aangeboden workload). Aangeboden referentiewerk, resterend totaal en tijdigheid: onbekend. Onbekende uitkomsten kunnen nog reserveringen vasthouden.";
-  const requests=s.requests.map(r=>{
-    const verified=!s.fixture&&r.execution_mode==="live"&&r.measurement_source==="provider_response"&&r.state==="completed";
+  renderDetails(s);
+  replace("share-data",table("Fair-sharegegevens",["Organisatie","Klasse","Gewicht","Gereserveerd (RWU)","Bediend (RWU)","Geleend (RWU)","Herkomst"],s.shares.map(x=>[org(x.org_id),x.tier,num(x.weight),num(x.reserved_work_units),num(x.served_work_units),num(x.borrowed_work_units),measurement(x.measurement_source)+(s.fixture?" · fixture":" · uitvoeringsmodus onbekend")])));
+  replace("errors",...(s.errors.length?s.errors.map(e=>append(el("article",null,"data-row"),rowTop(providerName(e.provider_id,s),tag(e.code,"warn")),el("p",e.message),el("p",s.fixture?"Fixture · geen runtimebewijs":"Uitvoeringsmodus niet geleverd","sub"))):[empty("Geen foutrecords gemeld; dit is geen bewijs dat alle providers gezond zijn.")]));
+  updateFreshness();
+}
+function renderDetails(s){
+  const filteredRequests=s.requests.filter(r=>passesOrigin(r.origin_org)&&passesMode(r.execution_mode));
+  const filteredDecisions=s.decisions.filter(d=>passesOrigin(d.origin_org)&&passesMode(matchingRequest(d,s)?.execution_mode));
+  const label=originFilter.value?org(originFilter.value):"Alle organisaties";
+  const mode=modeFilter.value==="unknown"?"onbekende modus":modeFilter.value||"alle modi";
+  $("filter-summary").textContent=label+" · "+mode+" · "+filteredRequests.length+" van "+s.requests.length+" pogingrecords";
+  $("route-filter-summary").textContent=label+" · "+mode+" · "+filteredDecisions.length+" van "+s.decisions.length+" beslisrecords";
+  const requests=filteredRequests.map(r=>{
+    const reportedLive=!s.fixture&&r.execution_mode==="live"&&r.measurement_source==="provider_response"&&r.state==="completed";
     const card=el("article",null,"data-row");
     append(card,rowTop(r.request_id,tag(states[r.state]||unknown,r.state==="rejected"||r.state==="failed"?"bad":r.state==="unknown"?"warn":"")),
       el("p",org(r.origin_org)+" → "+providerName(r.provider_id,s)+" · "+r.data_class+" / "+r.tier),
-      el("p",(s.fixture?"Fixture · ":"")+r.execution_mode+" · "+measurement(r.measurement_source)+(verified?" · live providerrespons bevestigd":""),"sub"),
+      el("p",attemptLabel(r,s)+" · "+measurement(r.measurement_source)+(reportedLive?" · live providerrespons gemeld (producer)":""),"sub"),
       append(el("div",null,"details-grid"),
         dl([["Poging",r.attempt_id],["Reden",reasons[r.reason_code]||r.reason_code],["Beleid",r.policy_version],["Modelprofiel",r.model_profile],["Model",labels(r.model_id)]]),
         dl([["Reservering",num(r.reserved_work_units," RWU")],["Geschatte input",num(r.input_tokens_estimate," tokens")],["Max. output",num(r.max_output_tokens," tokens")],["Deadline",time(r.deadline)]]),
         dl([["Gereserveerd om",time(r.reserved_at)],["Gestart om",time(r.started_at)],["Geëindigd om",time(r.finished_at)]])));
     return card;
   });
-  replace("requests",...(requests.length?requests:[empty("Geen pogingrecords ontvangen.")]));
-  const decisions=s.decisions.map(d=>{
+  replace("requests",...(requests.length?requests:[empty(s.requests.length?"Geen pogingrecords voor dit filter.":"Geen pogingrecords ontvangen.")]));
+  const decisions=filteredDecisions.map(d=>{
     const p=s.providers.find(x=>x.id===d.selected_provider_id);
-    const r=s.requests.find(x=>x.attempt_id===d.attempt_id&&x.request_id===d.request_id);
+    const r=matchingRequest(d,s);
     let kind=unknown;
     if(d.selected_provider_id==="greenpt-eu")kind="EU-cloud";
     else if(p?.owner_org)kind=p.owner_org===d.origin_org?"Lokaal":"Rechtstreekse federatie";
@@ -164,19 +234,18 @@ function render(s){
       append(el("div",null,"route-line"),el("span",org(d.origin_org),"route-node"),el("span",d.allowed?"→":"⊘","route-arrow"),el("span",d.selected_provider_id==null?"Geen bestemming bevestigd":providerName(d.selected_provider_id,s),"route-node"),tag(d.allowed?kind:"Niet toegelaten")),
       el("p",(reasons[d.reason_code]||d.reason_code)+" ("+d.reason_code+")"),
       el("p",d.explanation,"sub"),
-      dl([["Poging",d.attempt_id],["Modus",r?(s.fixture?"Fixture · ":"")+r.execution_mode:unknown],["Uitgesloten",d.excluded_provider_ids.length?d.excluded_provider_ids.map(id=>providerName(id,s)).join(", "):"Geen gemeld"],["Overige toegelaten bestemmingen","Onbekend (niet geleverd)"]]));
+      dl([["Poging",d.attempt_id],["Modus",r?attemptLabel(r,s):unknown],["Uitgesloten",d.excluded_provider_ids.length?d.excluded_provider_ids.map(id=>providerName(id,s)).join(", "):"Geen gemeld"],["Overige toegelaten bestemmingen","Onbekend (niet geleverd)"]]));
     return card;
   });
-  replace("decisions",...(decisions.length?decisions:[empty("Geen routingbeslissingen gemeld.")]));
-  replace("share-data",table("Fair-sharegegevens",["Organisatie","Klasse","Gewicht","Gereserveerd (RWU)","Bediend (RWU)","Geleend (RWU)","Herkomst"],s.shares.map(x=>[org(x.org_id),x.tier,num(x.weight),num(x.reserved_work_units),num(x.served_work_units),num(x.borrowed_work_units),measurement(x.measurement_source)+(s.fixture?" · fixture":" · uitvoeringsmodus onbekend")])));
-  replace("usage-data",table("Token- en kostengegevens",["Poging / modus","Input geschat","Input werkelijk","Output werkelijk","Bron tokens","Kosten (EUR)","Tariefversie"],s.requests.map(r=>[r.attempt_id+" / "+(s.fixture?"fixture · ":"")+r.execution_mode,num(r.input_tokens_estimate),num(r.usage.input_tokens_actual),num(r.usage.output_tokens_actual),usageSources[r.usage.usage_source]||unknown,num(r.usage.cost_eur),labels(r.usage.tariff_version)])),
+  replace("decisions",...(decisions.length?decisions:[empty(s.decisions.length?"Geen routingbeslissingen voor dit filter.":"Geen routingbeslissingen gemeld.")]));
+  replace("usage-data",table("Token- en kostengegevens",["Poging / modus","Input geschat","Input werkelijk","Output werkelijk","Bron tokens","Kosten (EUR)","Tariefversie"],filteredRequests.map(r=>[r.attempt_id+" / "+(s.fixture?"fixture · ":"")+r.execution_mode,num(r.input_tokens_estimate),num(r.usage.input_tokens_actual),num(r.usage.output_tokens_actual),usageSources[r.usage.usage_source]||unknown,num(r.usage.cost_eur),labels(r.usage.tariff_version)]),false,s.requests.length?"Geen token- of kostengegevens voor dit filter.":"Geen pogingrecords in deze snapshot."),
     el("p","Kostengrondslag: gerapporteerd kostbedrag + tariefversie. Het contract heeft geen afzonderlijke kostenbron; tokenbron is niet automatisch kostenbron. Geen totaal of verrekening afgeleid.","note"));
-  replace("errors",...(s.errors.length?s.errors.map(e=>append(el("article",null,"data-row"),rowTop(providerName(e.provider_id,s),tag(e.code,"warn")),el("p",e.message),el("p",s.fixture?"Fixture · geen runtimebewijs":"Uitvoeringsmodus niet geleverd","sub"))):[empty("Geen foutrecords gemeld; dit is geen bewijs dat alle providers gezond zijn.")]));
-  updateFreshness();
 }
 function renderUnknown(){
-  for(const id of ["orgs","cloud","counts","requests","decisions","share-data","usage-data","errors"]) replace(id,empty("Onbekend · geen geldige snapshot."));
+  for(const id of ["route-overview","orgs","cloud","counts","requests","decisions","share-data","usage-data","errors"]) replace(id,empty("Onbekend · geen geldige snapshot."));
   $("work-note").textContent="Geen gegevens om aanvraag- of pogingtellers te bepalen.";
+  $("filter-summary").textContent="Geen geldige snapshot.";
+  $("route-filter-summary").textContent="Geen geldige snapshot.";
   updateFreshness();
 }
 async function refresh(){
@@ -201,6 +270,7 @@ async function refresh(){
   }finally{loading=false;$("refresh").disabled=false;}
 }
 $("refresh").addEventListener("click",refresh);
+for(const control of [originFilter,modeFilter])control.addEventListener("change",()=>{if(snapshot)renderDetails(snapshot);});
 renderUnknown();refresh();
 setInterval(updateFreshness,1000);
 setInterval(()=>{if(source==="runtime")refresh();},5000);

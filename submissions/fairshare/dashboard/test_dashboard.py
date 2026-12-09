@@ -37,9 +37,9 @@ def free_port():
         return sock.getsockname()[1]
 
 
-def fetch(url, method="GET"):
+def fetch(url, method="GET", headers=None):
     try:
-        with urlopen(Request(url, method=method), timeout=5) as response:
+        with urlopen(Request(url, method=method, headers=headers or {}), timeout=5) as response:
             return response.status, response.read()
     except HTTPError as exc:
         return exc.code, exc.read()
@@ -94,7 +94,7 @@ for p in payload["providers"]:
     if p["observed_at"] is not None:
         p["observed_at"] = utc()
 validator.validate(payload)
-state = {"payload": payload, "status": 200, "calls": []}
+state = {"payload": payload, "status": 200, "calls": [], "raw": None, "redirect": None, "delay": 0}
 
 
 class Stub(BaseHTTPRequestHandler):
@@ -103,15 +103,21 @@ class Stub(BaseHTTPRequestHandler):
 
     def do_GET(self):
         state["calls"].append(self.path)
+        time.sleep(state["delay"])
         if self.path != "/demo/v1/snapshot":
             self.send_error(404)
             return
-        raw = json.dumps(state["payload"]).encode()
+        raw = state["raw"] if state["raw"] is not None else json.dumps(state["payload"]).encode()
         self.send_response(state["status"])
+        if state["redirect"]:
+            self.send_header("Location", state["redirect"])
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
-        self.wfile.write(raw)
+        try:
+            self.wfile.write(raw)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
 
 def update_payload(s):
@@ -144,6 +150,18 @@ with sync_playwright() as pw:
         assert fetch(base + "/api/snapshot", "POST")[0] == 405
         assert fetch(base + "/demo/v1/snapshot")[0] == 404
         assert fetch(base + "/server.py")[0] == 404
+        assert fetch(base + "/api/snapshot", headers={"Host":"external.invalid"})[0] == 403
+        matrix = desktop.locator("#route-overview")
+        ministry = matrix.get_by_role("row").filter(has=desktop.get_by_role("rowheader",name="Ministerie",exact=True))
+        expect(ministry).to_contain_text("1 gekozen")
+        expect(ministry).to_contain_text("1 uitgesloten")
+        expect(ministry).to_contain_text("1 geweigerd")
+        expect(matrix).to_contain_text("Niet gemeld")
+        expect(desktop.locator("#top-source")).to_have_text("Fixture · voorbeelddata")
+        matrix.scroll_into_view_if_needed()
+        capture(desktop, "fixture-route-matrix.png")
+        desktop.evaluate("window.scrollTo(0,0)")
+        print("PASS route matrix reports chosen/excluded/denied only; foreign Host rejected", flush=True)
         capture(desktop, "fixture-wide.png")
         capture(desktop, "fixture-full.png", full=True)
         desktop.locator("#routes").scroll_into_view_if_needed()
@@ -161,6 +179,20 @@ with sync_playwright() as pw:
         desktop.keyboard.press("Enter")
         assert desktop.evaluate("location.hash") == "#routes"
         print("PASS fixture, keyboard skip/refresh/navigation, read-only HTTP, historical freshness, route and unknown labels", flush=True)
+        desktop.locator("#origin-filter").select_option("uitvoering")
+        expect(desktop.locator("#requests article")).to_have_count(1)
+        expect(desktop.locator("#requests")).to_contain_text("fixture-request-2")
+        expect(desktop.locator("#decisions article")).to_have_count(1)
+        expect(desktop.locator("#usage-data tbody tr")).to_have_count(1)
+        expect(desktop.locator("#filter-summary")).to_contain_text("1 van 3")
+        expect(desktop.locator("#counts .count").first).to_contain_text("3")
+        desktop.locator("#mode-filter").select_option("live")
+        expect(desktop.locator("#requests")).to_contain_text("Geen pogingrecords voor dit filter")
+        expect(desktop.locator("#usage-data")).to_contain_text("voor dit filter")
+        desktop.locator("#mode-filter").select_option("")
+        desktop.locator("#origin-filter").select_option("")
+        expect(desktop.locator("#requests article")).to_have_count(3)
+        print("PASS read-only origin/mode filters, details and usage filtered without changing global counts", flush=True)
         mobile = browser.new_page(viewport={"width":390,"height":844}, device_scale_factor=1, is_mobile=True, has_touch=True)
         mobile.on("pageerror", lambda exc: (errors.append(str(exc)), print("BROWSER ERROR", exc, flush=True)))
         load(mobile, base, "VOORBEELDDATA")
@@ -171,6 +203,10 @@ with sync_playwright() as pw:
         assert mobile.locator("#share-data .table-wrap").evaluate("(e) => e.scrollWidth > e.clientWidth")
         no_overflow(mobile)
         print("PASS 390px mobile layout, no page overflow, horizontally scrollable share table", flush=True)
+        mobile.set_viewport_size({"width":320,"height":700})
+        no_overflow(mobile)
+        expect(mobile.locator("#top-source")).to_be_visible()
+        print("PASS narrow 320px layout and persistent source label", flush=True)
         mobile.close()
 
     upstream = ThreadingHTTPServer(("127.0.0.1", 0), Stub)
@@ -182,7 +218,7 @@ with sync_playwright() as pw:
             load(desktop, base, "RUNTIME")
             expect(desktop.locator("#source-name")).to_have_text("Runtimebron")
             expect(desktop.locator("#requests")).to_contain_text("mock")
-            expect(desktop.locator("#requests")).not_to_contain_text("live providerrespons bevestigd")
+            expect(desktop.locator("#requests")).not_to_contain_text("live providerrespons gemeld")
             expect(desktop.locator("#metadata")).to_contain_text("controlled-contract-test")
             print("PASS schema-conformant controlled runtime response, explicitly mock, no provider proof", flush=True)
             # Exercise the live metadata display using a controlled stub only.
@@ -190,16 +226,21 @@ with sync_playwright() as pw:
             live["run_id"] = "controlled-live-shaped-contract-test-not-a-provider-run"
             r = live["requests"][0]
             r.update(provider_id="greenpt-eu", execution_mode="live", measurement_source="provider_response")
-            r["usage"].update(input_tokens_actual=120, output_tokens_actual=40, usage_source="provider_reported", cost_eur=0.0012, tariff_version="synthetic-test-tariff")
+            r["usage"].update(input_tokens_actual=120, output_tokens_actual=40, usage_source="provider_reported", cost_eur=0.000000012, tariff_version="synthetic-test-tariff")
             live["decisions"][0]["selected_provider_id"] = "greenpt-eu"
             update_payload(live)
             refresh(desktop, "RUNTIME")
-            expect(desktop.locator("#requests")).to_contain_text("live providerrespons bevestigd")
+            expect(desktop.locator("#requests")).to_contain_text("live providerrespons gemeld")
             expect(desktop.locator("#decisions")).to_contain_text("EU-cloud")
             expect(desktop.locator("#usage-data")).to_contain_text("Provider gerapporteerd")
-            expect(desktop.locator("#usage-data")).to_contain_text("0,0012")
+            expect(desktop.locator("#usage-data")).to_contain_text("1,200e-8")
             expect(desktop.locator("#metadata")).to_contain_text("controlled-live-shaped-contract-test")
-            print("PASS live-shaped stub record and reported tokens/cost; NOT a real provider response", flush=True)
+            desktop.locator("#mode-filter").select_option("live")
+            expect(desktop.locator("#requests article")).to_have_count(1)
+            expect(desktop.locator("#decisions article")).to_have_count(1)
+            expect(desktop.locator("#usage-data tbody tr")).to_have_count(1)
+            desktop.locator("#mode-filter").select_option("")
+            print("PASS live-shaped stub, sub-micro nonzero cost, per-mode filter; NOT a real provider response", flush=True)
 
             malicious = copy.deepcopy(payload)
             malicious["decisions"][0]["explanation"] = '<img src=x onerror="window.__injected=1"> & <script>window.__injected=2</script>'
@@ -229,6 +270,7 @@ with sync_playwright() as pw:
             update_payload(stale)
             refresh(desktop, "VEROUDERD")
             expect(desktop.locator("#orgs .tag.good")).to_have_count(0)
+            expect(desktop.locator("#top-source")).to_have_text("Runtime · verouderd")
             capture(desktop, "runtime-stale.png")
             print("PASS stale runtime, ready status not green", flush=True)
 
@@ -241,6 +283,24 @@ with sync_playwright() as pw:
             expect(desktop.locator("#notice")).to_contain_text("Laatste bekende snapshot")
             expect(desktop.locator("#orgs .tag.good")).to_have_count(0)
             print("PASS missing required field rejected; last snapshot marked stale", flush=True)
+            for raw in [b'{"fixture": false, "fixture": true}', b'{"value": NaN}', b'not-json']:
+                state["raw"] = raw
+                code, body = fetch(base+"/api/snapshot")
+                assert code == 502 and b'"snapshot"' not in body
+            state["raw"] = None
+            malformed = copy.deepcopy(payload)
+            malformed["generated_at"] = "2026-12-09T01Z"
+            state["payload"] = malformed
+            assert fetch(base+"/api/snapshot")[0] == 502
+            malformed = copy.deepcopy(payload)
+            malformed["requests"][0]["input_tokens_estimate"] = 2**53+1
+            state["payload"] = malformed
+            assert fetch(base+"/api/snapshot")[0] == 502
+            malformed = copy.deepcopy(payload)
+            malformed["decisions"][0]["explanation"] = "\ud800"
+            state["payload"] = malformed
+            assert fetch(base+"/api/snapshot")[0] == 502
+            print("PASS malformed JSON, duplicate keys, invalid UTC time, unsafe integer and invalid Unicode rejected", flush=True)
 
             extra = copy.deepcopy(payload)
             extra["prompt"] = "NEVER_FORWARD_THIS"
@@ -256,13 +316,51 @@ with sync_playwright() as pw:
             print("PASS runtime fixture refused, no silent fallback", flush=True)
             update_payload(payload)
             refresh(desktop, "RUNTIME")
+            state["status"] = 302
+            state["redirect"] = origin + "/not-the-snapshot"
+            assert fetch(base+"/api/snapshot")[0] == 502
+            assert "/not-the-snapshot" not in state["calls"]
+            state["redirect"] = None
+            print("PASS upstream redirects not followed", flush=True)
             state["status"] = 503
             refresh(desktop, "STORING")
             expect(desktop.locator("#notice")).to_contain_text("Laatste bekende snapshot")
             expect(desktop.locator("#notice")).to_contain_text("Geen terugval")
+            expect(desktop.locator("#top-source")).to_have_text("Storing · data niet actueel")
             capture(desktop, "runtime-outage-retained.png")
             assert state["calls"] and set(state["calls"]) == {"/demo/v1/snapshot"}
             print("PASS upstream 503, retained snapshot labeled stale, only fixed snapshot GET forwarded", flush=True)
+            recovered = copy.deepcopy(payload)
+            recovered["generated_at"] = utc()
+            recovered["run_id"] = "controlled-recovered-runtime"
+            for provider in recovered["providers"]:
+                if provider["observed_at"] is not None:
+                    provider["observed_at"] = utc()
+            update_payload(recovered)
+            state["status"] = 200
+            desktop.locator("#origin-filter").select_option("uitvoering")
+            # Wait for the browser's real polling timer; no manual refresh here.
+            expect(desktop.locator("#notice")).to_contain_text("RUNTIME", timeout=10000)
+            expect(desktop.locator("#metadata")).to_contain_text("controlled-recovered-runtime")
+            expect(desktop.locator("#requests article")).to_have_count(1)
+            expect(desktop.locator("#origin-filter")).to_have_value("uitvoering")
+            print("PASS automatic runtime recovery through polling, active filter retained", flush=True)
+            desktop.locator("#origin-filter").select_option("")
+            short = copy.deepcopy(recovered)
+            short["generated_at"] = utc()
+            short["stale_after_s"] = 2
+            update_payload(short)
+            refresh(desktop, "RUNTIME")
+            expect(desktop.locator("#notice")).to_contain_text("VEROUDERD", timeout=6000)
+            expect(desktop.locator("#top-source")).to_have_text("Runtime · verouderd")
+            print("PASS snapshot becomes stale automatically without user interaction", flush=True)
+            state["delay"] = 3.5
+            started = time.monotonic()
+            assert fetch(base+"/api/snapshot")[0] == 502
+            elapsed = time.monotonic()-started
+            assert elapsed < 4.5, elapsed
+            state["delay"] = 0
+            print("PASS upstream inactivity timeout returns a bounded error", flush=True)
     finally:
         upstream.shutdown()
         upstream.server_close()
