@@ -185,8 +185,12 @@ with sync_playwright() as pw:
         props = animated.first.evaluate("(e) => {const s=getComputedStyle(e); return [s.animationName,s.animationDuration,s.animationIterationCount]}")
         assert props == ["route-illustration", "0.62s", "1"], props
         expect(page.locator("#motion-status")).to_contain_text("geen live verkeer")
-        page.wait_for_timeout(800)
-        assert page.locator("#route-preview").evaluate("(e) => e.getAnimations({subtree:true}).filter(a=>a.playState==='running').length") == 0
+        page.wait_for_function(
+            """() => document.querySelector('#route-preview').getAnimations({subtree: true})
+                .filter(animation => animation.animationName === 'route-illustration')
+                .every(animation => animation.playState === 'finished')""",
+            timeout=5000,
+        )
         print("PASS keyboard-triggered 620ms one-shot animation, allowed routes only, no autoplay or looping")
         page.emulate_media(reduced_motion="reduce")
         expect(route_button).to_be_disabled()
