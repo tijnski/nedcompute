@@ -1,6 +1,6 @@
 # OneGov permissioned compute market
 
-This branch adds an optional synthetic demonstration of credit-backed inference. Four local validator processes certify the blocks. Four existing OneGov gateways enforce the same receiver rules and use their existing hybrid mTLS path for peer inference. The demo leaves the original runtime and seven dashboard pages available through their normal entry points.
+This profile is an optional synthetic demonstration of credit-backed inference, integrated in the cumulative source. Four local validator processes certify the blocks. Four existing OneGov gateways enforce the same receiver rules and use their existing hybrid mTLS path for peer inference. The demo leaves the original runtime and seven dashboard pages available through their normal entry points.
 
 ## Start and verify
 
@@ -38,7 +38,7 @@ For a local self-check, use the export's `genesis_hash` as `TRUSTED_ONEGOV_GENES
 | Scheduling | The market calls the existing fair-share planner with attributed reservations and offers. The runtime verifies placement policy and independently rechecks capacity at the receiver. There is no cross-site automatic retry. |
 | Runtime and trust | The adapter calls the existing mock backend through the existing local or hybrid peer path. It verifies the native audit entry before the executing synthetic gateway signs the market attestation. The chain verifies the market attestation against a key pinned in genesis. |
 | Portal | `/markt` and `/api/market/v1` are optional on the existing local server. They show issued and available credits, finalized allocations, the tip's commitments and benchmark values from a demo run. Snapshot schema 0.1.0 is shared with the existing UI and requires no new fields. |
-| Integration | The market branch owns its model, verifier, demo and tests. The only existing portal change is an optional read-only route mount. Adoption by the cumulative PR requires separate integration review. |
+| Integration | The market branch owns its model, verifier, demo and tests. The only existing portal change is an optional read-only route mount. The market is integrated in the cumulative source; the live profile and the physical compute profile build on it. |
 
 ## Block protocol and operational limits
 
@@ -104,7 +104,7 @@ The approved production status of the challenge's four labels and provider assur
 | M1, M2, S1 | Four government gateways, local and peer mock execution, exact class/tier/task input, offer and decision record and a versioned policy commitment. Research and commercial execution are unqualified. |
 | M3, S2, C1 | Covenant, SLA, review and escalation are documented proposals with the team architecture and interoperability framework. |
 | M4, C2 | Integer internal compute credits, delegated caps, receiver protections, escrow and signed settlement. No real monetary transfer or crypto asset. |
-| M5 | Source, startup/verification commands and tests are reviewable. The private repository and formal submission remain owner gates. |
+| M5 | Source, startup/verification commands and tests are reviewable. Publication of the repository and the formal submission remain owner actions. |
 | S3, C3 | Four local validator processes, tested one-node outage/restart and quorum recovery. Cross-host governance, state growth, validator reconfiguration and scaling beyond four are unqualified. |
 
 The measurement covers one machine, with four signed synthetic offers per timed block. It records observed interval, finality, achieved throughput at that offered load, aggregate replica storage and OS process statistics. It does not estimate saturation throughput, physical GPU utilization or energy. The existing [native evaluation](../../../docs/team/EVALUATION.md) measures the earlier routing modes. The [market benchmark and sampled comparison](BENCHMARK.md) compare four modes over bounded probes from all six starter scenarios. A full-day market replay remains open, alongside live provider qualification and a full administration UI.

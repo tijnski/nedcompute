@@ -3,7 +3,7 @@
 A synthetic prototype that makes compute usage and accounting independently verifiable on the OneGov permissioned ledger without publishing individual jobs.
 
 - **During retention** (at most 30 days), an authorized auditor of an organisation can inspect which jobs and execution attempts ran, their outcome, measurement source, usage and charge, and the native signed receipt behind them.
-- **After expiry**, the encrypted evidence and every mapping to an individual job are gone. Approved aggregate totals and the zero-knowledge proofs already accepted on the ledger still verify.
+- **After expiry**, the managed encrypted evidence and its mappings to an individual job in the audit vault, the registrar journal and the validator sidecars are gone. Native runtime ledger rows and the per-job market transactions of open classes are outside this lifecycle. Approved aggregate totals and the zero-knowledge proofs already accepted on the ledger still verify.
 
 This is a product objective that needs technical and organizational evidence. It is not a legal certification, not automatic anonymization, and not production ready. All inference is mock execution, all workloads are synthetic, and the trusted setup is a local development setup.
 

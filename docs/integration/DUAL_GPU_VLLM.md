@@ -10,6 +10,8 @@ The running rate was $0.300/hour for both GPUs together. The billing console sho
 
 ## Contract decisions for lifecycle integration
 
+The three pull requests named below are now part of the cumulative source; the two Vast.ai workers are still not enrolled.
+
 - [Physical runtime PR #6](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/6) provides the adapter and the signed offer path. It binds a worker to an enrolled government catalogue site and accepts a fixed workload at the receiver. The two Vast observations are associated with one external host and carry no signed capacity offer. The dashboard identifies them as observed candidates with zero schedulable slots.
 - Policy 0.2 requires both EU jurisdiction and zero data retention for commercial routes carrying `openbaar`. The adapter ran the existing `hard_exclusions` checks against the physical service's actual properties. All four classes were excluded. The candidate records stay out of the scheduler catalogue, and there is no request endpoint on the added dashboard view.
 - [OpenAI ingress PR #8](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/8) uses a bounded text-only protocol and does not discover these physical IDs. Its identifier validation and message contract need to support slash-qualified model IDs, OpenAI tool definitions, tool-call results, and OpenCode request fields before the physical OpenCode flow can be qualified.
