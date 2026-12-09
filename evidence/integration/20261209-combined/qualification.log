@@ -1,0 +1,438 @@
+Qualification output: /var/folders/5k/tcq0rss15y14cfcmtp2bqhm80000gn/T//onegov-qualification.0kQ3VP4i
+33d2d891cf0ae5994b37c1b480a5bfe36418e090
+All checks passed!
+All checks passed!
+all modules verified
+4:14PM INF 86 commits scanned.
+4:14PM INF scanned ~20973843 bytes (20.97 MB) in 2.18s
+4:14PM INF no leaks found
+Using Python 3.15.2 environment at: .venv-secure
+WARNING:pip_audit._cli:--no-deps is supported, but users are encouraged to fully hash their pinned dependencies
+WARNING:pip_audit._cli:Consider using a tool like `pip-compile`: https://pip-tools.readthedocs.io/en/latest/#using-hashes
+No known vulnerabilities found
+........................................................................ [ 15%]
+........................................................................ [ 31%]
+........................................................................ [ 46%]
+........................................................................ [ 62%]
+........................................................................ [ 78%]
+........................................................................ [ 93%]
+............................                                             [100%]
+460 passed in 186.18s (0:03:06)
+test_exact_replay_and_operator_approval (test_semantic_audit.SemanticAuditTests.test_exact_replay_and_operator_approval) ... ok
+test_forged_calculation_rejected_even_with_operator_approval (test_semantic_audit.SemanticAuditTests.test_forged_calculation_rejected_even_with_operator_approval) ... ok
+test_forged_receipt_has_root_but_fails_replay (test_semantic_audit.SemanticAuditTests.test_forged_receipt_has_root_but_fails_replay) ... ok
+test_replay_duplicate_capacity_and_noncanonical_event (test_semantic_audit.SemanticAuditTests.test_replay_duplicate_capacity_and_noncanonical_event) ... ok
+test_strict_quorum_three_nodes_and_distinct_profile (test_semantic_audit.SemanticAuditTests.test_strict_quorum_three_nodes_and_distinct_profile) ... ok
+test_full_demo (test_trust.DemoTests.test_full_demo) ... ok
+test_all_prefixes_and_inclusions (test_trust.MerkleTests.test_all_prefixes_and_inclusions) ... ok
+test_adapter_exact_money_and_no_content_access (test_trust.TrustTests.test_adapter_exact_money_and_no_content_access) ... ok
+test_append_only_sql_and_persistent_context (test_trust.TrustTests.test_append_only_sql_and_persistent_context) ... ok
+test_audit_quorum_offline_fork_and_restart (test_trust.TrustTests.test_audit_quorum_offline_fork_and_restart) ... ok
+test_balanced_multi_party_net_and_mode_separation (test_trust.TrustTests.test_balanced_multi_party_net_and_mode_separation) ... ok
+test_canonical_serialization_is_deterministic (test_trust.TrustTests.test_canonical_serialization_is_deterministic) ... ok
+test_capacity_freshness_monotonic_and_restart (test_trust.TrustTests.test_capacity_freshness_monotonic_and_restart) ... ok
+test_concurrent_idempotency_and_job_confirmation (test_trust.TrustTests.test_concurrent_idempotency_and_job_confirmation) ... ok
+test_ed25519_tamper_forgery_and_domain (test_trust.TrustTests.test_ed25519_tamper_forgery_and_domain) ... ok
+test_enrollment_proof_and_revocation (test_trust.TrustTests.test_enrollment_proof_and_revocation) ... ok
+test_live_requires_reported_usage_and_local_work_not_payable (test_trust.TrustTests.test_live_requires_reported_usage_and_local_work_not_payable) ... ok
+test_receipt_mutation_duplicate_and_privacy (test_trust.TrustTests.test_receipt_mutation_duplicate_and_privacy) ... ok
+test_retry_job_and_no_double_settlement (test_trust.TrustTests.test_retry_job_and_no_double_settlement) ... ok
+test_revocation_freezes_unsettled_claim (test_trust.TrustTests.test_revocation_freezes_unsettled_claim) ... ok
+test_unknown_estimated_and_atomic_settlement (test_trust.TrustTests.test_unknown_estimated_and_atomic_settlement) ... ok
+test_wrong_counterparty_and_action_replay (test_trust.TrustTests.test_wrong_counterparty_and_action_replay) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 6.883s
+
+OK
+{"scenario": "werkdag", "mode": "naive", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "werkdag/naive/report.json"}
+{"scenario": "werkdag", "mode": "coordinated", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "werkdag/coordinated/report.json"}
+{"scenario": "werkdag", "mode": "fair-share", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "werkdag/fair-share/report.json"}
+{"scenario": "drukke-dag", "mode": "naive", "status": "evaluated", "offered_ref_work": 1628977.64199998, "offered_chunks": 7936, "offered_requests": 26283682, "on_time_share": 0.5328142083487327, "placed_norm_share": 0.5328, "report": "drukke-dag/naive/report.json"}
+{"scenario": "drukke-dag", "mode": "coordinated", "status": "evaluated", "offered_ref_work": 1628977.64199998, "offered_chunks": 7936, "offered_requests": 26283682, "on_time_share": 0.5171011003845404, "placed_norm_share": 0.5171, "report": "drukke-dag/coordinated/report.json"}
+{"scenario": "drukke-dag", "mode": "fair-share", "status": "evaluated", "offered_ref_work": 1628977.64199998, "offered_chunks": 7936, "offered_requests": 26283682, "on_time_share": 0.4997713072847777, "placed_norm_share": 0.4998, "report": "drukke-dag/fair-share/report.json"}
+{"scenario": "storing-ministerie", "mode": "naive", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 0.9918850658355309, "placed_norm_share": 0.9919, "report": "storing-ministerie/naive/report.json"}
+{"scenario": "storing-ministerie", "mode": "coordinated", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 0.9898689017380222, "placed_norm_share": 0.9899, "report": "storing-ministerie/coordinated/report.json"}
+{"scenario": "storing-ministerie", "mode": "fair-share", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 0.9709519686144187, "placed_norm_share": 0.971, "report": "storing-ministerie/fair-share/report.json"}
+{"scenario": "piek-uitvoering", "mode": "naive", "status": "evaluated", "offered_ref_work": 1623457.6419999811, "offered_chunks": 7912, "offered_requests": 26282082, "on_time_share": 0.5971339820888376, "placed_norm_share": 0.5971, "report": "piek-uitvoering/naive/report.json"}
+{"scenario": "piek-uitvoering", "mode": "coordinated", "status": "evaluated", "offered_ref_work": 1623457.6419999811, "offered_chunks": 7912, "offered_requests": 26282082, "on_time_share": 0.5158478161144492, "placed_norm_share": 0.5158, "report": "piek-uitvoering/coordinated/report.json"}
+{"scenario": "piek-uitvoering", "mode": "fair-share", "status": "evaluated", "offered_ref_work": 1623457.6419999811, "offered_chunks": 7912, "offered_requests": 26282082, "on_time_share": 0.4984746030595941, "placed_norm_share": 0.4985, "report": "piek-uitvoering/fair-share/report.json"}
+{"scenario": "netcongestie", "mode": "naive", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "netcongestie/naive/report.json"}
+{"scenario": "netcongestie", "mode": "coordinated", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 0.990484379757346, "placed_norm_share": 0.9905, "report": "netcongestie/coordinated/report.json"}
+{"scenario": "netcongestie", "mode": "fair-share", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 0.946155244703905, "placed_norm_share": 0.9462, "report": "netcongestie/fair-share/report.json"}
+{"scenario": "handhaving", "mode": "naive", "status": "evaluated", "offered_ref_work": 1017251.3380000074, "offered_chunks": 5892, "offered_requests": 19611631, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "handhaving/naive/report.json"}
+{"scenario": "handhaving", "mode": "coordinated", "status": "evaluated", "offered_ref_work": 1017251.3380000074, "offered_chunks": 5892, "offered_requests": 19611631, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "handhaving/coordinated/report.json"}
+{"scenario": "handhaving", "mode": "fair-share", "status": "evaluated", "offered_ref_work": 1017251.3380000074, "offered_chunks": 5892, "offered_requests": 19611631, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "handhaving/fair-share/report.json"}
+werkdag/naive: input/artefact hashes, denominator and outcomes verified
+werkdag/coordinated: input/artefact hashes, denominator and outcomes verified
+werkdag/fair-share: input/artefact hashes, denominator and outcomes verified
+drukke-dag/naive: input/artefact hashes, denominator and outcomes verified
+drukke-dag/coordinated: input/artefact hashes, denominator and outcomes verified
+drukke-dag/fair-share: input/artefact hashes, denominator and outcomes verified
+storing-ministerie/naive: input/artefact hashes, denominator and outcomes verified
+storing-ministerie/coordinated: input/artefact hashes, denominator and outcomes verified
+storing-ministerie/fair-share: input/artefact hashes, denominator and outcomes verified
+piek-uitvoering/naive: input/artefact hashes, denominator and outcomes verified
+piek-uitvoering/coordinated: input/artefact hashes, denominator and outcomes verified
+piek-uitvoering/fair-share: input/artefact hashes, denominator and outcomes verified
+netcongestie/naive: input/artefact hashes, denominator and outcomes verified
+netcongestie/coordinated: input/artefact hashes, denominator and outcomes verified
+netcongestie/fair-share: input/artefact hashes, denominator and outcomes verified
+handhaving/naive: input/artefact hashes, denominator and outcomes verified
+handhaving/coordinated: input/artefact hashes, denominator and outcomes verified
+handhaving/fair-share: input/artefact hashes, denominator and outcomes verified
+18 evaluated reports verified; unavailable modes remain unscored.
+{"scenario": "werkdag", "mode": "naive", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "werkdag/naive/report.json"}
+{"scenario": "werkdag", "mode": "coordinated", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "werkdag/coordinated/report.json"}
+{"scenario": "werkdag", "mode": "fair-share", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "werkdag/fair-share/report.json"}
+{"scenario": "drukke-dag", "mode": "naive", "status": "evaluated", "offered_ref_work": 1628977.64199998, "offered_chunks": 7936, "offered_requests": 26283682, "on_time_share": 0.5328142083487327, "placed_norm_share": 0.5328, "report": "drukke-dag/naive/report.json"}
+{"scenario": "drukke-dag", "mode": "coordinated", "status": "evaluated", "offered_ref_work": 1628977.64199998, "offered_chunks": 7936, "offered_requests": 26283682, "on_time_share": 0.5171011003845404, "placed_norm_share": 0.5171, "report": "drukke-dag/coordinated/report.json"}
+{"scenario": "drukke-dag", "mode": "fair-share", "status": "evaluated", "offered_ref_work": 1628977.64199998, "offered_chunks": 7936, "offered_requests": 26283682, "on_time_share": 0.4997713072847777, "placed_norm_share": 0.4998, "report": "drukke-dag/fair-share/report.json"}
+{"scenario": "storing-ministerie", "mode": "naive", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 0.9918850658355309, "placed_norm_share": 0.9919, "report": "storing-ministerie/naive/report.json"}
+{"scenario": "storing-ministerie", "mode": "coordinated", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 0.9898689017380222, "placed_norm_share": 0.9899, "report": "storing-ministerie/coordinated/report.json"}
+{"scenario": "storing-ministerie", "mode": "fair-share", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 0.9709519686144187, "placed_norm_share": 0.971, "report": "storing-ministerie/fair-share/report.json"}
+{"scenario": "piek-uitvoering", "mode": "naive", "status": "evaluated", "offered_ref_work": 1623457.6419999811, "offered_chunks": 7912, "offered_requests": 26282082, "on_time_share": 0.5971339820888376, "placed_norm_share": 0.5971, "report": "piek-uitvoering/naive/report.json"}
+{"scenario": "piek-uitvoering", "mode": "coordinated", "status": "evaluated", "offered_ref_work": 1623457.6419999811, "offered_chunks": 7912, "offered_requests": 26282082, "on_time_share": 0.5158478161144492, "placed_norm_share": 0.5158, "report": "piek-uitvoering/coordinated/report.json"}
+{"scenario": "piek-uitvoering", "mode": "fair-share", "status": "evaluated", "offered_ref_work": 1623457.6419999811, "offered_chunks": 7912, "offered_requests": 26282082, "on_time_share": 0.4984746030595941, "placed_norm_share": 0.4985, "report": "piek-uitvoering/fair-share/report.json"}
+{"scenario": "netcongestie", "mode": "naive", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "netcongestie/naive/report.json"}
+{"scenario": "netcongestie", "mode": "coordinated", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 0.990484379757346, "placed_norm_share": 0.9905, "report": "netcongestie/coordinated/report.json"}
+{"scenario": "netcongestie", "mode": "fair-share", "status": "evaluated", "offered_ref_work": 1011731.3380000072, "offered_chunks": 5868, "offered_requests": 19610031, "on_time_share": 0.946155244703905, "placed_norm_share": 0.9462, "report": "netcongestie/fair-share/report.json"}
+{"scenario": "handhaving", "mode": "naive", "status": "evaluated", "offered_ref_work": 1017251.3380000074, "offered_chunks": 5892, "offered_requests": 19611631, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "handhaving/naive/report.json"}
+{"scenario": "handhaving", "mode": "coordinated", "status": "evaluated", "offered_ref_work": 1017251.3380000074, "offered_chunks": 5892, "offered_requests": 19611631, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "handhaving/coordinated/report.json"}
+{"scenario": "handhaving", "mode": "fair-share", "status": "evaluated", "offered_ref_work": 1017251.3380000074, "offered_chunks": 5892, "offered_requests": 19611631, "on_time_share": 1.0, "placed_norm_share": 1.0, "report": "handhaving/fair-share/report.json"}
+werkdag/naive: input/artefact hashes, denominator and outcomes verified
+werkdag/coordinated: input/artefact hashes, denominator and outcomes verified
+werkdag/fair-share: input/artefact hashes, denominator and outcomes verified
+drukke-dag/naive: input/artefact hashes, denominator and outcomes verified
+drukke-dag/coordinated: input/artefact hashes, denominator and outcomes verified
+drukke-dag/fair-share: input/artefact hashes, denominator and outcomes verified
+storing-ministerie/naive: input/artefact hashes, denominator and outcomes verified
+storing-ministerie/coordinated: input/artefact hashes, denominator and outcomes verified
+storing-ministerie/fair-share: input/artefact hashes, denominator and outcomes verified
+piek-uitvoering/naive: input/artefact hashes, denominator and outcomes verified
+piek-uitvoering/coordinated: input/artefact hashes, denominator and outcomes verified
+piek-uitvoering/fair-share: input/artefact hashes, denominator and outcomes verified
+netcongestie/naive: input/artefact hashes, denominator and outcomes verified
+netcongestie/coordinated: input/artefact hashes, denominator and outcomes verified
+netcongestie/fair-share: input/artefact hashes, denominator and outcomes verified
+handhaving/naive: input/artefact hashes, denominator and outcomes verified
+handhaving/coordinated: input/artefact hashes, denominator and outcomes verified
+handhaving/fair-share: input/artefact hashes, denominator and outcomes verified
+18 evaluated reports verified; unavailable modes remain unscored.
+All comparison scores and evaluation artifacts reproduced byte for byte
+PASS independent Draft 2020-12 fixture validation
+Browser Chromium 159.0.8154.6
+PASS route matrix reports chosen/excluded/denied only; foreign Host rejected
+PASS fixture, keyboard skip/refresh/navigation, read-only HTTP, historical freshness, route and unknown labels
+PASS read-only origin/mode filters, details and usage filtered without changing global counts
+PASS 390px mobile layout, no page overflow, horizontally scrollable share table
+PASS narrow 320px layout and persistent source label
+PASS schema-conformant controlled runtime response, explicitly mock, no provider proof
+PASS live-shaped stub, sub-micro nonzero cost, per-mode filter; NOT a real provider response
+PASS untrusted HTML rendered as text, null capacity unknown
+PASS empty lists, unknown aggregate workload, no invented provider data
+PASS stale runtime, ready status not green
+PASS missing required field rejected; last snapshot marked stale
+PASS malformed JSON, duplicate keys, invalid UTC time, unsafe integer and invalid Unicode rejected
+PASS unexpected prompt field rejected before forwarding
+PASS runtime fixture refused, no silent fallback
+PASS upstream redirects not followed
+PASS upstream 503, retained snapshot labeled stale, only fixed snapshot GET forwarded
+PASS automatic runtime recovery through polling, active filter retained
+PASS snapshot becomes stale automatically without user interaction
+PASS upstream inactivity timeout returns a bounded error
+PASS unreachable runtime on first load, no fixture or fake zero
+PASS no uncaught browser errors
+PASS missing runtime configuration fails explicitly
+PASS invalid runtime origins rejected
+ALL CHECKS PASSED (controlled contract test; no actual provider calls)
+Browser Chromium 159.0.8154.6
+PASS Dutch landmarks, seven navigation items, prototype and identity disclaimers, same-origin resources only
+PASS seven pages with own URL, single visible h1, document title, heading focus, back button and direct load
+PASS skip link, visible focus on every stop, keyboard page change, disclosure by keyboard, one filter state across pages (native popup keyboard not verified)
+PASS network draws 5 routes from 3 decision records, filter, organisation and route selection, keyboard-started single replay, no autoplay or loop
+PASS reduced-motion preference disables replay, transitions and page cross-fade, also when changed during use
+PASS labelled meters and images, row headers, static baseline (6 values, fair-share unavailable), fixture hatching, evidence ladder shows fixture only
+PASS 30 design-token contrast pairs; lowest text pair 6.09:1 (min 4.5), lowest non-text pair 3.45:1 (min 3)
+PASS reflow at 320x700 on all seven pages, no horizontal scroll, targets >= 24px
+PASS reflow at 390x844 on all seven pages, no horizontal scroll, targets >= 24px
+PASS reflow at 768x1024 on all seven pages, no horizontal scroll, targets >= 24px
+PASS reflow at 1024x768 on all seven pages, no horizontal scroll, targets >= 24px
+PASS reflow at 1440x900 on all seven pages, no horizontal scroll, targets >= 24px
+PASS reflow at 1920x1080 on all seven pages, no horizontal scroll, targets >= 24px
+PASS 200% text size on all seven pages without page-level horizontal overflow
+PASS forced-colours focus, bar outlines and text status labels
+PASS axe-core WCAG 2.0/2.1/2.2 A+AA and best-practice rules: 0 violations on 7 pages at 1440px and 390px (642 rule passes)
+PASS axe-core: 0 violations on the pages that show loaded simulation and security evidence
+PASS saved simulation reports and recorded security evidence shown with their own evidence labels
+PASS runtime: fresh ready status, solid (not hatched) bars, polling pause (5.5 s without requests), manual refresh, animated capacity change 35 to 80 RWU, resume
+PASS controlled dense payload: 10 decision records drawn as 12 routes, counts, EU-cloud route, gateway bars sized to their routes, borrowing chart, desktop and mobile
+ALL PORTAL UI CHECKS PASSED (synthetic fixture, saved evidence and controlled local runtime only)
+PASS recorded evidence loads: 6 + 4 files match their manifests; allow-listed summary, no paths or commands
+PASS 5 integrity cases refused: changed file, wrong hash, missing file, unlisted file, unknown status
+PASS 7 self-consistent but misleading cases refused: non-hybrid group, completed downgrade, accepted tampered receipt, markup, NaN, impossible quorum, unknown case
+PASS evidence without the audit continuation loads without an audit section; missing directory refused
+PASS endpoint serves the same summary; page shows hybrid group, 3-of-4 quorum, 10 hash checks, and keeps the no-quantum-safe-status caveat
+PASS changed evidence: 502, nothing shown, three sections stay 'Niet beschikbaar', refusal visible on the overview
+PASS no evidence configured: explicit 'not loaded' state, no fallback content
+ALL SECURITY EVIDENCE CHECKS PASSED (recorded synthetic evidence only; no claim about a running network)
+PASS closed input contract: 22 allowlisted totals each shown once, 37 malformed summaries refused with a message that repeats no input, totals above 2**53 kept as text
+Browser Chromium 159.0.8154.6
+PASS /audit: Dutch landmarks, six labelled sections, prototype and development-setup note, strict CSP, only the portal stylesheet loaded
+PASS proof status: verified, verified with incomplete source interval, pending and none are four different texts
+PASS totals: disclosed for two organisations with estimated and provider-reported usage apart, a 30-digit total unchanged, protected (not zero) for the two without a disclosure
+PASS envelopes flag the incomplete source interval; ledger, key digest, JSON link and the stated limits are shown
+PASS keyboard: skip link to main, all 5 table regions focusable with a visible ring, in order; no page-level overflow at 390 and 320px; 3 wider table(s) scrolled with the arrow key
+PASS valid summary: served JSON equals the input, only contract keys, no identifier or payload key; no planted marker in /api/audit/v1, /audit, /favicon.svg, /style.css
+PASS retention: confirmed deletion, 5 unconfirmed causes, missed deadline, expired data and refused intake each show their own label
+PASS public view: five sections, no retention section, label or value in the page or its HTML
+PASS 7 malformed summaries with planted identifiers, payloads and markup: 502 on /audit and /api/audit/v1, no marker in any server response or browser-loaded body
+PASS without an audit summary /audit and /api/audit/v1 return the existing 404
+PASS axe-core WCAG 2.0/2.1/2.2 A+AA and best-practice rules: 0 violations on the organisation, all-warnings and public views at 1440px and 390px (233 rule passes)
+ALL AUDIT VIEW CHECKS PASSED (synthetic fixtures only; no ledger, prover or provider involved)
+Agent 4 evidence revision: 33d2d891cf0ae5994b37c1b480a5bfe36418e090
+Executed source revision: 33d2d891cf0ae5994b37c1b480a5bfe36418e090
+OBS werkdag naive evaluated 1.0
+OBS werkdag coordinated evaluated 1.0
+OBS werkdag fair-share evaluated 1.0
+OBS drukke-dag naive evaluated 0.5328142083487327
+OBS drukke-dag coordinated evaluated 0.5171011003845404
+OBS drukke-dag fair-share evaluated 0.4997713072847777
+OBS storing-ministerie naive evaluated 0.9918850658355309
+OBS storing-ministerie coordinated evaluated 0.9898689017380222
+OBS storing-ministerie fair-share evaluated 0.9709519686144187
+OBS piek-uitvoering naive evaluated 0.5971339820888376
+OBS piek-uitvoering coordinated evaluated 0.5158478161144492
+OBS piek-uitvoering fair-share evaluated 0.4984746030595941
+OBS netcongestie naive evaluated 1.0
+OBS netcongestie coordinated evaluated 0.990484379757346
+OBS netcongestie fair-share evaluated 0.946155244703905
+OBS handhaving naive evaluated 1.0
+OBS handhaving coordinated evaluated 1.0
+OBS handhaving fair-share evaluated 1.0
+PASS selected aggregate-only evaluation summary, independent from snapshot
+PASS changed report refused by artifact digest
+PASS nonmatching input policy hash refused
+PASS different reference-work rule refused
+PASS report path substitution refused
+PASS duplicate scenario/mode refused
+PASS index score inconsistent with report refused
+PASS one run cannot produce a mode comparison
+PASS original report set intact after independent negative cases
+PASS browser renders separately sourced baseline, scenario selection and responsive table
+PASS invalid reports visibly refused with no numeric fallback
+PASS no uncaught browser errors
+ALL EVALUATION VIEW CHECKS PASSED (saved simulator evidence, no live metrics)
+<worktree>/data/demand/werkdag.csv is up to date (3466 rows)
+LiteLLM configs are up to date
+FEDERATIE -> min-rc1 (nl-middel-32b)
+  1. Request cli-1 from 'gemeenten': tier 'interactief', data class 'vertrouwelijk', task 'chat'.
+  2. Model: task_models rule 5 (task 'chat') gives 'middel'.
+  3. Excluded onderzoek-ai (onderzoek): data class 'vertrouwelijk' may not go to 'onderzoek' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+  4. Excluded eu-cloud (commercieel): data class 'vertrouwelijk' may not go to 'commercieel' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations.
+  5. Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+  6. Skipped uvo-rc1: receiving protection, utilisation would become 95% (max 85%).
+  7. 'gemeenten' has no own site that may run this request; other sites are considered.
+  8. Chose min-rc1, the cheapest option within the norm of 60 s: expected delay 1 s, switching toll 5 s, cost EUR 0.0003.
+1. A quiet moment: every organisation has room.
+
+> uitvoering asks (bijzonder, interactief, samenvatten): HTTP 200, lokaal uvo-rc1
+    - Excluded min-rc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded prov-dc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded gem-shared (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded onderzoek-ai (onderzoek): data class 'bijzonder' may not go to 'onderzoek' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'bijzonder' may not go to 'commercieel' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - Own site uvo-rc1: expected delay 0 s is within the norm of 60 s for 'interactief', so the request stays local.
+
+> gemeenten asks (vertrouwelijk, interactief, chat): HTTP 200, federatie uvo-rc1
+    - Excluded onderzoek-ai (onderzoek): data class 'vertrouwelijk' may not go to 'onderzoek' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'vertrouwelijk' may not go to 'commercieel' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - 'gemeenten' has no own site that may run this request; other sites are considered.
+    - Chose uvo-rc1, the cheapest option within the norm of 60 s: expected delay 1 s, switching toll 5 s, cost EUR 0.0002.
+    - The gateway of 'uitvoering' accepted the request for uvo-rc1.
+
+2. The executive agency is overloaded (its own site at 95%).
+
+> gemeenten asks (vertrouwelijk, interactief, chat): HTTP 200, federatie min-rc1
+    - Excluded onderzoek-ai (onderzoek): data class 'vertrouwelijk' may not go to 'onderzoek' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'vertrouwelijk' may not go to 'commercieel' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - Skipped uvo-rc1: receiving protection, utilisation would become 95% (max 85%).
+    - 'gemeenten' has no own site that may run this request; other sites are considered.
+    - Chose min-rc1, the cheapest option within the norm of 60 s: expected delay 1 s, switching toll 5 s, cost EUR 0.0002.
+    - The gateway of 'ministerie' accepted the request for min-rc1.
+
+> provincie asks (vertrouwelijk, kritiek, analyse): HTTP 403, None 
+
+3. All government sites are busy.
+
+> gemeenten asks (vertrouwelijk, interactief, chat): HTTP 429, uitgesteld 
+    - Excluded onderzoek-ai (onderzoek): data class 'vertrouwelijk' may not go to 'onderzoek' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'vertrouwelijk' may not go to 'commercieel' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - Skipped min-rc1: receiving protection, utilisation would become 95% (max 85%).
+    - Skipped uvo-rc1: receiving protection, utilisation would become 95% (max 85%).
+    - Skipped prov-dc1: receiving protection, utilisation would become 95% (max 85%).
+    - 'gemeenten' has no own site that may run this request; other sites are considered.
+    - Every site that may run this request is protected against overload: deferred to the next slot.
+
+> gemeenten asks (intern, interactief, chat): HTTP 200, extern eu-cloud
+    - Excluded onderzoek-ai (onderzoek): site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - Skipped min-rc1: receiving protection, utilisation would become 95% (max 85%).
+    - Skipped uvo-rc1: receiving protection, utilisation would become 95% (max 85%).
+    - Skipped prov-dc1: receiving protection, utilisation would become 95% (max 85%).
+    - 'gemeenten' has no own site that may run this request; other sites are considered.
+    - Chose eu-cloud, the cheapest option within the norm of 60 s: expected delay 2 s, switching toll 5 s, cost EUR 0.0003.
+
+4. Data that may never leave its own organisation.
+
+> uitvoering asks (bijzonder, interactief, classificeren): HTTP 200, lokaal uvo-rc1
+    - Excluded min-rc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded prov-dc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded gem-shared (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded onderzoek-ai (onderzoek): data class 'bijzonder' may not go to 'onderzoek' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'bijzonder' may not go to 'commercieel' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - Own site uvo-rc1: expected delay 1800 s exceeds the norm of 60 s, so other sites are considered.
+    - No other site can take the request without being overloaded: it waits at the own site.
+
+> gemeenten asks (bijzonder, interactief, chat): HTTP 403, geweigerd 
+    - Excluded min-rc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded uvo-rc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded prov-dc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded onderzoek-ai (onderzoek): data class 'bijzonder' may not go to 'onderzoek' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'bijzonder' may not go to 'commercieel' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - No site meets the hard rules (data class, provider acceptance, capacity): refused.
+OFFLINE DEMO · deterministic mock inference · synthetic organisations
+PASS scenario reports available to the dashboard
+PASS four loopback gateways
+PASS capacity discovery requires a peer identity
+PASS local-only mock completion
+PASS automatic peer mock completion
+PASS local-only payload refused at peer
+PASS offline gateway excluded
+PASS restarted gateway rediscovered
+PASS dashboard reads actual mock runtime
+PASS valid dashboard snapshot excludes request text and credentials
+PASS dashboard report metrics match verified input
+PASS separate signed trust ledger demo
+PASS separate hybrid receipts and checkpoint demo
+Signed trust and hybrid checks use temporary synthetic ledgers.
+SECURE MOCK · signed capacity, hybrid TLS and durable receipts
+PASS four hybrid runtime receipts and three checkpoint votes
+PASS dashboard reads hybrid mock runtime
+PASS dashboard reports the secure runtime's receipt and audit status
+PASS Chromium renders the secure runtime's reported status
+Hybrid mock dashboard http://127.0.0.1:65011/
+Preparing circuit bls12-381 n=8 (development setup, not a ceremony) ...
+  47717 constraints, artifacts ready in 4.5 s
+{
+  "expiry": {
+    "new_proof_possible": false,
+    "purge": {
+      "complete": true,
+      "purge_failed": 0,
+      "purge_pending": 0,
+      "purged": 13
+    },
+    "purge_receipt_complete": true,
+    "retained_records_after": 0
+  },
+  "inspection": {
+    "batch_totals_recomputed": {
+      "adjustment_credit": "0",
+      "adjustment_debit": "0",
+      "adjustments": "0",
+      "attempts": "6",
+      "billable": "5",
+      "cancelled": "0",
+      "charge": "7",
+      "completed": "5",
+      "failed": "0",
+      "gap_records": "0",
+      "input_tokens": "70",
+      "logical_jobs": "5",
+      "output_tokens": "63",
+      "partial": "0",
+      "policy_exceptions": "0",
+      "receipts": "5",
+      "rejected": "1",
+      "units_independently_measured": "0",
+      "units_mock_token_estimate": "27",
+      "units_provider_reported": "0",
+      "unknown_outcome": "0",
+      "unknown_usage_attempts": "1"
+    },
+    "charge_credits": 2,
+    "denied": {
+      "auditor_reads_content": 403,
+      "observer_reads_job": 403,
+      "other_organisation_auditor": 403,
+      "workload_client": 403
+    },
+    "destination": "uvo-rc1",
+    "evidence": "executor_hybrid_receipt",
+    "measurement_source": "mock_token_estimate",
+    "model": "nl-middel-32b",
+    "optional_content_retained_for": "synthetic_quality_review",
+    "outcome": "completed",
+    "policy_version": "0.2",
+    "receipt_verified": true,
+    "tariff_version": "audit-tariff-fictional-1",
+    "units_milli_rwu": 9
+  },
+  "pipeline": {
+    "proving": [
+      {
+        "epoch": 0,
+        "records": 6,
+        "round_trip_ms": 322.4754170514643,
+        "self_verify": 1.086,
+        "solve_and_prove": 319.464,
+        "witness_preparation": 1.4
+      },
+      {
+        "epoch": 1,
+        "records": 1,
+        "round_trip_ms": 307.4983339756727,
+        "self_verify": 1.067,
+        "solve_and_prove": 304.947,
+        "witness_preparation": 1.117
+      }
+    ],
+    "registered_events": 7
+  },
+  "verified_after_expiry": {
+    "disclosed": [
+      "gemeenten"
+    ],
+    "height": 7,
+    "proofs_verified": 3,
+    "streams": {
+      "gemeenten": 2,
+      "ministerie": 1,
+      "provincie": 0,
+      "uitvoering": 0
+    }
+  },
+  "verified_before_expiry": {
+    "disclosed": [
+      "gemeenten"
+    ],
+    "height": 7,
+    "proofs_verified": 3,
+    "streams": {
+      "gemeenten": 2,
+      "ministerie": 1,
+      "provincie": 0,
+      "uitvoering": 0
+    }
+  }
+}
+
+Report written to <qualification-dir>/confidential-audit.json; genesis f37ff0f47f956051974a547e86090d82e214b1d3f054662e68afd869d6f38d6f
+Verified 7 certified blocks and 3 proofs; disclosed totals: gemeenten.
+Release qualification completed: /var/folders/5k/tcq0rss15y14cfcmtp2bqhm80000gn/T//onegov-qualification.0kQ3VP4i

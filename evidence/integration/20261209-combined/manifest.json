@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.0",
+  "source_revision": "33d2d891cf0ae5994b37c1b480a5bfe36418e090",
+  "documented_candidate": "56fb96109e3cf1d308ece825c5015a1b75926cba",
+  "qualification": {
+    "command": "bash tooling/scripts/qualify.sh",
+    "started_utc": "2026-12-09T15:14:52Z",
+    "exit_code": 0,
+    "duration_seconds": 335.4,
+    "environment": {
+      "os": "macOS",
+      "architecture": "arm64",
+      "python": "3.15.2",
+      "python_openssl": "3.5.10",
+      "openssl_cli": "3.6.4",
+      "go": "1.26.8",
+      "playwright": "1.65.3",
+      "chromium": "159.0.8154.6"
+    },
+    "python_tests": {
+      "passed": 460,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "trust_tests": {
+      "passed": 22
+    },
+    "scenario_mode_reports": 18,
+    "byte_identical_replay": true,
+    "audit_verification": {
+      "certified_blocks": 7,
+      "proofs": 3
+    },
+    "browser_checks": "passed",
+    "static_checks": "passed",
+    "go_modules": "verified",
+    "dependency_advisory_scan": "no known vulnerabilities found at run time",
+    "git_history_secret_scan": "no leaks found in 86 scanned commits"
+  },
+  "code_tree_ids": {
+    "tooling": "accf5df88134d5c592255db89368039567935249",
+    "submissions": "95b4a81b4bb2fd2dcb88e0da5213dd92248aa928",
+    "data": "248fa82ed2b07f1043b6afde06e7c5be469d5fd3",
+    "gateways": "16e1d3829b8f44548a4e5f7aaaf3dc5570393a3f",
+    ".github": "ad01fff2adffaf8022fc91e2ba7086d13f034816"
+  },
+  "ci": {
+    "gcp": {
+      "run_id": 48334139474,
+      "url": "https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48334139474",
+      "state_at_recording": "queued",
+      "reason": "Existing HELDprotocol Mythril job occupies the unchanged global one-runner cap; an older HELDprotocol job is also queued. No start time promised."
+    },
+    "hosted": {
+      "run_id": 48334152389,
+      "url": "https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48334152389",
+      "state_at_recording": "failure_before_execution",
+      "reason": "Account payments/spending limit; zero job steps ran."
+    }
+  },
+  "scope": {
+    "inference": "mock",
+    "organisations": "synthetic",
+    "retention_clock": "injected",
+    "trusted_setup": "development_single_party",
+    "independent_review": "separate internal agent source review; not external audit",
+    "production_qualification": false
+  },
+  "artifacts": {
+    "qualification.log": "77a0289d01c5766dfdeb438774cc21080f200ae5b635b5cc39278a7397bb8d58",
+    "scenario-comparison.json": "bc07f3fdba7726ae5b268a4b3156b34b1e2379e53dcecc6443690bf22bb7eb41"
+  },
+  "audit_genesis_hash": "f37ff0f47f956051974a547e86090d82e214b1d3f054662e68afd869d6f38d6f",
+  "retained_run_artifacts": {
+    "confidential-audit.json": {
+      "sha256": "daad22f7bfeacc9c3394280d443f212ec741746146db4132eb962e48b9ca16f5",
+      "bytes": 66733,
+      "committed": false,
+      "reason": "Full public verification export retained with raw local run artifacts; reproducible with the documented demo and verify commands."
+    }
+  }
+}
