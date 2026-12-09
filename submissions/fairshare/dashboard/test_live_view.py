@@ -378,8 +378,8 @@ def contract_checks():
         return re.findall(r'^  \["([a-z_]+)", "[^"]+"', table, re.M)
 
     facts, fields = labelled("FACTS"), labelled("FIELDS")
-    assert len(facts) == len(set(facts)) == 35 and set(facts) == live_view.FACT_KEYS, sorted(set(facts) ^ live_view.FACT_KEYS)
-    assert len(fields) == len(set(fields)) == 35 and set(fields) == live_view.FIELD_KEYS, sorted(set(fields) ^ live_view.FIELD_KEYS)
+    assert len(facts) == len(set(facts)) == 38 and set(facts) == live_view.FACT_KEYS, sorted(set(facts) ^ live_view.FACT_KEYS)
+    assert len(fields) == len(set(fields)) == 38 and set(fields) == live_view.FIELD_KEYS, sorted(set(fields) ^ live_view.FIELD_KEYS)
     assert STEP_IDS == ["intake", "routing", "reservation", "execution", "receipt", "settlement", "registration",
                         "proof", "finalized"]  # fmt: skip
     assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function", script)
@@ -449,7 +449,7 @@ def contract_checks():
     for shell in (portal_shell.header("/audit"), portal_shell.header("/audit", server.portal_configuration("fixture"))):
         assert "/demo" not in shell and "/verkenner" not in shell and '<p class="read-only">Alleen lezen</p>' in shell
     assert "<p>Hackathonprototype. Alleen lezen. Geen officiële overheidsdienst.</p>" in portal_shell.footer()
-    print("PASS contract: 35 fact and 35 field labels equal the server allowlists, a conforming answer is served "
+    print("PASS contract: 38 fact and 38 field labels equal the server allowlists, a conforming answer is served "
           "unchanged, planted keys are dropped at every level, page shells are script-free and not labelled "
           "read-only", flush=True)  # fmt: skip
 

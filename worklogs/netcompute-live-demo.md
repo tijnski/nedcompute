@@ -44,7 +44,7 @@ Not changed and left to their owners: `docs/integration/STATUS.md`, `CURRENT_ARC
 3. The quorum log can halt on a partially prepared block (review item H6 of the audit profile). The live profile inherits it on both ledgers. A restart of the launcher starts new ledgers.
 4. Validator votes and ledger transactions are Ed25519 only on the `hackathon/netcompute-demo` branch. The stacked branch `hackathon/netcompute-pq-votes` makes both hybrid as a genesis option and turns it on for the live profile.
 5. GreenPT is not on the live job path. No paid inference was started for this work.
-6. The request named an "on-chain encrypted blob ledger with 30-day retention". This branch does not add one. The confidential-audit design keeps expiring data off the ledger on purpose, because a ledger cannot delete. A consensus-level variant would have to keep only a commitment on the ledger and hold the encrypted blobs as prunable sidecars at the validators.
+6. The request named an "on-chain encrypted blob ledger with 30-day retention". The `hackathon/netcompute-demo` branch does not add one. The stacked branch `hackathon/netcompute-blob-ledger` adds it as a genesis option in the form the constraint allows: the ledger commits to digest, fixed size and expiry; the validators hold the ciphertext as a sidecar they delete at the expiry; the key stays in the organisation's vault. See `submissions/fairshare/zk-audit/BLOB_LEDGER.md`.
 
 ## Observed results
 

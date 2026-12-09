@@ -358,6 +358,14 @@ class Validator:
         require(row is not None, "sidecar_unavailable_or_expired")
         return bytes(row[0])
 
+    def holds(self, digest):
+        """True while this validator holds the unexpired sidecar. Does not return it."""
+        row = self.db.execute(
+            "SELECT 1 FROM sidecars WHERE digest=? AND expires_ms>? AND data IS NOT NULL",
+            (digest if type(digest) is str else "", clock_ms()),
+        ).fetchone()
+        return row is not None
+
     def sidecar_status(self):
         """Counts only: what this validator holds and what it knows of but lacks."""
         self.prune()
@@ -482,7 +490,7 @@ def worker(connection, db_path, world, genesis, name, private_key, pq_seed=None)
             MLDSA65PrivateKey.from_seed_bytes(pq_seed) if pq_seed is not None else None,
         )
         operations = ("head", "history", "pending", "propose", "prepare", "commit", "state", "resource_usage",
-                      "sidecar", "sidecar_status", "store_sidecar")  # fmt: skip
+                      "sidecar", "sidecar_status", "store_sidecar", "holds")  # fmt: skip
         with connection:
             while True:
                 method, args = connection.recv()

@@ -12,7 +12,7 @@ import time
 import pytest
 from confidential_audit_support import toolchain
 
-from inferentienet.confidential_audit import deploy
+from inferentienet.confidential_audit import deploy, replica
 from inferentienet.httpjson import request_json
 from inferentienet.netcompute import session as live
 from inferentienet.onchain_market.demo import MESSAGE
@@ -26,13 +26,14 @@ FACTS = set(
     "estimated_delay_ms reason reference escrow_credits unit_price skipped_reason execution_mode "
     "measurement_source input_tokens output_tokens units_milli_rwu receipt_profile receipt_verified "
     "matches_market_settlement cost_credits refund_credits provider record_encrypted retention_hours "
-    "outcome charge_credits charge_matches_market circuit proof_ms proof_bytes epoch gap validators".split()
+    "outcome charge_credits charge_matches_market circuit proof_ms proof_bytes epoch gap validators "
+    "replica_validators replica_bytes replica_expires_hours".split()
 )
 FIELDS = set(
     "stream epoch revision root policy verification circuit proof_bytes new_acc batch_commitment gap "
     "attestation_bytes job class tier task input output max_price site capacity price units "
     "input_tokens output_tokens source native_receipt attempt id limit proposal action subject "
-    "events attempts".split()
+    "events attempts digest size expires".split()
 )
 
 
@@ -114,11 +115,11 @@ def test_open_class_job_is_reserved_executed_settled_and_proven_as_one_job(sessi
     assert step["registration"]["facts"]["charge_matches_market"] == "true"
     assert step["registration"]["facts"]["retention_hours"] == "720"
     assert step["proof"]["facts"]["proof_bytes"] == "244"
-    assert step["finalized"]["facts"] == {
-        "epoch": step["finalized"]["facts"]["epoch"],
-        "gap": "0",
-        "validators": "4",
-    }
+    final = step["finalized"]["facts"]
+    assert final["gap"] == "0" and final["validators"] == "4"
+    # The interval's private records are replicated, encrypted, at all four validators.
+    assert final["replica_validators"] == "4" and final["replica_bytes"] == str(replica.blob_size(8))
+    assert 700 <= int(final["replica_expires_hours"]) <= 720
 
     # The market ledger states the same job, cost and receipt, independently of the timeline.
     market = raw(session, "market")
@@ -151,6 +152,20 @@ def test_open_class_job_is_reserved_executed_settled_and_proven_as_one_job(sessi
     public = json.dumps(chain)
     assert reference not in public and settled["payload"]["native_receipt"] not in public
     assert reference in json.dumps(market)
+
+    # The replica: a commitment on the audit ledger, ciphertext at the validators, the key in the vault.
+    epoch = int(final["epoch"])
+    (commitment,) = [
+        tx["payload"]
+        for record in chain
+        for tx in record["block"]["transactions"]
+        if tx["kind"] == "blob" and tx["payload"]["stream"] == "gemeenten" and tx["payload"]["epoch"] == epoch
+    ]
+    assert set(commitment) == {"stream", "epoch", "digest", "size", "expires_ms"}
+    with session.audit_client.lock:
+        blob = session.audit_chain.call("provincie", "sidecar", commitment["digest"])
+    assert len(blob) == replica.blob_size(8) and reference.encode() not in blob
+    assert reference in [record["attempt"] for _, record, _ in audit.pipeline.recover(epoch)]
 
 
 def test_sealed_class_job_is_proven_without_any_per_job_ledger_entry(session):
@@ -320,7 +335,18 @@ def test_state_and_explorer_show_the_ledgers_and_nothing_private(session):
         chain["id"]: {tx["kind"] for block in chain["blocks"] for tx in block["transactions"]}
         for chain in explorer["chains"]
     }
-    assert {"bid", "dispatch", "settle"} <= kinds["market"] and {"source", "batch"} <= kinds["audit"]
+    assert {"bid", "dispatch", "settle"} <= kinds["market"] and {"source", "batch", "blob"} <= kinds["audit"]
+    replicas = [
+        tx["fields"]
+        for block in explorer["chains"][1]["blocks"]
+        for tx in block["transactions"]
+        if tx["kind"] == "blob"
+    ]
+    assert all(set(fields) == {"stream", "epoch", "digest", "size", "expires"} for fields in replicas)
+    assert all(
+        fields["size"] == str(replica.blob_size(8)) and fields["expires"].endswith("Z") for fields in replicas
+    )
+    assert all(type(row["replicated_intervals"]) is int for row in state["audit"]["streams"])
     audit_fields = {
         key
         for block in explorer["chains"][1]["blocks"]

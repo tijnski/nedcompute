@@ -25,7 +25,8 @@ const PROOF_STATUS = {verified: ["Bewijs geverifieerd", "good"], pending: ["Bewi
 const EXECUTION = {secure_loopback_mock: "gesimuleerde inferentie op deze machine"};
 const SETUP = {"dev-local-single-party": "lokale ontwikkelsetup van één partij"};
 const TX_KINDS = {bid: "Bod/reservering", dispatch: "Vrijgave voor uitvoering", settle: "Verrekening", offer: "Capaciteitsaanbod",
-  delegate: "Delegatie", source: "Bronattestatie", batch: "Batchbewijs", disclose: "Vrijgave totalen", govern: "Bestuursbesluit"};
+  delegate: "Delegatie", source: "Bronattestatie", batch: "Batchbewijs", disclose: "Vrijgave totalen", govern: "Bestuursbesluit",
+  blob: "Versleutelde kopie (alleen commitment)"};
 const SUBMIT_ERRORS = {
   queue_full: "De wachtrij is vol. Wacht tot een lopende opdracht klaar is en probeer het dan opnieuw.",
   not_accepting: "Het netwerk neemt op dit moment geen nieuwe opdrachten aan.",
@@ -95,6 +96,9 @@ const FACTS = [
   ["epoch", "Epoch"],
   ["gap", "Broninterval onvolledig", "code"],
   ["validators", "Validatoren"],
+  ["replica_validators", "Versleutelde kopie bij validatoren"],
+  ["replica_bytes", "Grootte van de kopie (bytes)"],
+  ["replica_expires_hours", "Kopie verloopt na (uur)"],
 ];
 const FIELDS = [
   ["stream", "Organisatie (stroom)"],
@@ -132,6 +136,9 @@ const FIELDS = [
   ["subject", "Onderwerp"],
   ["events", "Gebeurtenissen"],
   ["attempts", "Pogingen"],
+  ["digest", "Digest van de versleutelde kopie"],
+  ["size", "Grootte (bytes)"],
+  ["expires", "Verloopt op (UTC)"],
 ];
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -405,7 +412,8 @@ function demo() {
           : `totalen vrijgegeven (${shown(stream.disclosed_attempts)} pogingen)`;
         return add(el("li"), el("strong", shown(stream.organisation)), add(el("span"), tag(proof?.[0] ?? UNKNOWN, proof?.[1])),
           el("span", `${totals} · afgeronde epochs: ${shown(stream.epochs_finalized)}`
-            + (count(stream.incomplete_intervals) && stream.incomplete_intervals > 0 ? ` · onvolledige bronintervallen: ${stream.incomplete_intervals}` : "")));
+            + (count(stream.incomplete_intervals) && stream.incomplete_intervals > 0 ? ` · onvolledige bronintervallen: ${stream.incomplete_intervals}` : "")
+            + (count(stream.replicated_intervals) ? ` · versleutelde kopieën bij validatoren: ${stream.replicated_intervals}` : "")));
       });
       return [items.length ? add(el("ul", null, "decision-list"), ...items) : el("p", "Nog geen organisaties met een bewijsstroom.", "sub"),
         add(el("p", null, "sub"), "Circuit: ", code(shown(audit.circuit)))];

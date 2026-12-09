@@ -81,10 +81,9 @@ class LedgerClient:
         with self.lock:
             for name in self.network.nodes:
                 try:
-                    self.network.call(name, "sidecar", digest)
+                    held += bool(self.network.call(name, "holds", digest))
                 except MarketRejected:
                     continue
-                held += 1
         return held
 
 

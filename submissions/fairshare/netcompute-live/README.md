@@ -58,7 +58,7 @@ What each ledger holds differs on purpose, and the explorer shows it:
 | | Market ledger (`onegov-market/v1`) | Audit ledger (`onegov-audit/v1`) |
 |---|---|---|
 | Per job | Job reference, class, tier, task, token estimates, site, units, cost, receipt digest | Nothing |
-| Per organisation and interval | – | Blinded source commitment with the registrar's hybrid attestation, hiding commitments to batch and running totals, one gap bit, the proof |
+| Per organisation and interval | – | Blinded source commitment with the registrar's hybrid attestation, hiding commitments to batch and running totals, one gap bit, the proof; the digest, fixed size and expiry of the encrypted replica |
 | Aggregates | Balances | Cumulative totals, only after a disclosure that meets the cohort rule (five attempts by default) |
 
 The step timeline on the demo page is the submitter's own view, kept in memory by the launcher. It is not on any ledger. The organisation's auditor can inspect the same attempt through the existing organisation-scoped audit API while the private record exists.
@@ -70,7 +70,7 @@ The step timeline on the demo page is the submitter's own view, kept in memory b
 - **One sequencer, no view change.** Both ledgers are the existing simplified quorum log: four local validator processes, three signatures needed, a single sequencer.
 - **Signatures are hybrid; the proofs are not.** In this profile every validator vote and every transaction on both ledgers carries an Ed25519 and an ML-DSA-65 signature, as the gateway receipts, the registrar's attestations and the gateway transport already did. Neither ledger accepts a classical signature. The Groth16 proofs rest on pairing assumptions and are not post-quantum. See the [ledger signature option](../onchain-market/README.md#hybrid-signatures-on-the-ledger-opt-in).
 - **No external provider on the job path.** GreenPT stays out of the live path; its bounded smoke test remains [recorded evidence](../runtime/evidence). No paid inference is started.
-- **The private record stays off the ledger.** The encrypted record lives in the organisation's vault and is deleted after at most 30 days; the ledger keeps commitments and proofs. A ledger cannot delete, so nothing that must expire is written to it.
+- **The private record stays off the ledger.** The encrypted record lives in the organisation's vault and is deleted after at most 30 days; the ledger keeps commitments and proofs. A ledger cannot delete, so nothing that must expire is written to it. In this profile the audit ledger additionally commits to an encrypted, fixed-size replica of each finalized interval's records, which the four validators hold as a sidecar and delete at its expiry; the last step of a job shows how many validators hold it. The validators have ciphertext only, and each replica takes about half a megabyte per validator with the 64-row circuit. See the [blob ledger](../zk-audit/BLOB_LEDGER.md).
 - The one writable endpoint accepts a request only from the portal's own loopback origin, with four fixed choices. The session holds at most eight queued jobs and five hundred in total.
 
 ## Interface

@@ -38,11 +38,13 @@ FACT_KEYS = frozenset("""
     reason reference escrow_credits unit_price skipped_reason execution_mode measurement_source input_tokens
     output_tokens units_milli_rwu receipt_profile receipt_verified matches_market_settlement cost_credits
     refund_credits provider record_encrypted retention_hours outcome charge_credits charge_matches_market
-    circuit proof_ms proof_bytes epoch gap validators""".split())
+    circuit proof_ms proof_bytes epoch gap validators replica_validators replica_bytes
+    replica_expires_hours""".split())
 FIELD_KEYS = frozenset("""
     stream epoch revision root policy verification circuit proof_bytes new_acc batch_commitment gap
     attestation_bytes job class tier task input output max_price site capacity price units input_tokens
-    output_tokens source native_receipt attempt id limit proposal action subject events attempts""".split())
+    output_tokens source native_receipt attempt id limit proposal action subject events attempts digest size
+    expires""".split())
 
 VALUE = "value"  # text, safe integer, boolean or null
 NAMED = "named"  # object keyed by organisation name, with scalar values
@@ -56,7 +58,7 @@ STATE = {
     "chains": {"market": _LEDGER, "audit": _LEDGER},
     "audit": {"circuit": VALUE, "min_cohort": VALUE, "streams": [
         {"organisation": VALUE, "epochs_finalized": VALUE, "incomplete_intervals": VALUE, "proof_status": VALUE,
-         "disclosed_attempts": VALUE}, 16]},
+         "disclosed_attempts": VALUE, "replicated_intervals": VALUE}, 16]},
     "jobs": [_JOB, 20],
 }  # fmt: skip
 JOB = {

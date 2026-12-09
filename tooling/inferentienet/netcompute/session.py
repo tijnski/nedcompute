@@ -31,6 +31,7 @@ import time
 import uuid
 from collections import deque
 from contextlib import ExitStack
+from datetime import UTC, datetime
 
 from ..confidential_audit import deploy, prover, records
 from ..confidential_audit import fieldhash as fh
@@ -73,6 +74,7 @@ MAX_JOBS = 500
 BLOCKS = 30
 PROMPT_NOTE = f"{len(market_demo.MESSAGE)} tekens; de tekst staat op de server en wordt hier niet getoond."
 AUDIT_DEADLINE_S = 120
+REPLICA_WAIT_S = 5
 # The market ledger keeps every job in its canonical state, which is capped at 64 KiB.
 MARKET_STATE_BUDGET = 63_000
 MARKET_FIELDS = (
@@ -112,6 +114,8 @@ AUDIT_FIELDS = (
     "proposal",
     "action",
     "subject",
+    "digest",
+    "size",
 )
 
 
@@ -132,7 +136,7 @@ class Job:
             name: {"id": name, "status": "pending", "at_ms": None, "facts": {}, "ledger": None}
             for name in STEPS
         }
-        self.attempt = self.market = self.seq = None
+        self.attempt = self.market = self.seq = self.proved_at = None
         self.refused = False
         self.deadline = time.monotonic() + AUDIT_DEADLINE_S
         self.lock = threading.Lock()
@@ -249,8 +253,10 @@ class LiveSession:
         market_genesis, self.market_keys, market_validators = market_demo.provision(
             self.world, None, receipt_keys, sealed_classes=SEALED_CLASSES
         )
+        # The audit ledger also commits to one encrypted, expiring replica per finalized interval,
+        # which the validators hold as a sidecar.
         audit_genesis, audit_keys, audit_validators, signers = deploy.provision(
-            self.world, [self.manifest], curve=self.curve
+            self.world, [self.manifest], curve=self.curve, blob_ledger=deploy.blob_ledger(self.manifest)
         )
         # Every validator vote and every transaction on both ledgers carries an Ed25519 and an
         # ML-DSA-65 signature. Neither ledger accepts a classical one.
@@ -391,6 +397,7 @@ class LiveSession:
                         if stream["epoch"]
                         else "none",
                         "disclosed_attempts": disclosure["totals"][fh.T["attempts"]] if disclosure else None,
+                        "replicated_intervals": stream.get("blobs"),
                     }
                 )
             with self.lock:
@@ -678,6 +685,9 @@ class LiveSession:
             return True
         key = (job.organisation, interval["epoch"]) if interval else None
         if interval is not None and interval["state"] == FINAL and key in self.batches:
+            replica = self._replica(audit, interval["epoch"], job)
+            if replica is None and not late:
+                return False
             height, size = self.batches[key]
             timing = next((t for t in audit.pipeline.timings if t["epoch"] == interval["epoch"]), None)
             job.step(
@@ -696,6 +706,7 @@ class LiveSession:
                     "epoch": interval["epoch"],
                     "gap": interval["gap"],
                     "validators": len(self.audit_chain.genesis["validators"]),
+                    **(replica or {}),
                 },
                 {"chain": "audit", "height": height, "kind": "batch"},
             )
@@ -704,6 +715,29 @@ class LiveSession:
         if late:
             job.stop("proof", "failed", "proof_timeout", "failed")
         return late
+
+    @staticmethod
+    def _replica(audit, epoch, job):
+        """Facts about the encrypted replica of a job's interval at the validators.
+
+        ``None`` while the pipeline is still placing it, for at most a few seconds: a replica
+        never holds a job back. An empty result means this interval has no replica.
+        """
+        if audit.pipeline.blob_rule is None:
+            return {}
+        if job.proved_at is None:
+            job.proved_at = time.monotonic()
+        status = audit.pipeline.replica_status(epoch)
+        if status is None or status["state"] == "sealed":
+            return None if time.monotonic() - job.proved_at < REPLICA_WAIT_S else {}
+        if status["state"] != "replicated":
+            return {"replica_validators": 0}
+        remaining = max(0, status["expires_ms"] - clock_ms())
+        return {
+            "replica_validators": status["validators_holding"],
+            "replica_bytes": status["size"],
+            "replica_expires_hours": remaining // 3_600_000,
+        }
 
     @staticmethod
     def _receipt_digest(audit, attempt):
@@ -812,6 +846,9 @@ def block_view(record, allowed):
             fields["proof_bytes"] = str(len(base64.b64decode(payload["proof"])))
         if type(payload.get("attestation")) is str:
             fields["attestation_bytes"] = str(len(payload["attestation"]))
+        if type(payload.get("expires_ms")) is int:
+            expires = datetime.fromtimestamp(payload["expires_ms"] / 1000, UTC)
+            fields["expires"] = expires.strftime("%Y-%m-%dT%H:%M:%SZ")
         opening = payload.get("opening")
         if type(opening) is dict:
             fields["events"] = text(opening.get("next_seq"))
