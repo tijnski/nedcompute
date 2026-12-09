@@ -54,4 +54,27 @@ Mock inference with token estimates; no provider-reported or measured usage was 
 
 ## Observed results
 
-See the end of this file for the commands run on the final commit and what they returned.
+All on 9 December 2026, MacBook Pro M3 Pro (arm64), macOS 26.6.2, Python 3.15.2, Go 1.26.8, Google Chrome for the browser checks. The commit that follows `7ada905` on this branch changes only this record and two README lines.
+
+`tooling/scripts/qualify.sh`, run from a clean detached worktree of `7ada905e546a5430c7cf05400dc34ee6e250bc1e`, exit status 0:
+
+| Stage | Observed |
+|---|---|
+| Ruff on `tooling`, curated checks on `submissions/fairshare` | All checks passed, twice |
+| Go module: `gofmt`, `go vet`, `go mod verify` | Clean; all modules verified |
+| Gitleaks over the history reachable from the commit | 80 commits scanned, no leaks found |
+| `pip-audit` on the installed pins | No known vulnerabilities found |
+| Tooling, performance, red-team and secure-runtime tests | 457 passed, 0 skipped (353 existing, 104 new) |
+| Distributed trust tests | 22 passed |
+| Scenario evaluation, twice | All comparison scores and evaluation artifacts reproduced byte for byte |
+| Chromium: dashboard contract, government UI with axe, security evidence, **audit view with axe**, evaluation view | All passed |
+| Existing canonical demo and CLI smoke checks | Passed |
+| `inferentienet.confidential_audit.demo --rows 8` and `--verify` | "Verified 7 certified blocks and 3 proofs; disclosed totals: gemeenten." |
+
+The Go soundness and agreement tests run inside that pytest run (`test_go_circuit_soundness_suite_passes`) and were also run directly: `go test ./...` in `submissions/fairshare/zk-audit` passed for `circuit` and `record`.
+
+Earlier full runs of the same script passed on `cd4ef4b` (449 tests) before the independent review, whose fixes and regression tests account for the difference.
+
+Measurements are in [BENCHMARK.md](../submissions/fairshare/zk-audit/BENCHMARK.md), with raw output under `submissions/fairshare/zk-audit/bench/measured/`. They were taken on earlier commits of this branch; the circuit has not changed since.
+
+Not run: the hosted `validate` workflow and the Google Cloud workflow. Neither installs Go, and the cloud workflow only triggers on `hackathon/integration`, which this work does not push to.

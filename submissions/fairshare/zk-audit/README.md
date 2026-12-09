@@ -20,7 +20,7 @@ export PYTHONPATH="$PWD/tooling:$PWD"
   --verify /tmp/onegov-audit.json --genesis "$TRUSTED_AUDIT_GENESIS"
 ```
 
-The first command builds the prover, runs the labelled development setup for the 64-row circuit (about 12 s), and executes the whole path. It prints the genesis hash; for a local self-check use that as `TRUSTED_AUDIT_GENESIS`. An external verifier needs the hash from an independently trusted channel. Add `--rows 8` for a faster run, `--artifacts DIR` to reuse setup artifacts, and `--dashboard` to keep the local **Audit & privacy** page open.
+The first command builds the prover, runs the labelled development setup for the 64-row circuit (about 12 s), and executes the whole path. It prints the genesis hash; for a local self-check use that as `TRUSTED_AUDIT_GENESIS`. An external verifier needs the hash from an independently trusted channel. Add `--rows 8` for a faster run, `--artifacts DIR` to reuse setup artifacts, and `--dashboard` to keep the local **Audit & privacy** page open. The exported report holds public material only. What the auditor saw during the run is written to standard error, or to a file with `--transcript`.
 
 The verify command needs only the exported report and the prover binary. It replays the certified chain, checks every validator certificate and state root, re-verifies every proof during ledger replay and again as a standalone envelope, and recomputes the public summary.
 
@@ -69,6 +69,7 @@ Integration hooks in existing code are small and explicit: the audit sink calls 
 |---|---|
 | Gateway job → native receipt → encrypted record → registration → real proof → ledger verification → auditor lookup | Implemented and mock-tested end to end |
 | Idempotent delivery and proof submission; retries stay accountable | Tested |
+| Verification-key governance: three organisations register a new setup, retire the old key, historical evidence stays verifiable | Tested, with a second development setup standing in for a ceremony |
 | Rejection of unauthorized source, altered totals, wrong policy, invalid signature, wrong network, ungoverned key, malformed proof and inputs | Tested |
 | Padding, ranges, rounding, ordering, coverage, tariff binding in the circuit | Tested on both curves (Go) |
 | Expiry, earlier erasure, zero content retention, abandoned work, proof backlog, crash recovery, partial purge failure, restore | Tested with an injected clock and fault injection |
