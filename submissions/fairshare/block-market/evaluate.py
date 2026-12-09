@@ -4,7 +4,7 @@ import argparse
 import hashlib
 import json
 import subprocess
-from collections import Counter
+from collections import Counter, defaultdict, deque
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,10 +58,16 @@ def stamp(ms):
 
 
 def demand(world, rows, scenario):
-    source = list(probes(world, rows, 42))
+    by_group = defaultdict(deque)
+    for probe in probes(world, rows, 42):
+        by_group[(probe.org, probe.tier)].append(probe)
+    source = []
+    while len(source) < REQUEST_LIMIT and any(by_group.values()):
+        for group in sorted(by_group):
+            if by_group[group] and len(source) < REQUEST_LIMIT:
+                source.append(by_group[group].popleft())
     sample = []
-    for index in range(min(REQUEST_LIMIT, len(source))):
-        request = source[index]
+    for index, request in enumerate(source):
         arrival = (index // 5) * 500
         tier = request.tier
         if scenario == "sustained-urgent":
@@ -394,6 +400,10 @@ def run():
         path = catalog.DATA_DIR / scenario["demand"]
         rows, outages = apply_overlays(catalog.read_demand(path), scenario["overlays"])
         offered = demand(world, rows, name)
+        if name == "employee-budget-exhausted" and not any(
+            row["origin_org"] == "ministerie" for _, row, _, _ in offered
+        ):
+            raise RuntimeError("exhausted-budget profile absent from sample")
         offers = {}
         for site_id in SITES:
             rate = world.network.sites[site_id].rate(42 / 4, outages.get(site_id, ()))
