@@ -1,0 +1,157 @@
+"""GreenPT tests use only a transport double; no paid or live calls."""
+
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+import yaml
+
+from inferentienet.providers import BackendRequest, GreenPTBackend, MockBackend
+from inferentienet.providers.backends import DEMO_MESSAGES, EU_BASE, PINNED_MODEL
+from inferentienet.providers.config import claim_allocation, load_config
+
+
+class Transport:
+    def __init__(self, status=200, usage=True, model=PINNED_MODEL, error=None, price=0.5):
+        self.status, self.usage, self.model, self.error, self.price = status, usage, model, error, price
+        self.calls = []
+
+    def __call__(self, url, key, payload, timeout):
+        assert key == "test-key-not-real"
+        self.calls.append((url, payload))
+        if url.endswith("/models"):
+            return 200, {"data": [{"id": self.model}]}
+        if url.endswith("/pricing/gemma4"):
+            return 200, {
+                "id": PINNED_MODEL,
+                "type": "LLM",
+                "contextWindowTokens": 256000,
+                "maxOutputTokens": 32000,
+                "pricing": {"promptToken": self.price, "completionToken": 1.5},
+            }
+        assert url == EU_BASE + "/chat/completions"
+        if self.error:
+            raise self.error
+        return self.status, {
+            "id": "test-provider-id",
+            "model": PINNED_MODEL,
+            "choices": [{"message": {"content": "synthetic answer"}}],
+            **({"usage": {"prompt_tokens": 16, "completion_tokens": 4}} if self.usage else {}),
+        }
+
+
+def backend(transport, **overrides):
+    cfg = dict(
+        key="test-key-not-real",
+        model_id=PINNED_MODEL,
+        input_eur_per_million="0.5",
+        output_eur_per_million="1.5",
+        tariff_version="test-tariff",
+        transport=transport,
+    )
+    cfg.update(overrides)
+    return GreenPTBackend(**cfg)
+
+
+def request(aid="a", messages=None):
+    return BackendRequest(
+        "r", aid, "gemeenten", "greenpt-eu", PINNED_MODEL, DEMO_MESSAGES if messages is None else messages, 64
+    )
+
+
+@pytest.mark.parametrize(
+    "cfg",
+    [
+        {"key": ""},
+        {"base_url": "https://api.us.greenpt.ai/v1"},
+        {"model_id": "auto"},
+        {"input_eur_per_million": "0"},
+        {"tariff_version": ""},
+    ],
+)
+def test_invalid_config(cfg):
+    t = Transport()
+    with pytest.raises(ValueError):
+        backend(t, **cfg)
+    assert t.calls == []
+
+
+def test_model_and_pricing_discovery():
+    for t in (Transport(model="wrong"), Transport(price=0.6)):
+        with pytest.raises(ValueError):
+            backend(t)
+        assert not any("/chat/completions" in url for url, _ in t.calls)
+
+
+def test_reported_usage_is_not_estimate_or_invoice():
+    t = Transport()
+    b = backend(t)
+    q = request()
+    r = b.generate(q, 1)
+    assert (r.state, r.execution_mode, r.usage_source, r.input_tokens_actual, r.output_tokens_actual) == (
+        "completed",
+        "live",
+        "provider_reported",
+        16,
+        4,
+    )
+    assert r.cost_eur is None and r.tariff_version == "test-tariff"
+    assert b.reconcile_cost(q, r) == Decimal("0.000014")
+    assert b.reserve_cost(q) > b.reconcile_cost(q, r)
+    assert t.calls[-1][1]["max_tokens"] == 64
+    assert t.calls[-1][1]["stream"] is False
+
+
+def test_missing_usage_remains_unknown():
+    b = backend(Transport(usage=False))
+    q = request()
+    r = b.generate(q, 1)
+    assert r.state == "completed" and r.usage_source == "unavailable"
+    assert r.input_tokens_actual is None and r.output_tokens_actual is None and r.cost_eur is None
+    assert b.reconcile_cost(q, r) == b.reserve_cost(q)
+
+
+@pytest.mark.parametrize(
+    "status,state",
+    [(400, "failed"), (401, "failed"), (402, "failed"), (429, "unknown"), (503, "unknown"), (302, "unknown")],
+)
+def test_provider_status_no_retry(status, state):
+    t = Transport(status=status)
+    r = backend(t).generate(request(), 1)
+    assert r.state == state and r.http_status == status
+    assert sum(payload is not None for _, payload in t.calls) == 1
+
+
+def test_timeout_never_retries():
+    t = Transport(error=TimeoutError())
+    r = backend(t).generate(request(), 1)
+    assert r.state == "unknown" and r.reason_code == "outcome_unknown"
+    assert len(t.calls) == 3
+
+
+def test_mock_and_live_policy_never_switch():
+    t = Transport()
+    b = backend(t)
+    q = request(messages=[{"role": "user", "content": "not the fixed demo"}])
+    assert b.generate(q, 1).state == "failed" and len(t.calls) == 2
+    r = MockBackend().generate(q, 1)
+    assert r.execution_mode == "mock" and r.input_tokens_actual is None
+
+
+def test_allocation_cannot_be_reused(tmp_path):
+    state = tmp_path / "state"
+    claim_allocation(str(state), "demo", "gemeenten")
+    with pytest.raises(ValueError, match="restart blocked"):
+        claim_allocation(str(state), "demo", "gemeenten")
+    claim_allocation(str(state), "demo", "ministerie")
+
+
+def test_account_sum_and_defaults(tmp_path):
+    path = Path(__file__).resolve().parents[2] / "data/providers.yaml"
+    cfg, budgets = load_config(path)
+    assert sum(budgets.values()) == 0
+    cfg["org_budgets_eur"]["gemeenten"] = "1"
+    path = tmp_path / "invalid.yaml"
+    path.write_text(yaml.safe_dump(cfg))
+    with pytest.raises(ValueError, match="exceed"):
+        load_config(path)
