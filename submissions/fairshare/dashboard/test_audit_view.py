@@ -24,7 +24,7 @@ import server
 
 CIRCUIT = "usage-batch-v1.bls12-381.groth16.n64.t64"
 BIG = "123456789012345678901234567890"  # far above 2**53: has to arrive as the same text
-ACCEPTING = "Nieuwe vertrouwelijke opdrachten worden geaccepteerd"
+ACCEPTING = "Nieuwe vertrouwelijke opdrachten konden worden geaccepteerd"
 
 
 def totals(**changes):
@@ -233,10 +233,13 @@ audit_view.validate(FIXTURE)
 shown = [name for _, rows in audit_view.DISCLOSED for _, name, _ in rows]
 assert len(audit_view.TOTALS) == 22 and set(audit_view.TOTALS) == set(totals()) and sorted(shown) == sorted(audit_view.TOTALS)
 html = audit_view.page(FIXTURE).decode("utf-8")
-assert html.startswith("<!doctype html>\n<html lang=\"nl\">") and "<title>Audit &amp; privacy | OneGov</title>" in html
+assert html.startswith("<!doctype html>\n<html lang=\"nl\">") and "<title>Audit &amp; privacy | NetCompute</title>" in html
 assert "<h1>Audit &amp; privacy</h1>" in html and BIG in html
 assert not re.search(r"<script|<style|<img|<iframe|\sstyle=|\son[a-z]+=", html), "no inline script, style or handler"
-assert set(re.findall(r'(?:href|src)="([^"]*)"', html)) == {"/favicon.svg", "/style.css", "#main", "/", "/api/audit/v1"}
+assert set(re.findall(r'(?:href|src)="([^"]*)"', html)) == {
+    "/favicon.svg", "/style.css", "#main", "/", "/organisaties", "/capaciteit",
+    "/routering", "/verrekening", "/veiligheid", "/over", "/audit", "/api/audit/v1",
+}
 assert all(refused(value) for value in (None, [], "audit", 5, {}))
 for name, change in {**PLANTED, **REFUSED}.items():
     assert refused(variant(change)), name
@@ -273,7 +276,7 @@ with sync_playwright() as pw:
     with viewer(audit=FIXTURE) as base:
         bodies = browse(page, base + "/audit")
         assert set(bodies) - {"/favicon.svg"} == {"/audit", "/style.css"}, sorted(bodies)
-        expect(page).to_have_title("Audit & privacy | OneGov")
+        expect(page).to_have_title("Audit & privacy | NetCompute")
         expect(page.locator("html")).to_have_attribute("lang", "nl")
         expect(page.get_by_role("banner")).to_have_count(1)
         expect(page.get_by_role("main")).to_have_count(1)
@@ -407,7 +410,7 @@ with sync_playwright() as pw:
 
     # ── Retention: deletion confirmed, not confirmed, deadline missed, expired, intake refused ──
     unconfirmed = "Verwijdering nog niet bevestigd"
-    refusing = "Nieuwe vertrouwelijke opdrachten worden geweigerd (proof_backlog_exceeded)"
+    refusing = "Nieuwe vertrouwelijke opdrachten werden geweigerd (proof_backlog_exceeded)"
     cases = [
         ("purge pending", lambda r: r["vault"].update(purge_pending=2), [unconfirmed, ACCEPTING], 0),
         ("purge failed", lambda r: r["vault"].update(purge_failed=1), [unconfirmed, ACCEPTING], 0),
@@ -483,7 +486,17 @@ with sync_playwright() as pw:
         for path in ("/audit", "/api/audit/v1"):
             status, _, body = get(base + path)
             assert status == 404 and json.loads(body) == {"error": "Niet beschikbaar"}, path
-        assert get(base + "/")[0] == 200 and get(base + "/api/config")[2] == b'{"source": "fixture"}'
+        assert get(base + "/")[0] == 200
+        config = json.loads(get(base + "/api/config")[2])
+        assert config["source"] == "fixture" and config["profile"] == "federation"
+        assert set(config["capabilities"]) == {"market", "audit"}
+        for name, capability in config["capabilities"].items():
+            assert capability == {
+                "available": False, "status": "not_configured",
+                "page": "/markt" if name == "market" else "/audit", "endpoint": f"/api/{name}/v1",
+                "data_mode": "recorded_demo", "as_of_ms": None, "execution": None,
+                **({"retention_clock": None} if name == "audit" else {}),
+            }
     print("PASS without an audit summary /audit and /api/audit/v1 return the existing 404", flush=True)
 
     # ── axe-core, desktop and narrow, including every warning state at once ────────────────

@@ -302,10 +302,22 @@ def test_entire_demo(tmp_path):
                 assert status == 200 and summary["issued"] == 100_000
                 assert len(summary["validators"]) == 4 and len(summary["jobs"]) == 3
                 assert "account" not in repr(summary) and MESSAGE not in repr(summary)
+                config_status, config, _ = request_json(base + "/api/config")
+                assert config_status == 200
+                assert config["source"] == "runtime" and config["profile"] == "market"
+                assert config["capabilities"]["market"] == {
+                    "available": True, "status": "available", "page": "/markt", "endpoint": "/api/market/v1",
+                    "data_mode": "recorded_demo", "as_of_ms": summary["as_of_ms"],
+                    "execution": summary["execution"],
+                }
+                assert not config["capabilities"]["audit"]["available"]
+                assert config["capabilities"]["audit"]["status"] == "not_configured"
+                assert request_json(base + "/api/audit/v1")[0] == 404
                 with urlopen(base + "/markt", timeout=5) as response:
                     html = response.read().decode()
                     assert response.status == 200 and "Computemarkt" in html and "100000" in html
                     assert html.count('tabindex="0"') == 3
+                    assert "Vastgelegd demomoment" in html and 'href="/verrekening"' in html
                 assert request_json(base + "/api/snapshot")[0] == 200
             finally:
                 view.shutdown()
