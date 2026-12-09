@@ -1,0 +1,10 @@
+{
+  "commit_sha": "80ee24b789155c30e5b6216ab25bdc68afb38303",
+  "metrics": null,
+  "mode": "fair-share",
+  "reason": "unknown mode 'fair-share'",
+  "run_id": "80ee24b78915-drukke-dag-fair-share",
+  "scenario": "drukke-dag",
+  "schema_version": "0.1.0",
+  "status": "not available"
+}

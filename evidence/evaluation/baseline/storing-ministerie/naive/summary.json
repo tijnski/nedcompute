@@ -1,0 +1,240 @@
+{
+  "scenario": "storing-ministerie",
+  "mode": "naive",
+  "totals": {
+    "chunks": 5868,
+    "gpu_hours_ref": 281.036,
+    "migrated_chunks": 1236,
+    "migrated_work_share": 0.2807,
+    "mean_delay_s": 146.8,
+    "within_norm_share": 0.9919,
+    "deferred_chunks": 0,
+    "refused_chunks": 0,
+    "unfinished_chunks": 0,
+    "federation_eur": 81.43,
+    "external_eur": 17.37
+  },
+  "org_tier": {
+    "ministerie/kritiek": {
+      "chunks": 1,
+      "gpu_hours_ref": 0.018,
+      "mean_delay_s": 0.0,
+      "p95_delay_s": 0.0,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "lokaal": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "ministerie/interactief": {
+      "chunks": 1097,
+      "gpu_hours_ref": 39.135,
+      "mean_delay_s": 0.4,
+      "p95_delay_s": 1.0,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "federatie": 0.3884,
+        "lokaal": 0.6116
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "ministerie/batch": {
+      "chunks": 194,
+      "gpu_hours_ref": 16.167,
+      "mean_delay_s": 291.9,
+      "p95_delay_s": 989.5,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "extern": 0.8247,
+        "federatie": 0.1753
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "uitvoering/interactief": {
+      "chunks": 2051,
+      "gpu_hours_ref": 125.525,
+      "mean_delay_s": 2.6,
+      "p95_delay_s": 1.0,
+      "within_norm_share": 0.9818,
+      "work_share": {
+        "extern": 0.001,
+        "federatie": 0.0414,
+        "lokaal": 0.9576
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "uitvoering/batch": {
+      "chunks": 290,
+      "gpu_hours_ref": 24.167,
+      "mean_delay_s": 1040.9,
+      "p95_delay_s": 3021.4,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "lokaal": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "provincie/kritiek": {
+      "chunks": 2,
+      "gpu_hours_ref": 0.058,
+      "mean_delay_s": 1.0,
+      "p95_delay_s": 1.0,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "federatie": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "provincie/interactief": {
+      "chunks": 924,
+      "gpu_hours_ref": 22.06,
+      "mean_delay_s": 0.0,
+      "p95_delay_s": 0.0,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "lokaal": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "provincie/batch": {
+      "chunks": 115,
+      "gpu_hours_ref": 9.583,
+      "mean_delay_s": 1112.4,
+      "p95_delay_s": 2553.3,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "federatie": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "gemeenten/interactief": {
+      "chunks": 1015,
+      "gpu_hours_ref": 29.434,
+      "mean_delay_s": 0.6,
+      "p95_delay_s": 1.0,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "federatie": 0.6,
+        "lokaal": 0.4
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "gemeenten/batch": {
+      "chunks": 179,
+      "gpu_hours_ref": 14.889,
+      "mean_delay_s": 24.4,
+      "p95_delay_s": 173.1,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "extern": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    }
+  },
+  "sites": {
+    "min-rc1": {
+      "utilisation": 0.1996,
+      "external_share": 0.0,
+      "own_users_mean_delay_s": 0.0,
+      "own_users_within_norm_share": 1.0,
+      "peak_backlog_s": 0
+    },
+    "uvo-rc1": {
+      "utilisation": 0.527,
+      "external_share": 0.239,
+      "own_users_mean_delay_s": 2.1,
+      "own_users_within_norm_share": 0.9858,
+      "peak_backlog_s": 40305.1
+    },
+    "prov-dc1": {
+      "utilisation": 0.2821,
+      "external_share": 0.1854,
+      "own_users_mean_delay_s": 0.0,
+      "own_users_within_norm_share": 1.0,
+      "peak_backlog_s": 712.5
+    },
+    "gem-shared": {
+      "utilisation": 0.2491,
+      "external_share": 0.0153,
+      "own_users_mean_delay_s": 0.0,
+      "own_users_within_norm_share": 1.0,
+      "peak_backlog_s": 0
+    },
+    "onderzoek-ai": {
+      "utilisation": 0.098,
+      "external_share": 1.0,
+      "own_users_mean_delay_s": null,
+      "own_users_within_norm_share": null,
+      "peak_backlog_s": 26400.0
+    },
+    "eu-cloud": {
+      "utilisation": 0.0001,
+      "external_share": 1.0,
+      "own_users_mean_delay_s": null,
+      "own_users_within_norm_share": null,
+      "peak_backlog_s": 0
+    }
+  },
+  "settlement": {
+    "ministerie": {
+      "supplied_gpu_hours": 0.0,
+      "used_gpu_hours": 14.427,
+      "external_gpu_hours": 8.8889,
+      "receivable_eur": 0.0,
+      "payable_eur": 28.3927,
+      "external_eur": 8.0,
+      "net_gpu_hours": -14.427,
+      "net_eur": -28.3927
+    },
+    "uitvoering": {
+      "supplied_gpu_hours": 36.2682,
+      "used_gpu_hours": 5.2029,
+      "external_gpu_hours": 0.0968,
+      "receivable_eur": 67.8675,
+      "payable_eur": 13.5641,
+      "external_eur": 0.4357,
+      "net_gpu_hours": 31.0653,
+      "net_eur": 54.3034
+    },
+    "provincie": {
+      "supplied_gpu_hours": 5.0201,
+      "used_gpu_hours": 7.7127,
+      "external_gpu_hours": 0.0,
+      "receivable_eur": 13.0521,
+      "payable_eur": 9.8049,
+      "external_eur": 0.0,
+      "net_gpu_hours": -2.6926,
+      "net_eur": 3.2472
+    },
+    "gemeenten": {
+      "supplied_gpu_hours": 0.1829,
+      "used_gpu_hours": 14.1285,
+      "external_gpu_hours": 9.9259,
+      "receivable_eur": 0.512,
+      "payable_eur": 29.6699,
+      "external_eur": 8.9333,
+      "net_gpu_hours": -13.9457,
+      "net_eur": -29.1579
+    }
+  }
+}

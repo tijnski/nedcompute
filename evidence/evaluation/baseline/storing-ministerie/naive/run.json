@@ -1,0 +1,76 @@
+{
+  "artifact_hashes": {
+    "decisions.csv": "f4a5d93ce8d419c93b41e1142d3db8ea18eb4bf584fa95d5083e7e3c5e40121e",
+    "ledger.csv": "eb27cd70e93e035cc1a6524bce76c5251baa2293b0e0fd7ddf17ad7d1e8f0606",
+    "sites.csv": "78ce0cf59c2180dfd292446d15e33ac38d33d238f2ed0fcea176e84ae9f62809",
+    "stdout.log": "eba59bfb820f7161c537059302ddd9236f999e0bb4199db0c3ec7a80dcfc759c",
+    "summary.json": "005bcf4333b596ce04f76453297091e8a6e2d6da9443343f647411353544eb76"
+  },
+  "command": ".venv/bin/python -m inferentienet.simulate --scenario storing-ministerie --mode naive --out \"../evidence/evaluation/baseline/storing-ministerie/naive\"",
+  "commit_sha": "a8696101ffeba74c7d691ece448dc39360c573f3",
+  "execution_mode": "mock",
+  "exit_status": 0,
+  "input_hashes": {
+    "data/demand/werkdag.csv": "b91f682b58c00d76373dc27c43662fe1eecbb4c0fb7d68c2556d111b8bab57c8",
+    "data/network.yaml": "8e0822f0670d3109b1489bbd63296ab92dbd7480b96a854bc62e2ad8d3eb1dd8",
+    "data/policy.yaml": "6dee3c54c8cb91e09c6fdfe44eb8f05787cef271b6b97bb4d59066888afafd3c",
+    "data/scenarios.yaml": "3ff603e81680af93457342a9a45180b7160583726abd8e3d22abdb5c44b17b90",
+    "data/schemas/demand-row.schema.json": "5d82e51acf668bab34c6795c85fe465193fd4ea9d81398518822fdddb6c73c96",
+    "data/schemas/network.schema.json": "e5290395ab6f3f0ef4a3a5ac4d9def6cf0e4e88298fc3f79247cc0492d6dab7f",
+    "data/schemas/policy.schema.json": "ce6f30203786578965542cd639d38e02b56f9f6f529f8ef4971e253a27741e71",
+    "data/schemas/scenarios.schema.json": "ed34c89a80f76059e20a412d22455d62c3520a1f8ded78cfc388a3fc6b85c02c"
+  },
+  "limitations": [
+    "Inherited placement-based within_norm_share, not all offered work",
+    "No pre-routing manifest or physical GPU telemetry in this original direct CLI run"
+  ],
+  "measurement_sources": [
+    "simulator"
+  ],
+  "mode": "naive",
+  "observed_output_last_modified_utc": "2026-12-09T09:27:18.945535Z",
+  "policy_variant": {
+    "bijzonder": [
+      "eigen"
+    ],
+    "intern": [
+      "eigen",
+      "federatie",
+      "onderzoek",
+      "commercieel"
+    ],
+    "openbaar": [
+      "eigen",
+      "federatie",
+      "onderzoek",
+      "commercieel"
+    ],
+    "vertrouwelijk": [
+      "eigen",
+      "federatie"
+    ]
+  },
+  "policy_version": "0.1",
+  "run_id": "a8696101ffeb-storing-ministerie-naive-inherited",
+  "runtime": {
+    "dependencies": {
+      "jsonschema": "4.26.0",
+      "onegov3-inferentie-netwerk-tooling": "0.1.0",
+      "openapi-spec-validator": "0.9.0",
+      "pytest": "9.2.0",
+      "pyyaml": "6.0.4",
+      "ruff": "0.17.6"
+    },
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.14.7"
+  },
+  "scenario": "storing-ministerie",
+  "schema_version": "0.1.0",
+  "time_source": "actual output file modification time, not measured process start",
+  "units": {
+    "cost": "fictional EUR estimates",
+    "time": "slot-relative seconds",
+    "work": "fictional reference GPU-seconds or GPU-hours as labelled"
+  },
+  "working_directory": "tooling/"
+}

@@ -1,0 +1,133 @@
+{
+  "commands": [
+    {
+      "command": ".venv/bin/python -m pip install -e '.[dev]'",
+      "exit_status": 0,
+      "observed_output_last_modified_utc": "2026-12-09T09:26:59.275633Z",
+      "output": "install.log",
+      "output_sha256": "fce4411d92f42e93cac615ac2fcdecea9ae695b25c83f9038a3be9b294fb30b0",
+      "redactions": "Local absolute checkout and temporary cache paths replaced; package versions and installation output preserved."
+    },
+    {
+      "command": ".venv/bin/python -m pytest -q",
+      "exit_status": 0,
+      "observed_output_last_modified_utc": "2026-12-09T09:27:14.891778Z",
+      "output": "pytest.log",
+      "output_sha256": "b11596303f23e7400287a30c7e14ba93117e3c2af8234307f01db7c18168d831"
+    },
+    {
+      "command": ".venv/bin/python -m ruff check .",
+      "exit_status": 0,
+      "observed_output_last_modified_utc": "2026-12-09T09:27:15.283869Z",
+      "output": "ruff.log",
+      "output_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "command": ".venv/bin/python examples/federation_demo.py",
+      "exit_status": 0,
+      "observed_output_last_modified_utc": "2026-12-09T09:27:16.454517Z",
+      "output": "federation-demo.log",
+      "output_sha256": "5eb7120dd9e667b2be5e273a97bbbccc9aa9300d7e7560c80d7b0521c19fdfcc"
+    }
+  ],
+  "commit_sha": "a8696101ffeba74c7d691ece448dc39360c573f3",
+  "input_hashes": {
+    "data/demand/werkdag.csv": "b91f682b58c00d76373dc27c43662fe1eecbb4c0fb7d68c2556d111b8bab57c8",
+    "data/network.yaml": "8e0822f0670d3109b1489bbd63296ab92dbd7480b96a854bc62e2ad8d3eb1dd8",
+    "data/policy.yaml": "6dee3c54c8cb91e09c6fdfe44eb8f05787cef271b6b97bb4d59066888afafd3c",
+    "data/scenarios.yaml": "3ff603e81680af93457342a9a45180b7160583726abd8e3d22abdb5c44b17b90",
+    "data/schemas/demand-row.schema.json": "5d82e51acf668bab34c6795c85fe465193fd4ea9d81398518822fdddb6c73c96",
+    "data/schemas/network.schema.json": "e5290395ab6f3f0ef4a3a5ac4d9def6cf0e4e88298fc3f79247cc0492d6dab7f",
+    "data/schemas/policy.schema.json": "ce6f30203786578965542cd639d38e02b56f9f6f529f8ef4971e253a27741e71",
+    "data/schemas/scenarios.schema.json": "ed34c89a80f76059e20a412d22455d62c3520a1f8ded78cfc388a3fc6b85c02c"
+  },
+  "limitations": [
+    "Inherited starter only",
+    "No remote CI result or real provider call",
+    "No actual energy, hardware or physical saving measurement"
+  ],
+  "observed_time_range_utc": [
+    "2026-12-09T09:26:59.275633Z",
+    "2026-12-09T09:27:19.395254Z"
+  ],
+  "policy_variant": {
+    "bijzonder": [
+      "eigen"
+    ],
+    "intern": [
+      "eigen",
+      "federatie",
+      "onderzoek",
+      "commercieel"
+    ],
+    "openbaar": [
+      "eigen",
+      "federatie",
+      "onderzoek",
+      "commercieel"
+    ],
+    "vertrouwelijk": [
+      "eigen",
+      "federatie"
+    ]
+  },
+  "policy_version": "0.1",
+  "run_id": "a8696101ffeb-starter-baseline",
+  "runtime": {
+    "dependencies": {
+      "jsonschema": "4.26.0",
+      "onegov3-inferentie-netwerk-tooling": "0.1.0",
+      "openapi-spec-validator": "0.9.0",
+      "pytest": "9.2.0",
+      "pyyaml": "6.0.4",
+      "ruff": "0.17.6"
+    },
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.14.7"
+  },
+  "scenario_runs": [
+    {
+      "exit_status": 0,
+      "manifest": "werkdag/naive/run.json",
+      "mode": "naive",
+      "scenario": "werkdag"
+    },
+    {
+      "exit_status": 0,
+      "manifest": "werkdag/coordinated/run.json",
+      "mode": "coordinated",
+      "scenario": "werkdag"
+    },
+    {
+      "exit_status": 0,
+      "manifest": "drukke-dag/naive/run.json",
+      "mode": "naive",
+      "scenario": "drukke-dag"
+    },
+    {
+      "exit_status": 0,
+      "manifest": "drukke-dag/coordinated/run.json",
+      "mode": "coordinated",
+      "scenario": "drukke-dag"
+    },
+    {
+      "exit_status": 0,
+      "manifest": "storing-ministerie/naive/run.json",
+      "mode": "naive",
+      "scenario": "storing-ministerie"
+    },
+    {
+      "exit_status": 0,
+      "manifest": "storing-ministerie/coordinated/run.json",
+      "mode": "coordinated",
+      "scenario": "storing-ministerie"
+    }
+  ],
+  "schema_version": "0.1.0",
+  "setup_command": "python3 -m venv .venv",
+  "setup_exit_status": 0,
+  "started_worktree": "clean at checkout; only untracked evidence output during baseline",
+  "time_source": "output log file modification times; actual tool reported successful exits",
+  "upstream_commit": "c81608da3e368592b72e409346fea0f96d481634",
+  "working_directory": "tooling/"
+}

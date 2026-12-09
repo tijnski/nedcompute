@@ -1,0 +1,79 @@
+1. A quiet moment: every organisation has room.
+
+> uitvoering asks (bijzonder, interactief, samenvatten): HTTP 200, lokaal uvo-rc1
+    - Excluded min-rc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded prov-dc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded gem-shared (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded onderzoek-ai (onderzoek): data class 'bijzonder' may not go to 'onderzoek' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'bijzonder' may not go to 'commercieel' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - Own site uvo-rc1: expected delay 0 s is within the norm of 60 s for 'interactief', so the request stays local.
+
+> gemeenten asks (vertrouwelijk, interactief, chat): HTTP 200, federatie uvo-rc1
+    - Excluded onderzoek-ai (onderzoek): data class 'vertrouwelijk' may not go to 'onderzoek' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'vertrouwelijk' may not go to 'commercieel' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - 'gemeenten' has no own site that may run this request; other sites are considered.
+    - Chose uvo-rc1, the cheapest option within the norm of 60 s: expected delay 1 s, switching toll 5 s, cost EUR 0.0002.
+    - The gateway of 'uitvoering' accepted the request for uvo-rc1.
+
+2. The executive agency is overloaded (its own site at 95%).
+
+> gemeenten asks (vertrouwelijk, interactief, chat): HTTP 200, federatie min-rc1
+    - Excluded onderzoek-ai (onderzoek): data class 'vertrouwelijk' may not go to 'onderzoek' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'vertrouwelijk' may not go to 'commercieel' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - Skipped uvo-rc1: receiving protection, utilisation would become 95% (max 85%).
+    - 'gemeenten' has no own site that may run this request; other sites are considered.
+    - Chose min-rc1, the cheapest option within the norm of 60 s: expected delay 1 s, switching toll 5 s, cost EUR 0.0002.
+    - The gateway of 'ministerie' accepted the request for min-rc1.
+
+> provincie asks (vertrouwelijk, kritiek, analyse): HTTP 200, federatie uvo-rc1
+    - Excluded onderzoek-ai (onderzoek): data class 'vertrouwelijk' may not go to 'onderzoek' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations; site does not accept tier 'kritiek' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'vertrouwelijk' may not go to 'commercieel' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - uvo-rc1 may take the request: within the 10% solidarity reserve for 'kritiek'.
+    - 'provincie' has no own site that may run this request; other sites are considered.
+    - Chose uvo-rc1, the cheapest option within the norm of 5 s: expected delay 1 s, switching toll 5 s, cost EUR 0.0006.
+    - The gateway of 'uitvoering' accepted the request for uvo-rc1.
+
+3. All government sites are busy.
+
+> gemeenten asks (vertrouwelijk, interactief, chat): HTTP 429, uitgesteld 
+    - Excluded onderzoek-ai (onderzoek): data class 'vertrouwelijk' may not go to 'onderzoek' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'vertrouwelijk' may not go to 'commercieel' sites (allowed: eigen, federatie); site does not accept data class 'vertrouwelijk' from other organisations.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - Skipped min-rc1: receiving protection, utilisation would become 95% (max 85%).
+    - Skipped uvo-rc1: receiving protection, utilisation would become 95% (max 85%).
+    - Skipped prov-dc1: receiving protection, utilisation would become 95% (max 85%).
+    - 'gemeenten' has no own site that may run this request; other sites are considered.
+    - Every site that may run this request is protected against overload: deferred to the next slot.
+
+> gemeenten asks (intern, interactief, chat): HTTP 200, extern eu-cloud
+    - Excluded onderzoek-ai (onderzoek): site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - Skipped min-rc1: receiving protection, utilisation would become 95% (max 85%).
+    - Skipped uvo-rc1: receiving protection, utilisation would become 95% (max 85%).
+    - Skipped prov-dc1: receiving protection, utilisation would become 95% (max 85%).
+    - 'gemeenten' has no own site that may run this request; other sites are considered.
+    - Chose eu-cloud, the cheapest option within the norm of 60 s: expected delay 2 s, switching toll 5 s, cost EUR 0.0003.
+
+4. Data that may never leave its own organisation.
+
+> uitvoering asks (bijzonder, interactief, classificeren): HTTP 200, lokaal uvo-rc1
+    - Excluded min-rc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded prov-dc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded gem-shared (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded onderzoek-ai (onderzoek): data class 'bijzonder' may not go to 'onderzoek' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'bijzonder' may not go to 'commercieel' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll.
+    - Own site uvo-rc1: expected delay 1800 s exceeds the norm of 60 s, so other sites are considered.
+    - No other site can take the request without being overloaded: it waits at the own site.
+
+> gemeenten asks (bijzonder, interactief, chat): HTTP 403, geweigerd 
+    - Excluded min-rc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded uvo-rc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded prov-dc1 (federatie): data class 'bijzonder' may not go to 'federatie' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - Excluded onderzoek-ai (onderzoek): data class 'bijzonder' may not go to 'onderzoek' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations; site does not accept tier 'interactief' from other organisations; no capacity available in this slot.
+    - Excluded eu-cloud (commercieel): data class 'bijzonder' may not go to 'commercieel' sites (allowed: eigen); site does not accept data class 'bijzonder' from other organisations.
+    - No site meets the hard rules (data class, provider acceptance, capacity): refused.
