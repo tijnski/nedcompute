@@ -53,6 +53,7 @@ def verify_receipt(wire, public_key, network):
 
 class MandatorySink(AuditSink):
     discard_receiver_payloads = True
+    replica_request_limit = None
 
     def __init__(self, registry, intakes):
         super().__init__(registry, intakes)
@@ -91,6 +92,8 @@ class MandatorySink(AuditSink):
                 "context": work.context,
             }
         )
+        if self.replica_request_limit is not None and len(raw) > self.replica_request_limit:
+            raise Rejected("replica_request_too_large")
         item = intake.vault.put(
             "content", raw, group=group, aad={"part": "request"}, retention_s=work.retention_s
         )

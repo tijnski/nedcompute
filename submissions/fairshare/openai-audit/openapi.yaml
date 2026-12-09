@@ -94,7 +94,32 @@ paths:
                   organisation_id: {type: string}
                   active_and_retained: {type: object, additionalProperties: {type: integer}}
                   audit: {type: object}
-                  financial_settlement: {const: unavailable}
+                  financial_settlement: {enum: [unavailable, audit_cohort]}
+                  credit_settlement: {type: object}
+                  validator_replica: {type: object}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/network/credits:
+    get:
+      operationId: getClearedCredits
+      tags: [NEDcompute extensions]
+      summary: Read the last certified organisation balance and aggregate settlement state
+      responses:
+        '200':
+          description: Restricted to organisation administrators and FinOps in the settlement profile.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organisation_id, recipient, state]
+                properties:
+                  organisation_id: {type: string}
+                  recipient: {type: string}
+                  state: {enum: [awaiting_cohort, settled, retry_pending]}
+                  balance: {type: integer, minimum: 0}
+                  cumulative: {type: integer, minimum: 0}
+                  epoch: {type: integer, minimum: -1}
+                  reason: {type: string}
+                  audit_hold: {enum: [audit_gap, audit_adjustment]}
         default: {$ref: '#/components/responses/Error'}
   /v1/network/receipts/{receipt_id}:
     parameters: [{$ref: '#/components/parameters/ReceiptId'}]

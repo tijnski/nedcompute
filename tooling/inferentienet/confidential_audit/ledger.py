@@ -32,6 +32,7 @@ from ..onchain_market.protocol import (
     canonical,
     digest,
     fields,
+    hex32,
     ident,
     integer,
     require,
@@ -162,7 +163,25 @@ def initial_state(genesis):
             "disclosures": 0,
         }
     require(len(circuits) <= MAX_CIRCUITS, "too_many_circuits")
+    features = {}
+    if "blob_ledger" in genesis:
+        rule = genesis["blob_ledger"]
+        fields(rule, "size retention_ms")
+        features["blob_ledger"] = {
+            "size": integer(rule["size"], 1024, 1 << 20),
+            "retention_ms": integer(rule["retention_ms"], 1, 30 * 24 * 3600 * 1000),
+        }
+        for stream in streams.values():
+            stream.update(blobs=0, blob_epoch=0)
+    if "credit_invoices" in genesis:
+        require(genesis["credit_invoices"] is True, "invalid_credit_invoices")
+        cohort = integer(genesis.get("min_cohort", MIN_COHORT), 1, 1_000_000)
+        require(cohort >= MIN_COHORT, "credit_invoice_cohort_too_small")
+        features["credit_invoices"] = True
+        for stream in streams.values():
+            stream["invoice"] = None
     return {
+        **features,
         "profile": PROFILE,
         "actors": deepcopy(genesis["actors"]),
         "nonces": {},
@@ -388,6 +407,43 @@ def disclose(state, actor, data):
     stream["disclosures"] += 1
 
 
+def register_blob(state, actor, data, now):
+    rule = state.get("blob_ledger")
+    require(rule is not None, "unsupported_transaction")
+    fields(data, "stream epoch digest size expires_ms")
+    stream = scoped(state, actor, "registrar", data)
+    epoch = integer(data["epoch"])
+    require(stream["blob_epoch"] <= epoch < stream["epoch"], "wrong_blob_epoch")
+    hex32(data["digest"])
+    require(integer(data["size"]) == rule["size"], "wrong_blob_size")
+    require(now < integer(data["expires_ms"]) <= now + rule["retention_ms"],
+            "blob_retention_out_of_bounds")
+    stream["blob_epoch"] = epoch + 1
+    stream["blobs"] += 1
+
+
+def sidecars(block):
+    return [tx["payload"] for tx in block["transactions"] if tx["kind"] == "blob"]
+
+
+def credit_invoice(state, actor, data):
+    """Certify the aggregate charge already opened by the organisation's audit disclosure."""
+    require(state.get("credit_invoices") is True, "unsupported_transaction")
+    fields(data, "stream epoch cumulative")
+    stream = scoped(state, actor, "auditor", data)
+    epoch, charge = integer(data["epoch"]), integer(data["cumulative"], 1)
+    disclosure = stream["disclosure"]
+    require(disclosure and epoch == disclosure["epoch"] and epoch == stream["epoch"] - 1,
+            "invoice_requires_current_disclosure")
+    require(stream["incomplete"] == 0 and int(disclosure["totals"][fh.T["adjustments"]]) == 0,
+            "invoice_requires_complete_unadjusted_stream")
+    require(charge == int(disclosure["totals"][fh.T["charge"]]), "invoice_charge_mismatch")
+    previous = stream["invoice"]
+    require(previous is None or (epoch > previous["epoch"] and charge > previous["cumulative"]),
+            "invoice_already_certified")
+    stream["invoice"] = {"epoch": epoch, "cumulative": charge}
+
+
 def govern(state, actor, data, now):
     """Three distinct organisations change the key registry or the policy."""
     fields(data, "proposal action subject value")
@@ -475,6 +531,10 @@ def apply(state, world, chain, signed, now):
         disclose(state, actor, data)
     elif kind == "govern":
         govern(state, actor, data, now)
+    elif kind == "credit_invoice":
+        credit_invoice(state, actor, data)
+    elif kind == "blob":
+        register_blob(state, actor, data, now)
     else:
         raise MarketRejected("unsupported_transaction")
     state["nonces"][name] = nonce

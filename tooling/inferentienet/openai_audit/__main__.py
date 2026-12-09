@@ -9,7 +9,7 @@ import signal
 import sqlite3
 import sys
 import threading
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -17,11 +17,14 @@ from ..confidential_audit import deploy, prover
 from ..confidential_audit.demo import export
 from ..model import load_world
 from ..onchain_market.chain import Network
+from ..onchain_market.protocol import MarketRejected
 from ..secure_runtime.cluster import ClusterState, cluster, read_private
 from .audit import MandatorySink
+from .clearing import CreditClearing, market_for_audit
 from .gateway import Gateway, serve
 from .identity import load_config
 from .protocol import pack
+from .replicas import BlobPublisher, blob_ledger
 
 
 @contextmanager
@@ -46,6 +49,21 @@ def portal(runtime_url, gateway, port):
         sys.path.remove(str(path))
 
 
+def sync_extensions(gateway):
+    published = None
+    for extension in (gateway.replicas, gateway.clearing):
+        if extension is None:
+            continue
+        try:
+            result = extension.sync()
+            if isinstance(extension, BlobPublisher):
+                published = result
+        except (OSError, ValueError, sqlite3.Error) as error:
+            reason = str(error) if isinstance(error, MarketRejected) else type(error).__name__
+            extension.status = {**extension.status, "state": "retry_pending", "reason": reason}
+    return published
+
+
 def maintenance(audit, gateway, stop, reload_config, identity_file):
     while not stop.is_set():
         if reload_config.is_set():
@@ -57,6 +75,7 @@ def maintenance(audit, gateway, stop, reload_config, identity_file):
         # The existing pipeline stages and retries incomplete blocks and proof submissions.
         try:
             audit.pipeline.tick()
+            sync_extensions(gateway)
             gateway.sink.prune(gateway.org)
         except (OSError, ValueError, sqlite3.Error):
             audit.pipeline.last_error = "maintenance_failed"
@@ -68,14 +87,24 @@ def run(args, stop, reload_config):
     world = load_world()
     if identity.org not in world.network.organisations:
         raise ValueError("organisation_not_in_catalogue")
+    options = {}
+    if args.replicate_blobs:
+        options["blob_ledger"] = blob_ledger(args.rows)
+    if args.settle_to:
+        if args.settle_to not in world.network.organisations or args.settle_to == identity.org:
+            raise ValueError("invalid_clearing_organisation")
+        options["credit_invoices"] = True
     args.state.mkdir(mode=0o700)
     binary = prover.build_binary(args.state)
     os.environ[prover.BINARY_ENV] = str(binary)
     artifacts = args.state / "artifacts"
     manifest = deploy.artifacts(binary, artifacts, "bls12-381", args.rows)
-    genesis, keys, validators, signers = deploy.provision(world, [manifest], curve=manifest["curve"])
+    genesis, keys, validators, signers = deploy.provision(
+        world, [manifest], curve=manifest["curve"], **options
+    )
     state = ClusterState.provision(args.state / "runtime")
     with (
+        ExitStack() as extensions,
         Network(args.state, world, genesis, validators) as network,
         cluster(world, state) as (urls, runtimes),
         prover.Worker(binary, artifacts) as worker,
@@ -93,6 +122,14 @@ def run(args, stop, reload_config):
             sink_factory=MandatorySink,
         )
         gateway = Gateway(identity, runtimes[identity.org], state, audits[identity.org])
+        if args.replicate_blobs:
+            gateway.replicas = BlobPublisher(gateway)
+        if args.settle_to:
+            market_dir = args.state / "market"
+            market_dir.mkdir(mode=0o700)
+            market_genesis, market_keys, market_validators = market_for_audit(world, genesis, args.settle_to)
+            market = extensions.enter_context(Network(market_dir, world, market_genesis, market_validators))
+            gateway.clearing = CreditClearing(gateway.audit.pipeline, market, market_keys)
         gateway.sink.recover(identity.org)
         public = gateway.runtime.signer.public_key
         (args.state / "receipt-key.json").write_bytes(
@@ -120,8 +157,26 @@ def run(args, stop, reload_config):
             stop.wait()
         background.join()
         result = gateway.audit.pipeline.drain()
+        if result["error"] is None:
+            for _ in range(64):
+                if sync_extensions(gateway) is None:
+                    break
         (args.state / "public-proof-evidence.json").write_bytes(pack(export(world, network)))
-        return 1 if result["error"] is not None or gateway.audit.pipeline.pending() else 0
+        if gateway.clearing:
+            market = gateway.clearing.market
+            history = market.call(market.synchronize(), "history", 0)
+            (args.state / "public-credit-evidence.json").write_bytes(
+                pack(
+                    {
+                        "genesis": market.genesis,
+                        "chain": history,
+                    }
+                )
+            )
+        failed_extension = any(
+            item and item.status["state"] == "retry_pending" for item in (gateway.replicas, gateway.clearing)
+        )
+        return 1 if result["error"] is not None or gateway.audit.pipeline.pending() or failed_extension else 0
 
 
 def main():
@@ -131,6 +186,10 @@ def main():
     parser.add_argument("--port", type=int, default=8088)
     parser.add_argument("--dashboard-port", type=int, default=8089)
     parser.add_argument("--rows", type=int, choices=(8, 64), default=8)
+    parser.add_argument("--replicate-blobs", action="store_true", help="replicate encrypted MVIA evidence")
+    parser.add_argument(
+        "--settle-to", help="approve synthetic cohort disclosure and clear to this organisation"
+    )
     args = parser.parse_args()
     stop = threading.Event()
     reload_config = threading.Event()

@@ -36,7 +36,7 @@ sequenceDiagram
 
 Native receipt acceptance binds the signed result to the authenticated executor. The separate MVIA envelope binds the complete staged input and output to a randomized private audit commitment. The proof pipeline commits a blinded source root and verifies a batch statement on the existing confidential-audit ledger. The two envelopes attest observations made by trusted code. They do not prove physical model execution.
 
-The existing permissioned compute-market ledger remains a separate profile. The MVIA profile uses the confidential circuit's private tariff accounting and aggregates. Credit escrow, credit balances and payable settlement require a governed aggregate bridge that avoids publishing individual jobs. This ingress leaves their receipt fields unavailable. Its audit ledger keeps commitments independent of the lifetime of the origin vault.
+The existing compute-market ledger can settle a certified organisation-level invoice from this audit profile. The ledger pins the audit genesis and checks the quorum certificate and Merkle inclusion before moving credits to the configured clearing organisation. Per-request reservation remains outside the clearing profile. For configured validator replication, a finalized proof interval can also publish a commitment to its encrypted sidecar. [Credit and replica flow](SETTLEMENT-REPLICAS.md)
 
 ## Proof statement
 

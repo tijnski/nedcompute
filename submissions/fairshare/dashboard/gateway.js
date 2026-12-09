@@ -62,8 +62,36 @@ form.addEventListener("submit", async (event) => {
         ["Versleutelde objecten in de kluis", data.audit.vault.retained],
         ["Objecten in afwachting van verwijdering", data.audit.vault.purge_pending],
         ["Mislukte verwijderingen", data.audit.vault.purge_failed],
-        ["Financiële verrekening", "Niet beschikbaar"],
+        ["Financiële verrekening", ({
+          awaiting_cohort: "Wacht op een goedgekeurd cohort",
+          settled: "Vastgelegd in het marktgrootboek",
+          retry_pending: "Wacht op herstel",
+        })[data.credit_settlement?.state] ?? "Niet beschikbaar"],
       ]);
+      if (data.credit_settlement?.balance !== undefined) {
+        facts([
+          ["Resterende fictieve credits", data.credit_settlement.balance],
+          ["Verrekende fictieve credits", data.credit_settlement.cumulative],
+        ]);
+      }
+      if (data.credit_settlement?.audit_hold) {
+        facts([["Nieuwe verrekening", "Wacht op beoordeling van het auditregister"]]);
+      }
+      if (data.validator_replica) {
+        const replica = data.validator_replica;
+        facts([
+          ["Kopie bij validators", ({
+            awaiting_batch: "Wacht op een geverifieerde batch",
+            replicated: "Versleutelde kopie vastgelegd",
+            revoked: "Sleutel ingetrokken",
+            expired: "Verlopen en verwijderd uit beheerde opslag",
+            unavailable: "Bewijsmateriaal niet beschikbaar",
+            prune_pending: "Verwijdering nog niet overal bevestigd",
+            retry_pending: "Wacht op herstel",
+          })[replica.state] ?? "Onbekend"],
+          ["Validators met een geldige kopie", replica.validators_holding ?? "Onbekend"],
+        ]);
+      }
     } else if (action === "receipt") {
       const result = data.audit.at(-1)?.status;
       facts([

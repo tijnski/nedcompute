@@ -43,6 +43,7 @@ class Gateway:
             raise ValueError("mandatory_mock_profile_required")
         self.identity, self.runtime, self.runtime_state = identity, runtime, runtime_state
         self.audit, self.sink, self.org = audit, sink, identity.org
+        self.clearing = self.replicas = None
         self.timeout_s = timeout_s
         self.parallel = threading.BoundedSemaphore(parallel)
         self.rate_lock = threading.Lock()
@@ -268,6 +269,13 @@ class Gateway:
         except ValueError:
             raise APIError(404, "receipt_unavailable") from None
 
+    def credits(self, grant):
+        if not {"organisation_admin", "finops"}.intersection(grant.roles):
+            raise APIError(403, "credits_not_allowed")
+        if self.clearing is None:
+            raise APIError(404, "credit_clearing_unavailable")
+        return {"organisation_id": self.org, **self.clearing.status}
+
     def status(self, grant):
         if not set(grant.roles) & {
             "organisation_admin",
@@ -289,7 +297,9 @@ class Gateway:
             "organisation_id": self.org,
             "active_and_retained": stats,
             "audit": state,
-            "financial_settlement": "unavailable",
+            "financial_settlement": "audit_cohort" if self.clearing else "unavailable",
+            **({"credit_settlement": self.clearing.status} if self.clearing else {}),
+            **({"validator_replica": self.replicas.status} if self.replicas else {}),
         }
 
 
@@ -400,6 +410,8 @@ def handler(gateway):
                 self.reply_completion(*result)
             elif self.command == "GET" and self.path == "/v1/network/status":
                 self.send_json(200, gateway.status(grant))
+            elif self.command == "GET" and self.path == "/v1/network/credits":
+                self.send_json(200, gateway.credits(grant))
             elif self.path.startswith("/v1/network/receipts/"):
                 parts = self.path.removeprefix("/v1/network/receipts/").split("/")
                 if self.command == "GET" and len(parts) == 1:

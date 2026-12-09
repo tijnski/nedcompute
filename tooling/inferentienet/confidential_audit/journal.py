@@ -32,6 +32,7 @@ import json
 import os
 import secrets
 import sqlite3
+import threading
 import time
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -97,6 +98,8 @@ class Registrar:
         authorize_adjustment=None,
     ):
         self.org, self.registry, self.world, self.vault = org, registry, world, vault
+        self.replica_lock = threading.RLock()
+        self.revoke_replica = None
         self.chain, self.curve, self.rows = chain, curve, rows
         self.field = fh.field(curve)
         self.domain = stream_domain(chain, org, curve)
@@ -747,6 +750,16 @@ class Registrar:
 
     # --- retention ---------------------------------------------------------------
     def erase(self, attempt):
+        # A concurrent publisher must finish before the replica key is revoked.
+        with self.replica_lock:
+            if self.revoke_replica:
+                with self.tx() as db:
+                    row = db.execute("SELECT seq FROM attempts WHERE attempt=?", (attempt,)).fetchone()
+                if row and row[0] is not None:
+                    self.revoke_replica(row[0])
+            return self._erase(attempt)
+
+    def _erase(self, attempt):
         """Earlier erasure of one attempt: access is revoked at once, purge follows.
 
         The event keeps its place in the sequence. An attempt that was still in flight

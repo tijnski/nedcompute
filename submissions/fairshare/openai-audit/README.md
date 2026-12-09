@@ -26,6 +26,8 @@ header = "Authorization: Bearer $NEDCOMPUTE_API_KEY"
 EOF_CURL
 ```
 
+The [credit clearing and validator replication guide](SETTLEMENT-REPLICAS.md) enables the new synthetic settlement and storage extensions.
+
 The [JavaScript example](examples/chat.mjs) uses the official `openai` npm package. Install it in a scratch directory with `npm install --ignore-scripts openai@7.71.0` and run the example from that directory with `node --input-type=module < /absolute/path/to/chat.mjs`.
 
 For LangChain, construct `ChatOpenAI(model="nedcompute-auto", base_url=..., api_key=...)` and use its Chat Completions path. For Open WebUI, configure an OpenAI connection from the same host and disable UI features that inject unsupported parameters. Open WebUI itself still needs qualification. [LangChain](https://docs.langchain.com/oss/python/integrations/chat/openai) · [Open WebUI](https://docs.openwebui.com/getting-started/quick-start/)
@@ -35,7 +37,7 @@ For LangChain, construct `ChatOpenAI(model="nedcompute-auto", base_url=..., api_
 - OpenAI-compatible `GET /v1/models` and `POST /v1/chat/completions`. The catalogue advertises text and buffered SSE. `nedcompute-auto` runs the existing model selection and fair-share router. Explicit model IDs are advertised only if they map unambiguously to an eligible model class.
 - NEDcompute extensions `GET /v1/network/status`, `GET /v1/network/receipts/{receipt_id}` and `POST /v1/network/receipts/{receipt_id}/content`. The content POST takes `{}` because the scope, purpose and approvals come from the enrolled disclosure grant. The existing portal mounts a Dutch-language status and receipt explorer at `/gateway` during this demo.
 - JSON and SSE use Chat Completions shapes for developer, system, user and assistant text. The adapter translates developer messages to system messages and records both versions. Actual usage is unavailable on the synthetic backend. The OpenAI response omits usage and the restricted receipt labels the audit's mock estimates.
-- Unsupported parameters, tool calls, structured output, multimodal content, and unsupported message keys return a standard error before audit admission. `/v1/responses`, `/v1/embeddings` and `/v1/network/credits` have no handler. [OpenAPI](openapi.yaml) · [OpenAI Chat Completions reference](https://developers.openai.com/api/reference/resources/chat)
+- Unsupported parameters, tool calls, structured output, multimodal content, and unsupported message keys return a standard error before audit admission. `/v1/responses` and `/v1/embeddings` have no handler. `/v1/network/credits` reports the authorised organisation's certified aggregate credits in the clearing profile. [OpenAPI](openapi.yaml) · [OpenAI Chat Completions reference](https://developers.openai.com/api/reference/resources/chat)
 
 Use the response's `x-nedcompute-receipt` header for lookup. A scoped `Idempotency-Key` prevents additional execution during retention. A byte-different JSON representation of identical parsed input reuses the admitted result. A changed input, changed effective policy, in-flight execution or unfinished audit returns a conflict. The attempt remains fenced during the retention window. Use a fresh idempotency key for an intentionally separate execution.
 

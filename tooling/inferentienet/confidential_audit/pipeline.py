@@ -54,11 +54,12 @@ class LedgerClient:
         with self.lock:
             return self.network.state()
 
-    def send(self, actor, kind, payload):
+    def send(self, actor, kind, payload, *, sidecars=None):
         with self.lock:
             nonce = self.network.state()["nonces"].get(actor, 0) + 1
             return self.network.finalize(
-                [transaction(self.keys[actor], self.network.genesis, actor, nonce, kind, payload)]
+                [transaction(self.keys[actor], self.network.genesis, actor, nonce, kind, payload)],
+                **({"sidecars": sidecars} if sidecars is not None else {}),
             )
 
 

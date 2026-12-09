@@ -18,8 +18,22 @@ def initial_state(genesis):
     allocations = genesis["allocations"]
     # Optional and absent in existing genesis documents, so their state roots are unchanged.
     sealed = {"sealed_classes": sorted(genesis["sealed_classes"])} if "sealed_classes" in genesis else {}
+    clearing = {}
+    if "audit_clearing" in genesis:
+        config = genesis["audit_clearing"]
+        fields(config, "chain validators recipient")
+        hex32(config["chain"])
+        require(
+            ident(config["recipient"]) in allocations and type(config["validators"]) is dict
+            and set(config["validators"]) == set(allocations),
+            "invalid_clearing_roster",
+        )
+        keys = [hex32(key) for key in config["validators"].values()]
+        require(len(keys) == len(set(keys)), "invalid_clearing_roster")
+        clearing = {"audit_clearing": deepcopy(config), "audit_invoices": {}}
     return {
         **sealed,
+        **clearing,
         "issued": sum(allocations.values()),
         "period": genesis.get("period_ms", DEFAULT_PERIOD),
         "balances": {
@@ -212,6 +226,7 @@ def apply(state, world, chain, signed, now):
     elif kind == "issue_vote":
         govern(state, actor, args)
     elif kind == "bid":
+        require("audit_clearing" not in state, "audit_clearing_requires_cohort")
         require(actor["role"] == "employee", "bid_forbidden")
         # A class sealed to the confidential-audit profile never becomes a per-job transaction.
         require(
@@ -230,6 +245,8 @@ def apply(state, world, chain, signed, now):
             "window_ms": now,
             "window": now // (world.policy.fair_share.window_seconds * 1000),
         }
+    elif kind == "audit_settle":
+        settle_audit_invoice(state, actor, args)
     elif kind in {"dispatch", "cancel", "settle", "dispute", "confirm_refund", "resolve"}:
         job_operation(state, world, chain, actor, kind, args, now)
     else:
@@ -241,6 +258,34 @@ def apply(state, world, chain, signed, now):
         and sum(state["balances"].values()) + held == state["issued"],
         "credit_conservation",
     )
+
+
+def settle_audit_invoice(state, actor, args):
+    """Debit a certified cumulative audit invoice once against existing market balances."""
+    from .chain import AUDIT_VERSION, includes_transaction, verify_header
+
+    config = state.get("audit_clearing")
+    require(config is not None, "unsupported_transaction")
+    fields(args, "header votes inclusion")
+    fields(args["inclusion"], "index transaction siblings")
+    verify_header(config["validators"], config["chain"], AUDIT_VERSION, args["header"], args["votes"])
+    require(includes_transaction(args["header"], args["inclusion"]), "invoice_inclusion_failed")
+    invoice = args["inclusion"]["transaction"]
+    require(invoice["kind"] == "credit_invoice", "wrong_invoice_transaction")
+    data = invoice["payload"]
+    fields(data, "stream epoch cumulative")
+    payer = ident(data["stream"])
+    recipient = config["recipient"]
+    require(actor["role"] == "org_admin" and actor["org"] == payer and payer != recipient,
+            "invoice_settlement_forbidden")
+    previous = state["audit_invoices"].get(payer, {"epoch": -1, "cumulative": 0})
+    epoch, cumulative = integer(data["epoch"]), integer(data["cumulative"], 1)
+    require(epoch > previous["epoch"] and cumulative > previous["cumulative"], "invoice_already_settled")
+    credits_due = cumulative - previous["cumulative"]
+    require(state["balances"][payer] >= credits_due, "insufficient_balance")
+    state["balances"][payer] -= credits_due
+    state["balances"][recipient] += credits_due
+    state["audit_invoices"][payer] = {"epoch": epoch, "cumulative": cumulative}
 
 
 def settlement_claim(job, usage):
