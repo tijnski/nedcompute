@@ -304,6 +304,10 @@ def auction_profile(
             from .engine import DemoEngine, load
 
             rows, location = load(engines)
-            engine = DemoEngine(rows, location, log=log)
+            engine = DemoEngine(rows, location, log=log, watch=True)
             log(f"Demonstration engine: {len(rows)} engine(s) write the answers of the auction's requests.")
-        yield Auction(service, profile, wait_s=wait_s, engine=engine)
+        try:
+            yield Auction(service, profile, wait_s=wait_s, engine=engine)
+        finally:
+            if engine is not None:
+                engine.close()

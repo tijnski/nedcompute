@@ -59,6 +59,7 @@ DEFAULT = BUDGETS["interactief"]
 THINK = re.compile(r"<think>.*?</think>", re.S)
 SENTENCE = re.compile(r"[.!?](?=\s|$)")
 PAUSE_S = 20  # an engine that failed is left alone this long
+PROBE_S = 30  # how often a watched engine is asked whether it is there
 
 
 def whole(text):
@@ -89,10 +90,12 @@ class Engine:
     last_ms: int | None = None
     last_ok: bool | None = None
     down_until: float = 0.0
+    reachable: bool | None = None  # what the last probe found; None without a watch
 
     def public(self, now):
         """What a portal may show: no address, no credential."""
-        state = {None: "unknown", True: "online", False: "offline"}[self.last_ok]
+        seen = self.last_ok if self.reachable is None else self.reachable
+        state = {None: "unknown", True: "online", False: "offline"}[seen]
         return {
             "id": self.id,
             "label": self.label,
@@ -147,11 +150,42 @@ class DemoEngine:
     # Deliberately the mock's: the runtime binds receipts and settlement to this mode.
     execution_mode = "mock"
 
-    def __init__(self, engines, location, *, log=None):
+    def __init__(self, engines, location, *, log=None, watch=False):
         self.engines, self.location = list(engines), location
         self.mock, self.lock, self.hints = MockBackend(), threading.Lock(), {}
         self.log = log or (lambda message: None)
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self.stop = threading.Event()
+        if watch:
+            # A long-running service asks each engine now and then whether it is there, so that
+            # a request never waits for one that is gone and a portal shows what is true.
+            threading.Thread(target=self.watch, name="demo-engine-watch", daemon=True).start()
+
+    def close(self):
+        self.stop.set()
+
+    def probe(self, engine):
+        ask = urllib.request.Request(
+            engine.base_url + "/models", headers={"Authorization": "Bearer " + engine.bearer}
+        )
+        try:
+            with self.opener.open(ask, timeout=4) as response:
+                return response.status == 200
+        except (OSError, ValueError):
+            return False
+
+    def watch(self):
+        while True:
+            for engine in self.engines:
+                found = self.probe(engine)
+                with self.lock:
+                    if found != engine.reachable:
+                        self.log(f"demo engine {engine.id} is {'reachable' if found else 'not reachable'}")
+                    engine.reachable = found
+                    # Gone: skipped until a probe finds it again. Back: used at once.
+                    engine.down_until = 0.0 if found else time.monotonic() + PROBE_S + 10
+            if self.stop.wait(PROBE_S):
+                return
 
     # --- what the request's priority allows ---------------------------------------------
     @staticmethod

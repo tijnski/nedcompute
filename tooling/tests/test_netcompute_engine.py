@@ -26,6 +26,14 @@ def fake_engine(reply="Amsterdam is de hoofdstad.", *, status=200, delay=0.0, ke
         def log_message(self, *_):
             pass
 
+        def do_GET(self):
+            ok = status == 200 and self.headers.get("Authorization") == "Bearer " + key
+            data = b'{"data": []}'
+            self.send_response(200 if ok else 401)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             seen.append({"path": self.path, "auth": self.headers.get("Authorization"), "body": body})
@@ -233,6 +241,31 @@ def test_an_answer_that_hit_its_limit_ends_on_a_whole_sentence():
     )
     # A first sentence that is only a small part of the text is not all that is kept.
     assert whole("Ja. " + "woord " * 30).endswith(" …")
+
+
+def test_a_watched_engine_is_skipped_while_it_is_gone_and_used_again_when_it_is_back():
+    with fake_engine("er weer") as (url, seen):
+        backend = DemoEngine([engine(url)], "elders")
+        (row,) = backend.engines
+        assert backend.probe(row) is True
+        # What the watch does with a probe's finding: gone means skipped without waiting ...
+        row.reachable, row.down_until = False, time.monotonic() + 60
+        started = time.monotonic()
+        assert ask(backend).content.startswith("[gesimuleerd]") and time.monotonic() - started < 0.2
+        assert backend.status()[0]["status"] == "paused" and not seen
+        # ... and back means used at once, and shown as reachable before it served anything.
+        row.reachable, row.down_until = True, 0.0
+        assert backend.status()[0]["status"] == "online"
+        assert ask(backend).content == "er weer"
+    assert backend.probe(row) is False  # nothing listens any more
+    wrong = DemoEngine([engine("http://127.0.0.1:9/v1")], "elders", watch=True)
+    try:
+        deadline = time.monotonic() + 5
+        while wrong.engines[0].reachable is None and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert wrong.status()[0]["status"] == "paused" and wrong.engines[0].reachable is False
+    finally:
+        wrong.close()
 
 
 def test_the_api_names_the_engine_and_says_once_where_a_real_answer_came_from(tmp_path):
