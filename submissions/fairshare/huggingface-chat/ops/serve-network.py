@@ -64,6 +64,11 @@ def main():
     parser.add_argument("--api-port", type=int, default=8185)
     parser.add_argument("--portal-port", type=int, default=8184)
     parser.add_argument("--public-portal", action="store_true")
+    parser.add_argument(
+        "--auction",
+        action="store_true",
+        help="also start the block-driven market: priority models in the API, /veiling in the portal",
+    )
     args = parser.parse_args()
     if args.remote_host is not None and not args.remote_directory:
         parser.error("--remote-directory is required with --remote-host")
@@ -115,6 +120,7 @@ def main():
                     "8",
                     "--no-browser",
                     *(["--public-portal"] if args.public_portal else []),
+                    *(["--auction"] if args.auction else []),
                 ],
                 cwd=args.repo,
                 env=environment,

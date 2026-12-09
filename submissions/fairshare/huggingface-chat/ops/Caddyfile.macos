@@ -36,7 +36,7 @@
 
 	@portalRead {
 		method GET HEAD
-		path / /organisaties /capaciteit /routering /verrekening /veiligheid /over /demo /verkenner /app.js /lib.js /network.js /views.js /style.css /favicon.svg /live.js /api/config /api/snapshot /api/evaluation /api/security /api/live/v1/state /api/live/v1/explorer
+		path / /organisaties /capaciteit /routering /verrekening /veiligheid /over /demo /verkenner /veiling /app.js /lib.js /network.js /views.js /style.css /favicon.svg /live.js /auction.js /api/config /api/snapshot /api/evaluation /api/security /api/live/v1/state /api/live/v1/explorer /api/auction/v1/state
 	}
 	handle @portalRead {
 		encode zstd gzip
