@@ -12,7 +12,8 @@ jobs:
   validate:
     # The CLI, as well as Python, needs hybrid TLS; Ubuntu 26.04 supplies OpenSSL 3.5.
     runs-on: ubuntu-26.04
-    timeout-minutes: 18
+    # The combined gate takes about eleven minutes on a development machine; hosted runners are slower.
+    timeout-minutes: 45
     env:
       PYTHONDONTWRITEBYTECODE: '1'
       GOTOOLCHAIN: local
@@ -43,6 +44,8 @@ jobs:
           tar -xzf "$python_archive" -C "$RUNNER_TEMP/onegov-python"
           uv venv --python "$RUNNER_TEMP/onegov-python/python/bin/python3.15" .venv-secure
           uv pip install --python .venv-secure/bin/python -e 'tooling[dev]' -r tooling/requirements-qualification.txt
+          # The gate also runs the OpenAI-compatible gateway's tests with the official SDK.
+          uv pip install --python .venv-secure/bin/python -r submissions/fairshare/openai-audit/requirements.txt
           .venv-secure/bin/python -m playwright install --with-deps chromium
           archive="$RUNNER_TEMP/gitleaks.tar.gz"
           curl --fail --silent --show-error --location --max-time 60 \
