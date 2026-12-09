@@ -1,0 +1,103 @@
+# macOS demo operations
+
+This guide describes the mini-hosted layout for the approved replacement of the
+portfolio at `https://tijnhoorneman.com/`, with Hugging Face Chat UI retained at `/chat`.
+The API returns **simulated model answers**. Record final cutover acceptance in the
+deployment worklog; the configuration described here is not acceptance evidence.
+
+## Mini-hosted topology
+
+All paths below are relative to `/Users/tijnhoorneman/Sites/nedcompute-chat`.
+
+| Component | Location or listener |
+|---|---|
+| Network launch agent | `gui/501/com.nedcompute.chat.network` on the Mac mini |
+| Backend source | `backend/current` → `backend/releases/53d55ff8abce` |
+| Copied Python installation | `backend/runtime/python`: Python 3.15.2, OpenSSL 3.5.10 |
+| Backend virtual environment | `backend/venv`; interpreter `backend/venv/bin/python` |
+| Prebuilt prover | `backend/bin/zkaudit`, supplied through `ONEGOV_ZKAUDIT_BIN` |
+| Private network state | `backend/state` |
+| Audited API / public-profile portal | Loopback `8185/v1` / `8184` |
+| Chat UI launch agent | `gui/501/com.nedcompute.chat.ui`, loopback `18192` |
+| Chat release | `current` → `releases/hf-4c3e8dbcc6af-20261209` |
+| Chat launcher / artifact | `current/runtime.py` / `current/upstream` |
+| Private UI configuration | `config/demo.env`; credential `config/api.key` |
+| MongoDB | Container `nedcompute-chat-mongo`, loopback `18193`, DB `nedcompute_chat` |
+
+Both mini launch agents run as presenter UID 501; their plists are under
+`/Users/tijnhoorneman/Library/LaunchAgents/`. The network agent runs the release's
+`ops/serve-network.py` with `--local-ui-directory /Users/tijnhoorneman/Sites/nedcompute-chat`
+and `--public-portal`. It rotates the API credential, installs it locally with
+private permissions, and restarts only the Chat UI after API readiness.
+The mini-hosted setup has no MacBook runtime or SSH-forwarding dependency.
+The old MacBook network agent is unloaded with `bootout` and persistently disabled
+with `launchctl disable`; its plist is retained for rollback. Keep it disabled:
+starting the old remote supervisor would overwrite the mini's current API key.
+
+## Start and diagnose
+
+Run these checks on the **Mac mini**; SSH access from another machine is optional:
+
+```sh
+CHAT_ROOT=/Users/tijnhoorneman/Sites/nedcompute-chat
+/Applications/Docker.app/Contents/Resources/bin/docker ps --filter name=nedcompute-chat-mongo
+launchctl print gui/501/com.nedcompute.chat.network
+launchctl print gui/501/com.nedcompute.chat.ui
+/opt/homebrew/bin/python3 "$CHAT_ROOT/current/runtime.py" check --source "$CHAT_ROOT/current/upstream" --env-file "$CHAT_ROOT/config/demo.env"
+curl --fail --silent --max-time 60 --output /dev/null http://127.0.0.1:18192/chat/
+```
+
+If the existing Mongo container is stopped, start it with `docker start nedcompute-chat-mongo`.
+Retain its volume. The launcher check validates the build, private key file and
+Mongo retention index without sending inference. Inspect `backend/state/network.log`,
+`logs/ui.log`, and the launch agents' configured output logs without exposing credentials.
+Wait for a real `/chat/` HTTP 200: `/chat` redirects with 308, and a listening socket
+does not establish first-page readiness.
+
+To restart the network, use `launchctl kickstart -k gui/501/com.nedcompute.chat.network`.
+This resets the **ephemeral demo ledger generation**, rotates the API key and
+restarts Chat UI; Mongo history survives independently. If only Chat UI is stopped,
+use `launchctl kickstart -k gui/501/com.nedcompute.chat.ui`.
+An unloaded agent must first be bootstrapped from its retained plist.
+
+## Public routing and acceptance
+
+The deployed Caddy configuration is
+`/Users/tijnhoorneman/Sites/tijnhoorneman-showcase/Caddyfile`; the source template is
+[Caddyfile.macos](Caddyfile.macos). Caddy listens on loopback `18190` behind the existing
+Cloudflare tunnel. It serves the allowlisted NEDcompute portal pages at `/`, retains
+`/chat` and `/chat/*`, and redirects `www` to the canonical hostname.
+
+Keep the chat prefix, HTTPS forwarding and streaming behavior from the template.
+The portal's public profile leaves inference-administration routes unmounted.
+Keep `/gateway`, `/api/gateway/v1/*` and the OpenAI API private. Only the documented
+fixed-choice synthetic-job POST is public; preserve its original-origin check and
+the template's deliberate loopback Host/Origin forwarding.
+
+```sh
+/opt/homebrew/bin/caddy validate --config /Users/tijnhoorneman/Sites/tijnhoorneman-showcase/Caddyfile --adapter caddyfile
+launchctl kickstart -k gui/501/com.tijnhoorneman.showcase.web
+```
+
+After activation, record root and `/chat/` responses, canonical `www`, portal data,
+one synthetic conversation and its audit receipt, history reload, the simulation
+label, and rejection of private routes in the deployment worklog.
+
+## Portfolio backup and rollback
+
+The verified portfolio backup is
+`/Users/tijnhoorneman/Sites/backups/tijnhoorneman-portfolio-20261209-220242`:
+**69 files verified**. Archive SHA-256:
+`1ff2166bc6d0d38eba734e05c687a47621bc89d7e9ff693bac8665ff49de2c77`.
+The original portfolio release remains in place. To restore it at `/`, prepare a
+validated Caddy candidate using that retained release and backed-up configuration,
+while preserving the working `/chat` route. Keep the dedicated backend running if
+chat remains public; do not erase network state, the backup, or the Mongo volume.
+
+## Storage limits
+
+Mongo chat history is **plaintext**, separate from encrypted NEDcompute audit evidence.
+The conversation TTL is 30 days from `createdAt`; deletion is asynchronous.
+It does not cover backups, session/settings collections, or every operational collection.
+Account for those copies in retention/deletion procedures. Persistent chat history does
+not imply that the ephemeral demo ledger or mock inference is a production service.

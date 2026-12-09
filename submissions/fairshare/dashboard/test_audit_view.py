@@ -233,11 +233,11 @@ audit_view.validate(FIXTURE)
 shown = [name for _, rows in audit_view.DISCLOSED for _, name, _ in rows]
 assert len(audit_view.TOTALS) == 22 and set(audit_view.TOTALS) == set(totals()) and sorted(shown) == sorted(audit_view.TOTALS)
 html = audit_view.page(FIXTURE).decode("utf-8")
-assert html.startswith("<!doctype html>\n<html lang=\"nl\">") and "<title>Audit &amp; privacy | NetCompute</title>" in html
+assert html.startswith("<!doctype html>\n<html lang=\"nl\">") and "<title>Audit &amp; privacy | NEDcompute</title>" in html
 assert "<h1>Audit &amp; privacy</h1>" in html and BIG in html
 assert not re.search(r"<script|<style|<img|<iframe|\sstyle=|\son[a-z]+=", html), "no inline script, style or handler"
 assert set(re.findall(r'(?:href|src)="([^"]*)"', html)) == {
-    "/favicon.svg", "/style.css", "#main", "/", "/organisaties", "/capaciteit",
+    "/favicon.svg", "/style.css", "#main", "/", "/chat", "/organisaties", "/capaciteit",
     "/routering", "/verrekening", "/veiligheid", "/over", "/audit", "/api/audit/v1",
     "/veiligheid#mock-validatoren",
 }
@@ -277,7 +277,7 @@ with sync_playwright() as pw:
     with viewer(audit=FIXTURE) as base:
         bodies = browse(page, base + "/audit")
         assert set(bodies) - {"/favicon.svg"} == {"/audit", "/style.css"}, sorted(bodies)
-        expect(page).to_have_title("Audit & privacy | NetCompute")
+        expect(page).to_have_title("Audit & privacy | NEDcompute")
         expect(page.locator("html")).to_have_attribute("lang", "nl")
         expect(page.get_by_role("banner")).to_have_count(1)
         expect(page.get_by_role("main")).to_have_count(1)

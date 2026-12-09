@@ -27,7 +27,7 @@ class InferenceView:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Inference-audit | NetCompute</title>
+  <title>Inference-audit | NEDcompute</title>
   <link rel="stylesheet" href="/style.css">
   <script defer src="/gateway.js"></script>
 </head>

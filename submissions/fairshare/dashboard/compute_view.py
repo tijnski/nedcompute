@@ -6,7 +6,7 @@ from portal_shell import footer, header
 def page(config):
     return f"""<!doctype html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rekeninfrastructuur | NetCompute</title>
+<title>Rekeninfrastructuur | NEDcompute</title>
 <link rel="stylesheet" href="/style.css"><script type="module" src="/compute.js"></script>
 </head><body>{header("/rekeninfrastructuur", config)}
 <main class="wrap compute-page" id="main">
