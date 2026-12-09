@@ -1,0 +1,105 @@
+{
+  "commit_sha": "80ee24b789155c30e5b6216ab25bdc68afb38303",
+  "results": [
+    {
+      "mode": "naive",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 1.0,
+      "placed_norm_share": 1.0,
+      "report": "werkdag/naive/report.json",
+      "scenario": "werkdag",
+      "status": "evaluated"
+    },
+    {
+      "mode": "coordinated",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 1.0,
+      "placed_norm_share": 1.0,
+      "report": "werkdag/coordinated/report.json",
+      "scenario": "werkdag",
+      "status": "evaluated"
+    },
+    {
+      "mode": "fair-share",
+      "offered_chunks": null,
+      "offered_ref_work": null,
+      "offered_requests": null,
+      "on_time_share": null,
+      "placed_norm_share": null,
+      "report": "werkdag/fair-share/report.json",
+      "scenario": "werkdag",
+      "status": "not available"
+    },
+    {
+      "mode": "naive",
+      "offered_chunks": 7936,
+      "offered_ref_work": 1628977.64199998,
+      "offered_requests": 26283682,
+      "on_time_share": 0.5328142083487327,
+      "placed_norm_share": 0.5328,
+      "report": "drukke-dag/naive/report.json",
+      "scenario": "drukke-dag",
+      "status": "evaluated"
+    },
+    {
+      "mode": "coordinated",
+      "offered_chunks": 7936,
+      "offered_ref_work": 1628977.64199998,
+      "offered_requests": 26283682,
+      "on_time_share": 0.5171011003845404,
+      "placed_norm_share": 0.5171,
+      "report": "drukke-dag/coordinated/report.json",
+      "scenario": "drukke-dag",
+      "status": "evaluated"
+    },
+    {
+      "mode": "fair-share",
+      "offered_chunks": null,
+      "offered_ref_work": null,
+      "offered_requests": null,
+      "on_time_share": null,
+      "placed_norm_share": null,
+      "report": "drukke-dag/fair-share/report.json",
+      "scenario": "drukke-dag",
+      "status": "not available"
+    },
+    {
+      "mode": "naive",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 0.9918850658355309,
+      "placed_norm_share": 0.9919,
+      "report": "storing-ministerie/naive/report.json",
+      "scenario": "storing-ministerie",
+      "status": "evaluated"
+    },
+    {
+      "mode": "coordinated",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 0.9898689017380222,
+      "placed_norm_share": 0.9899,
+      "report": "storing-ministerie/coordinated/report.json",
+      "scenario": "storing-ministerie",
+      "status": "evaluated"
+    },
+    {
+      "mode": "fair-share",
+      "offered_chunks": null,
+      "offered_ref_work": null,
+      "offered_requests": null,
+      "on_time_share": null,
+      "placed_norm_share": null,
+      "report": "storing-ministerie/fair-share/report.json",
+      "scenario": "storing-ministerie",
+      "status": "not available"
+    }
+  ],
+  "schema_version": "0.1.0"
+}

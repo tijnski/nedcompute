@@ -1,365 +1,129 @@
-# OneGov Inference Network — Fair Capacity Sharing with GreenPT
+# OneGov Inference Network | Fair capacity sharing
 
-> **Private development bootstrap, 9 December 2026.** The official starter and its history are preserved. Its 56 existing tests and Ruff checks passed during bootstrap; see [baseline evidence](evidence/bootstrap/BASELINE.md). The planned team fair-share implementation, GreenPT live connectivity, dashboard and GPU benchmarks have not yet been completed or verified.
+**Private hackathon development, 9 December 2026.** This branch provides a locally tested evaluation and governance contribution on top of the official starter. It does not claim combined integration, live GreenPT execution or a physical GPU saving. All organisations, demand, capacities, model coefficients and simulation tariffs are fictitious.
 
-**Hosted CI:** the initial GitHub Actions job did not start because GitHub reported an account billing/spending restriction. Local test results above remain valid; no successful hosted CI run is claimed. See [the recorded run](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48269245943).
+## Problem and solution
 
-## Start the four workstreams
+Independent public organisations provision for their own peaks, leaving some accelerators idle while other organisations queue. Our design retains a gateway and decision authority at each organisation, sharing only policy-permitted whole inference tasks. A receiver must protect its own service and authorised critical work before lending unused capacity. GreenPT EU is a required **team** provider (optional in the official challenge); HELD is a future adapter, not connected.
 
-Read [AGENTS.md](AGENTS.md), the [architecture](docs/team/ARCHITECTURE.md), [ownership](submissions/fairshare/OWNERSHIP.md) and [integration plan](submissions/fairshare/INTEGRATION.md). Each agent uses a separate branch and worktree or clone.
+The team combines the federated gateway and allocation approaches from the [official Dutch brief](resources/OneGov3_Challenge_Brief_Overheid_Inferentie_Netwerk.pdf). The existing router selects a task-appropriate model class, filters destinations by data policy and compatibility, then compares delay and cost. Proposed fair-share adds per-organisation weights, borrowing, bounded admission and priority-aware dispatch. The receiving gateway, rather than a central prompt broker, is authoritative. The planned read-only dashboard shows operational metadata only.
 
-| Agent | Assigned branch | Complete implementation prompt |
-|---|---|---|
-| 1 — Scheduling and fair share | `hackathon/scheduler` | [01_scheduler.md](prompts/01_scheduler.md) |
-| 2 — Runtime and GreenPT EU | `hackathon/runtime-greenpt` | [02_runtime_greenpt.md](prompts/02_runtime_greenpt.md) |
-| 3 — Read-only dashboard | `hackathon/dashboard` | [03_dashboard.md](prompts/03_dashboard.md) |
-| 4 — Evaluation and jury evidence | `hackathon/evaluation-docs` | [04_evaluation_docs.md](prompts/04_evaluation_docs.md) |
+See the [architecture and design decisions](docs/team/ARCHITECTURE.md), [ownership](submissions/fairshare/OWNERSHIP.md) and [integration sequence](submissions/fairshare/INTEGRATION.md).
 
-The [shared target contracts and synthetic fixture](submissions/fairshare/contracts/README.md) let these workstreams start in parallel. They do not claim that the new API or modules are already implemented.
+## What is inherited and what is new?
 
-[Download the architecture PDF](docs/team/onegov_bouwplaat_v0_1.pdf) · [Original upstream README](docs/upstream/README.md)
+| Component | Origin and status on this branch |
+|---|---|
+| Four gateways, local and federated routing, explanations | Inherited; mock HTTP demo and original tests passed |
+| Task/model selection, policy, naive/coordinated modes | Inherited; simulated and tested |
+| Fifteen-minute day simulator and placement ledger | Inherited; six baseline runs succeeded |
+| Offered-work reconciliation, report and evidence verification | **Team addition implemented and locally tested**; six evaluated reports, all originally offered work included |
+| Governance, technical-scan evidence map, demo script | **Team addition documented**; pilot proposal, not a signed agreement |
+| Weighted fair-share, runtime admission and borrowing | Separate agent 1 work; unavailable on the executed evaluation revision |
+| Replaceable backend, GreenPT EU | Separate agent 2 work; no live evidence on this branch |
+| Read-only snapshot dashboard | Separate agent 3 work; not integrated or tested here |
+| Real GPUs, vLLM optimisation, HELD | Not evaluated / future work |
 
-![Proposed OneGov architecture](docs/team/onegov_bouwplaat_v0_1.png)
+Executed baseline: `a8696101ffeba74c7d691ece448dc39360c573f3`. Executed evaluator: `80ee24b789155c30e5b6216ab25bdc68afb38303`. Evidence files are added in a later commit; see their own run manifests, not the code commit, for the execution record. No combined revision is qualified.
 
-**Visibility:** this repository is private by user instruction. Any later public release or hackathon submission is a separate decision; public-access criteria are not marked satisfied by this bootstrap.
-
-## Project summary
-
-We propose a federated inference network in which government organisations keep their own gateways and decide which work they accept. Permitted requests can use spare capacity at another member or the **GreenPT EU cloud provider**. Requests restricted to their originating organisation remain local.
-
-Our planned contribution is a fair-share allocation mode, bounded receiving admission, separate reservation and completion accounting, and a dashboard that includes all offered work. Unused capacity shares can be borrowed temporarily, while each member retains control over its own service commitments.
-
-We reuse the official OneGov starter's deterministic router, model-selection rules, four fictitious organisations, simulated scenarios and settlement model. GreenPT will provide real model responses for permitted public or synthetic demo tasks. Local infrastructure remains simulated unless a separately labelled GPU experiment is added.
-
-The outcome to evaluate is timely useful work with explicit distribution and cost trade-offs. A live GreenPT call demonstrates inference connectivity; it does not establish a physical GPU saving.
-
-## Status and contribution inventory
-
-| Component | Origin | Status at this document version | Planned team contribution |
-|---|---|---|---|
-| Four organisation gateways | Upstream gateway.py | Inherited mock implementation; existing test suite passed at bootstrap | Retain internal and federation interfaces |
-| Deterministic routing and decision explanation | Upstream router.py | Existing source inspected | Add one fair-share mode |
-| Token-based work estimate and task/model rules | Upstream model.py and policy.yaml | Existing fictitious model | Reuse; identify estimated versus measured values |
-| Receiver-side acceptance lock and protection | Upstream gateway.py | Existing source inspected | Complete per-organisation/per-tier accounting and bounded queues |
-| Day simulator | Upstream simulate.py | Inherited 15-minute model; existing test suite passed; scenario comparison not yet rerun | Compare three policies and account for all offered work |
-| Capacity settlement | Upstream settlement.py | Existing simulated ledger | Distinguish reservations from completed service |
-| GreenPT EU backend | Team addition | **Required in this design; integration planned** | Real permitted demo calls, quotas, errors and usage |
-| Dashboard | Team addition | Planned | Decisions, service by organisation/tier, usage and mode labels |
-| Local vLLM experiment | Optional team addition | Planned; hardware availability unknown | Separate physical-GPU evaluation |
-| HELD provider integration | Future extension | Not connected; no implementation claimed | Reuse the open provider contract after the hackathon |
-
-Update a status only when the corresponding code and evidence exist. Record the team commit and verification time with every test or evaluation result.
-
-## Upstream baseline and attribution
-
-This proposal is based on [govtechnl/onegov3-inferentie-netwerk](https://github.com/govtechnl/onegov3-inferentie-netwerk), inspected at commit **c81608da3e368592b72e409346fea0f96d481634**.
-
-The inherited gateway, routing, synthetic scenario and settlement functionality is not a new team contribution. Team additions should remain identifiable in the contribution table and commit history.
-
-The starter code is Apache-2.0. Its documentation, rules and data use CC BY 4.0. This bootstrap retains [LICENSE](LICENSE), [LICENSE-DATA](LICENSE-DATA), attribution and upstream history. New code follows Apache-2.0; team documentation and data follow CC BY 4.0 unless a file explicitly states otherwise.
-
-## Architecture
-
-Each organisation runs its own gateway process with two logical interfaces:
-
-- Internal: POST /v1/chat/completions.
-- Federation: POST /federation/v1/chat/completions.
-- Provider status: GET /federation/v1/status.
-- Decision explanation: GET /decisions/<id>.
-
-The shared routing library runs at each organisation. The receiver rechecks its own rules before accepting external work. A shared dashboard receives operational metadata, not request or answer bodies.
+## Architecture and data boundaries
 
 ~~~mermaid
-flowchart TB
-    subgraph A["Organisation A"]
-        APP_A["Local application"] --> G_A["Gateway: policy, routing, admission"]
-        G_A --> B_A["Local backend: mock by default"]
-    end
-    subgraph B["Organisation B"]
-        APP_B["Local application"] --> G_B["Gateway: policy, routing, admission"]
-        G_B --> B_B["Local backend: mock by default"]
-    end
-    G_A <-->|"Permitted work; receiver rechecks"| G_B
-    PEERS["Other member gateways"] <--> G_A
-    G_A --> EU["Local EU provider adapter"]
-    EU --> GREENPT["GreenPT EU API"]
-    G_A -. "Operational metadata" .-> DASH["Dashboard and settlement"]
-    G_B -. "Operational metadata" .-> DASH
-    EU -. "Future adapter contract" .-> HELD["HELD: not connected"]
+flowchart LR
+  A["Origin application"] --> G["Origin gateway / policy / router"]
+  G --> L["Own backend (mock on this branch)"]
+  G --> R["Peer gateway / own admission"]
+  R --> P["Peer backend (mock)"]
+  G -. "Proposed EU adapter" .-> E["GreenPT EU"]
+  G -. "Metadata only" .-> D["Proposed read-only dashboard"]
+  R -. "Metadata only" .-> D
+  G -. "Original demand + outcomes" .-> V["Implemented evaluator"]
 ~~~
 
-The two detailed boundaries illustrate a pattern used by the four starter roles: ministry, executive agency, province and municipalities. A valid demo must show internal and external routing between at least two roles.
+The inherited gateway exposes internal `POST /v1/chat/completions`, federated `POST /federation/v1/chat/completions`, peer `GET /federation/v1/status` and decision `GET /decisions/<id>`. The planned runtime must recheck policy, register attempts and reserve under one receiving lock, then perform backend I/O outside that lock. A timeout is not proof of nonexecution. The contract-shaped snapshot fixture is not a real endpoint result.
 
-The EU adapter is a library instantiated within a member gateway. It does not require a shared prompt proxy. Local and remote execution use the same policy and accounting boundaries.
-
-## Routing inputs and explicit rules — M2, S1
-
-| Input | Authoritative source in the proposed demo | Decision use |
-|---|---|---|
-| Origin organisation | Server-side identity configuration | Access, accounting, fair-share weight |
-| Effective data class | Validated application profile and declared task | Hard destination filter |
-| Tier: critical / interactive / batch | Allowed application profile | Dispatch priority; bounded critical reserve |
-| Task and requested model | Request plus configured task/model policy | Model selection and compatibility |
-| Input/output token budget | Token estimate; exact tokenizer when a real local backend exists | Work estimate and admission budget |
-| Site models and accepted classes | Managed provider configuration | Eligibility |
-| Published capacity/status | Provider, with timestamp and expiry | Candidate estimate |
-| Current accepted work | Receiver's authoritative local state | Final acceptance or rejection |
-| Tariff and spending limit | Versioned configuration | Cost estimate and organisation budget |
-| Backend mode | Explicit configuration | Label simulated versus real execution |
-
-Rules are deterministic. No language model decides the route, priority or settlement.
-
-The router applies hard policy and compatibility filters first. It then uses service commitments, priority, fair-share budget, estimated delay and cost. A faster provider cannot override a data restriction.
-
-A free-form client header is not authentication. The planned demo binds each key/application to allowed origin and priority claims. Full production identity federation is outside this hackathon.
-
-## Data classes and privacy boundaries
-
-All demo content is public or synthetic. The labels model constraints; they do not certify legal permission.
-
-The upstream policy permits:
-
-| Starter data class | Relations |
+| Consumer input | Provider input |
 |---|---|
-| openbaar | Own organisation, federation, research and commercial, with provider conditions |
-| intern | Similar scope, with additional provider conditions |
-| vertrouwelijk | Own organisation and government federation |
-| bijzonder | Own organisation only |
+| Origin, effective data class, task, authorised tier, model class, estimated tokens, request/attempt identity | Supported models and data classes, published capacity/status, accepted workload, tariff, region and trust conditions |
 
-The local-only demonstration uses **bijzonder**. GreenPT receives only an explicitly allowed public demo profile in the first implementation.
+See [routing criteria](docs/routing-criteria.md), [policy](data/policy.yaml), [network](data/network.yaml) and [router source](tooling/inferentienet/router.py). Rules are deterministic; an LLM does not make allocation decisions.
 
-The challenge brief's wording on sensitive data is stricter than the starter's treatment of vertrouwelijk. Ask the challenge owners to resolve that mapping. Any tightened team policy must be recorded as a deliberate change and applied consistently to all comparison modes. Do not claim that the unmodified starter already implements a stricter mapping.
+**One policy variant for all reported comparisons:** inherited policy 0.1, with `bijzonder` local-only; `vertrouwelijk` own or federated; `intern` and `openbaar` may use research/commercial with configured conditions. All inputs are synthetic. The challenge requires sensitive data to stay in its own organisation. Therefore the starter's `vertrouwelijk` mapping is not asserted as a lawful production policy: actual sensitive/confidential data would remain local pending legal/security review and an explicitly versioned stricter policy. A tighter variant requires a fresh comparison of all modes. Client-supplied headers are not production authentication.
 
-Operational evidence excludes API keys, personal data and confidential prompt text. A deployment with multiple logical gateways on one laptop is a protocol demonstration, not production isolation.
+## Reproduce the baseline and evaluation
 
-## GreenPT EU integration — required team feature
-
-**Current status: planned; no successful live call has yet been recorded.**
-
-| Field | Intended configuration |
-|---|---|
-| Provider ID | greenpt-eu |
-| Role | EU commercial inference provider behind each member's outbound policy |
-| Base URL | https://api.eu.greenpt.ai/v1 |
-| Model | Select from GET /v1/models on this host and pin the selected ID |
-| Authentication | GREENPT_API_KEY in the server environment |
-| Permitted content | Public/synthetic content in the allowed public demo profile |
-| Limits | Per-organisation token/spending limit plus shared account budget |
-| Runtime signals | Observed latency, concurrency, 429/503 and Retry-After where provided |
-| Usage | Provider-reported prompt/completion tokens and request identifier |
-| Unknowns | Physical GPU count, GPU utilisation and internal scheduling |
-| Region behaviour | No automatic fallback to a US endpoint |
-
-GreenPT's documentation states that the base URL selects the inference region and provides an explicit EU host. The models available on that host are authoritative for that region. See [regional endpoints](https://docs.greenpt.ai/regions), [Models API](https://docs.greenpt.ai/models) and [chat completions](https://docs.greenpt.ai/chat-completion).
-
-The upstream starter offers participant credits but no built-in per-organisation quotas. For P0, assign a fixed GreenPT sub-budget to each gateway; their sum stays below the account budget reserved for this demo. Reserve the estimated maximum request cost before dispatch, then reconcile reported usage. Independent local counters cannot enforce a dynamically shared account limit. Dynamic redistribution of this money budget requires shared transactional accounting later and is separate from lending local compute shares.
-
-Required evidence after implementation:
-
-- A permitted public request reaches GreenPT and returns a real model response.
-- A local-only request never reaches the GreenPT adapter.
-- Missing credentials, exhausted budget and provider errors produce explicit results.
-- The evidence records model, EU base URL, execution mode, timestamp and sanitised usage.
-- The API key is absent from source, client bundles and evidence.
-
-The fictitious eu-cloud site in the day simulator remains a model. Its invented GPU inventory must not be presented as GreenPT's infrastructure.
-
-## Capacity allocation and settlement — M4, C2
-
-### Allocation
-
-The proposed fair-share mode adds:
-
-1. Protected local capacity configured by each receiving organisation.
-2. Explicit work shares per member within an authorised priority class.
-3. Temporary borrowing of unused shares.
-4. Bounded queue and outstanding-work budgets.
-5. Correct accounting of critical reserve consumption.
-6. Reallocation of **new dispatches** when demand returns.
-
-A weighted work-credit scheduler is sufficient for the prototype. Credits represent estimated reference work, not cryptocurrency.
-
-Shares are a policy over a configured window. They are not hard instantaneous guarantees when long, non-preemptible requests are running. Task-size bounds and queue limits make this limitation manageable.
-
-### Acceptance
-
-Extend the existing receiver-side lock rather than introducing a new central broker. Policy recheck, budget check, request/attempt registration and reservation happen atomically.
-
-Release active work budget after completion or confirmed cancellation. An expired timer alone must not free capacity that a running inference request still occupies.
-
-A separate reserve/commit lease API is a later option for advance reservations, not necessary for the first immediate-dispatch flow.
-
-After an explicit rejection before execution, another permitted destination may be tried. If acceptance is ambiguous, do not automatically start another execution attempt. Query the existing attempt ID where possible; otherwise keep its state unknown until reconciliation or an explicit restart decision. A timeout does not establish that the original work stopped.
-
-### Settlement
-
-Reuse fixed fictitious tariffs for the simulated federation. Record supplied capacity, consumed capacity and net position for each participant.
-
-Keep these states separate:
-
-- Accepted/reserved.
-- Executed, with a final status and usage source.
-- Settled under a stated tariff version.
-
-An illustrative settlement example is: A consumes 2 simulated GPU-hours from B at EUR 3 per GPU-hour and an interactive multiplier of 1.0; A has a EUR 6 simulated debit and B a EUR 6 simulated credit. These are invented demonstration values, not GreenPT prices.
-
-GreenPT usage is a separate external-service record. A provider-reported token count can support accounting; it is not proof of model correctness or independently verified physical GPU time.
-
-## Governance and legal arrangement — M3, S2, C1
-
-The proposed pilot arrangement is a cooperation covenant with a technical accession agreement and service-level agreement. This is a design for discussion with the challenge lawyers, not a finding that a legal basis already exists.
-
-| Responsibility | Proposed owner |
-|---|---|
-| Data and task classification | Originating organisation |
-| Local acceptance and protected capacity | Receiving organisation |
-| Shared priorities, tariffs and policy changes | Participant governance group |
-| Technical incidents | Affected gateway operators |
-| Disputed allocation or settlement | Operational review, then designated governance representatives |
-
-The pilot documentation should state participating parties, responsibilities, budget rules, incident handling, exit arrangements and unresolved legal questions.
-
-Interoperability is addressed at four levels:
-
-- Legal: cooperation and service agreements to be reviewed.
-- Organisational: responsibilities and escalation.
-- Semantic: common definitions of task, model, data class, tier, accepted work and completed work.
-- Technical: versioned gateway/backend contracts and reproducible configuration.
-
-## Reproduction — inherited starter commands
-
-During bootstrap, an isolated virtual environment installed `tooling/` with `.[dev]`; `python -m pytest -q` passed 56 tests and `python -m ruff check .` passed. See the [actual baseline record](evidence/bootstrap/BASELINE.md). The standalone federation demo, scenario comparison and gateway launch commands below are inherited commands, not newly verified team-feature runs.
-
-From a checkout of the starter:
+Python 3.10+ per starter; tested with Python 3.14.7 on macOS ARM64. Start from a clean checkout of this branch. Commands executed with the project development dependencies (run from repository root unless noted):
 
 ~~~bash
 cd tooling
-python -m venv .venv
-source .venv/bin/activate
-pip install -e '.[dev]'
-pytest -v
-python examples/federation_demo.py
-python -m inferentienet.simulate --scenario drukke-dag --compare
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[dev]'
+.venv/bin/python -m pytest -q
+.venv/bin/python -m ruff check .
+.venv/bin/python examples/federation_demo.py
+.venv/bin/python -m inferentienet.simulate --scenario drukke-dag --mode naive --out results/drukke-dag-naive
+cd ..
+tooling/.venv/bin/python submissions/fairshare/evaluation/run_scenarios.py --scenario all --mode all --out results/evaluation
+tooling/.venv/bin/python submissions/fairshare/evaluation/verify_reports.py results/evaluation
+tooling/.venv/bin/python -m ruff check --config tooling/pyproject.toml submissions/fairshare/evaluation
 ~~~
 
-To start the existing four mock gateways separately:
+The direct simulator command was executed with an equivalent output path under evidence, for all three scenarios and both modes. The evaluator writes a real pre-routing manifest, source/input hashes, final observations, reports and a comparison index. It refuses to attach a revision claim to dirty tracked code. Output directory `results/` is ignored. The exact recorded commands, output paths and dependency versions are in the [baseline record](evidence/evaluation/baseline/baseline.json) and each [scenario run manifest](evidence/evaluation/scenarios/werkdag/naive/run.json).
 
-~~~bash
-python -m inferentienet.gateway --all
-~~~
+**Observed:** 56 inherited tests; on the evaluator revision 73 tests (17 new synthetic contract tests), both Ruff scopes clean, six reports reconciled; fair-share explicitly unavailable. [Full local test output](evidence/evaluation/final-pytest.log) · [Verification](evidence/evaluation/verify-reports.log). Hosted CI had an account billing/spending restriction at bootstrap; see [bootstrap baseline](evidence/bootstrap/BASELINE.md) and [run annotation](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48269245943). No hosted CI success is asserted.
 
-Before submission, replace this section with the exact tested team setup, mock-demo command, GreenPT-demo command and evaluation command. Do not document a proposed command as working before it exists.
+## Results: all originally offered work
 
-API credentials must be provided through the documented local environment. A scanner without credits should still be able to run the visibly labelled mock scenario and inspect sanitised evidence of a separate live GreenPT run.
+Numerator: on-time completed original reference GPU-seconds, each original chunk at most once. Denominator: every original offered reference GPU-second, including refusals, failures, cancellations, unfinished and unknown work. Retrying never increases it. Reference work is fixed before routing. This differs from the starter's placement-based `within_norm_share`.
 
-## Evaluation and evidence
+| Scenario | Offered ref GPU-seconds | Naive | Coordinated | Fair-share |
+|---|---:|---:|---:|---|
+| werkdag | 1,011,731.338 | 100.00% | 100.00% | not available |
+| drukke-dag | 1,628,977.642 | 53.28% | 51.71% | not available |
+| storing-ministerie | 1,011,731.338 | 99.19% | 98.99% | not available |
 
-Compare:
+Naive is the starter's delay/cost-driven routing without coordinated protection, **not round-robin**. The baseline uses the same demand, policy, model catalogue, scenario and tariffs in both modes. Every chunk finished in these six runs; therefore the percentages agree, to rounding, with the original placement-based metric. Refusal, remaining work, unknown results and duplicates are separately tested with explicit synthetic fixtures, not presented as benchmark results.
 
-| Mode | Meaning |
+On drukke-dag, coordinated routing improves the interactive on-time shares for the ministry (89.63% to 100%), province (91.28% to 100%) and municipalities (96.90% to 100%) but reduces the executive organisation's interactive share (30.78% to 26.04%). These are original users' outcomes including remote executions. They expose the trade-off; no fairness improvement from a new scheduler is claimed.
+
+[Comparison JSON](evidence/evaluation/scenarios/comparison.json) · [Naive busy-day report](evidence/evaluation/scenarios/drukke-dag/naive/report.json) · [Coordinated busy-day report](evidence/evaluation/scenarios/drukke-dag/coordinated/report.json) · [Evaluation method and limits](docs/team/EVALUATION.md).
+
+## GreenPT EU: separate live evidence required
+
+**Status on this branch: not live-verified, integration not available.** The simulated `eu-cloud` site is not GreenPT. The event lists GreenPT as optional; our team makes it a required provider.
+
+| Configuration | Requirement (not a claim of existing runtime flags) |
 |---|---|
-| naive | Existing routing without the extra coordination constraints; not round-robin |
-| coordinated | Existing local preference and receiving protection |
-| fair-share | Proposed work-share and borrowing extension |
+| Provider ID / base URL | greenpt-eu / https://api.eu.greenpt.ai/v1 |
+| Model | Exact ID returned by GET /models relative to this EU base; not selected/verified here |
+| Secret | GREENPT_API_KEY in server environment only; never in frontend, repository or evidence |
+| Input | Explicit public/synthetic profile only; no local-only work |
+| Budget | Fixed EUR sub-budget per gateway; sum within allocated account budget; reserve worst-case cost before I/O |
+| Failure | No automatic EU-to-US or mock fallback; ambiguous response remains unknown |
+| Telemetry | Request/attempt, configured/returned model, provider-reported usage if available, elapsed time, cost source; unknown is null |
 
-Keep inputs, model rules, tariffs and the data-policy variant identical across modes. Start with werkdag, drukke-dag and storing-ministerie.
+Agent 2 coordinates the single bounded real smoke test. No live call, credit purchase or key disclosure occurred in evaluation. Actual provider usage, tariffs, physical GPU inventory and energy remain unknown. See the [provider contract](submissions/fairshare/contracts/backend.md) and [starter GreenPT guidance](docs/integrations/greenpt-api.md). Runtime configuration/start commands will be linked after testing on the integrated revision.
 
-Report by organisation and service class:
+## Governance, settlement and limits
 
-- Offered requests and offered reference work.
-- Completed within norm, completed late, refused, failed, cancelled and remaining.
-- Capacity supplied/consumed and external cost.
-- Effects on local users at receiving organisations.
-- Predicted versus completed work.
+The proposed legal vehicle is a pilot cooperation covenant with a service-level and accession agreement; see [governance](docs/team/GOVERNANCE.md). The origin classifies and authorises; each receiver controls local capacity and final admission; a joint governance board versions weights, tariffs and incident rules. The starter's fictional ledger records **placement estimates**, not actual incurred or settled costs. A proposed execution-based model retains each attempt's costs separately from unique useful completion. Actual settlement is unavailable here.
 
-The main simulator success share should use **all offered reference work** as its denominator. Preserve the original amount across deferrals and retries.
+The simulator is a 15-minute fluid model. Its delay is relative to the end of the arrival slot, not time-to-first-token. It cannot prove real batching, utilisation, energy use or physical GPU savings. Four logical organisations on one laptop do not establish production isolation. See [evaluation](docs/team/EVALUATION.md) and [three-minute demo](docs/team/DEMO.md).
 
-### Measurement limits
+## Criteria and evidence
 
-The starter uses fictitious reference-GPU-seconds in 15-minute slots. Its delay is relative to the end of the arrival slot. It does not model batching, KV memory, cold starts or real hardware. It does not measure user TTFT.
+The [Dutch brief](resources/OneGov3_Challenge_Brief_Overheid_Inferentie_Netwerk.pdf) is authoritative; criterion IDs are the starter's navigation IDs from [judging-criteria.md](docs/judging-criteria.md). The [complete criterion → implementation → check → evidence matrix](docs/team/EVIDENCE.md) includes M1–M5, S1–S3, X1–X4 and C1–C3; it distinguishes inherited mock evidence, team implementation, proposals and absent integrations.
 
-A physical-GPU experiment, if added, must be separate, with fixed model/configuration, identical offered workload and measured end-to-end latency. To claim fewer GPUs for the same service, run the same workload with fewer physical GPUs and demonstrate the same service limits.
-
-**No measured performance result is claimed in this README version.**
-
-### Planned evidence artifacts
-
-These are proposed artifacts, not links to files that already exist:
-
-| Planned artifact | Purpose |
+| Requirement | Current evidence |
 |---|---|
-| evidence/run-manifest.json | Team commit, time, modes, dependency versions, policy/data identifiers and model/provider setup |
-| evidence/test-results.txt | Actual test command, output and exit status |
-| evidence/decisions.jsonl | Sanitised route, exclusions, policy version and decision ID |
-| evidence/usage.jsonl | Request/attempt, provider, end status, usage and source |
-| evidence/results.csv | Comparable results across scenarios and modes |
-| docs/team/GOVERNANCE.md | Chosen pilot arrangement, roles and unresolved questions |
+| M1 local and cross-organisation routing | [Actual inherited mock demo](evidence/evaluation/baseline/federation-demo.log) |
+| M2 transparent criteria and inputs | [Policy](data/policy.yaml), [router](tooling/inferentienet/router.py), [demo](evidence/evaluation/baseline/federation-demo.log) |
+| M3 named legal vehicle | [Pilot proposal](docs/team/GOVERNANCE.md), not legal approval |
+| M4 priority and two-sided settlement | [Placement ledger example](evidence/evaluation/baseline/drukke-dag/coordinated/ledger.csv), [evaluation](docs/team/EVALUATION.md), [proposed rules](docs/team/GOVERNANCE.md) |
+| M5 open source/readable explanation | Licences and attribution present; **public accessibility blocked** by private-development instruction |
 
-These names are a project convention, not a claimed scanner standard. Link each artifact from this README only after it exists on the submitted commit.
+## Attribution, licensing and release
 
-## Assessment evidence map
+Based on [GovTechNL and contributors' OneGov starter](https://github.com/govtechnl/onegov3-inferentie-netwerk/tree/c81608da3e368592b72e409346fea0f96d481634), upstream commit `c81608da3e368592b72e409346fea0f96d481634`. Preserve its history and [original README](docs/upstream/README.md). Code Apache-2.0 ([LICENSE](LICENSE)); data/documentation CC BY 4.0 ([LICENSE-DATA](LICENSE-DATA)). Team changes are identified above; no endorsement by challenge owners is claimed.
 
-The criterion IDs below come from the starter's judging-criteria document. They are navigation aids, not a claimed technical specification of the AI scanner.
-
-| ID | What the submission must make discoverable | Existing anchor | Planned team evidence |
-|---|---|---|---|
-| M1 | Internal and external routing across at least two roles; simulation labels | gateway.py and federation_demo.py | Local, peer and GreenPT routes with decision IDs |
-| M2 | Routing criteria plus consumer/provider information | policy.yaml, network.yaml, router.py | Input table, validation and route explanation |
-| M3 | Named legal/administrative arrangement and rationale | docs/legal-context.md | Pilot arrangement and lawyer-discussion outcome |
-| M4 | Scarcity allocation and both sides of settlement | settlement.py and policy.yaml | Shares, reserves, borrowing and supplied/consumed ledger |
-| M5 | Open source and readable explanation | LICENSE, LICENSE-DATA, CONTRIBUTING.md | Public team repo, attribution, licences and README |
-| S1 | Configurable and auditable decisions | Decision.steps and /decisions/<id> | Same request under two documented policy versions |
-| S2 | Governance and escalation | docs/coordination.md | Decision-rights table and escalation path |
-| S3 | Simple setup, joining and failure handling | tooling/README.md and HTTP mocks | Tested install/run procedure and failure demo |
-| C1 | Interoperability across four layers | This governance/contract design | Legal, organisational, semantic and technical mapping |
-| C2 | Concrete token-aware settlement | Model.ref_gpu_seconds and ledger | Input/output usage with tariff version and measurement source |
-| C3 | Scale beyond four members | Peer/status interfaces | Fifth-member configuration and scaling limitations |
-
-The table is a work plan. No row is marked verified until its evidence is available.
-
-## Limits and failure behaviour
-
-- The four organisations and local capacity figures are fictitious.
-- The inherited mock gateways have no production identity/trust system.
-- Proposed team admission, dashboard and GreenPT code are not yet implemented in this version.
-- Restricted demand can exceed local capacity; sharing cannot remove a local-only constraint.
-- Higher overall throughput can coexist with worse outcomes for one member; show both.
-- A stale peer status can lead to rejection. The receiver remains authoritative.
-- Failed or unknown attempts remain visible in accounting.
-- If streaming is added, do not concatenate a retry's response onto an already started stream.
-- API inference does not reveal the provider's physical GPU efficiency.
-- HELD is a future integration, not a live network participant.
-
-## Scaling and HELD follow-up — C3
-
-A fifth member needs an agreed identity, accepted policy version, peer endpoint, model catalogue, capacity/budget contract and settlement rules.
-
-With many members, pairwise status polling becomes expensive. A metadata directory or regional aggregation can reduce polling while receivers keep local admission control. This is a future design option.
-
-HELD could later expose the same capabilities, status, acceptance, execution and usage contract. It receives no special routing preference. Blockchain settlement and proof-of-inference are outside the hackathon request path and outside the current implementation claim.
-
-## Submission checklist
-
-The official submission is through Alkemio by **10 December 2026, 14:00 Europe/Amsterdam**. The official brief permits a simulated prototype, requires explicit allocation/settlement and a named governance/legal vehicle, and asks for a pitch of at most 3 minutes with at most 10 slides.
-
-Before submission, record:
-
-- Public team repository URL and exact submitted commit.
-- Tested run commands and actual evidence links.
-- Architecture, governance and limitations.
-- Pitch deck and optional demo recording.
-- GreenPT live/mock status.
-- Attribution and licence files.
-
-The exact AI-techscan contract has not been supplied. This README is organised for factual discovery and verification by both readers and tools.
-
-## Sources
-
-- [Official starter README](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608da3e368592b72e409346fea0f96d481634/README.md)
-- [Dutch challenge brief](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608da3e368592b72e409346fea0f96d481634/resources/OneGov3_Challenge_Brief_Overheid_Inferentie_Netwerk.pdf)
-- [Architecture](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608da3e368592b72e409346fea0f96d481634/docs/architecture.md)
-- [Criteria](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608da3e368592b72e409346fea0f96d481634/docs/judging-criteria.md)
-- [Simulation](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608da3e368592b72e409346fea0f96d481634/docs/simulation.md)
-- [Coordination](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608da3e368592b72e409346fea0f96d481634/docs/coordination.md)
-- [GreenPT starter integration](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608da3e368592b72e409346fea0f96d481634/docs/integrations/greenpt-api.md)
-- [Event and deadline](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608da3e368592b72e409346fea0f96d481634/EVENT.md)
+Official deadline: **10 December 2026, 14:00 Europe/Amsterdam**, Alkemio, public repository and max. 3-minute pitch/10-slide deck. [EVENT.md](EVENT.md). This development repository remains private by user instruction; M5 and final submission are not complete. Public release, pitch deck and actual Alkemio submission require a later explicit team decision. [Agent 4 handoff](worklogs/agent-4.md).

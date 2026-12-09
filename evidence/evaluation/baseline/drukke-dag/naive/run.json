@@ -1,0 +1,76 @@
+{
+  "artifact_hashes": {
+    "decisions.csv": "ab7948b9d3c9e0315f46e83941aa24409e8ad6221cd5fda6c65db47af240dcc5",
+    "ledger.csv": "b7ef095999529b808459764edde8f2acbf005bd28084e31fe730616bcd097cea",
+    "sites.csv": "01620bb70bfe1a177f2f8927773d7dbf72aa0847b6db3b49bcab4df45d642169",
+    "stdout.log": "d46c561a6c802c4d015315ff9855228e8234c569b536b1933b420c81779c2d9c",
+    "summary.json": "c9d9b7979fd943d543b5ab1cec43542092915a8a94dc61832408e18e38fb933d"
+  },
+  "command": ".venv/bin/python -m inferentienet.simulate --scenario drukke-dag --mode naive --out \"../evidence/evaluation/baseline/drukke-dag/naive\"",
+  "commit_sha": "a8696101ffeba74c7d691ece448dc39360c573f3",
+  "execution_mode": "mock",
+  "exit_status": 0,
+  "input_hashes": {
+    "data/demand/werkdag.csv": "b91f682b58c00d76373dc27c43662fe1eecbb4c0fb7d68c2556d111b8bab57c8",
+    "data/network.yaml": "8e0822f0670d3109b1489bbd63296ab92dbd7480b96a854bc62e2ad8d3eb1dd8",
+    "data/policy.yaml": "6dee3c54c8cb91e09c6fdfe44eb8f05787cef271b6b97bb4d59066888afafd3c",
+    "data/scenarios.yaml": "3ff603e81680af93457342a9a45180b7160583726abd8e3d22abdb5c44b17b90",
+    "data/schemas/demand-row.schema.json": "5d82e51acf668bab34c6795c85fe465193fd4ea9d81398518822fdddb6c73c96",
+    "data/schemas/network.schema.json": "e5290395ab6f3f0ef4a3a5ac4d9def6cf0e4e88298fc3f79247cc0492d6dab7f",
+    "data/schemas/policy.schema.json": "ce6f30203786578965542cd639d38e02b56f9f6f529f8ef4971e253a27741e71",
+    "data/schemas/scenarios.schema.json": "ed34c89a80f76059e20a412d22455d62c3520a1f8ded78cfc388a3fc6b85c02c"
+  },
+  "limitations": [
+    "Inherited placement-based within_norm_share, not all offered work",
+    "No pre-routing manifest or physical GPU telemetry in this original direct CLI run"
+  ],
+  "measurement_sources": [
+    "simulator"
+  ],
+  "mode": "naive",
+  "observed_output_last_modified_utc": "2026-12-09T09:27:18.030413Z",
+  "policy_variant": {
+    "bijzonder": [
+      "eigen"
+    ],
+    "intern": [
+      "eigen",
+      "federatie",
+      "onderzoek",
+      "commercieel"
+    ],
+    "openbaar": [
+      "eigen",
+      "federatie",
+      "onderzoek",
+      "commercieel"
+    ],
+    "vertrouwelijk": [
+      "eigen",
+      "federatie"
+    ]
+  },
+  "policy_version": "0.1",
+  "run_id": "a8696101ffeb-drukke-dag-naive-inherited",
+  "runtime": {
+    "dependencies": {
+      "jsonschema": "4.26.0",
+      "onegov3-inferentie-netwerk-tooling": "0.1.0",
+      "openapi-spec-validator": "0.9.0",
+      "pytest": "9.2.0",
+      "pyyaml": "6.0.4",
+      "ruff": "0.17.6"
+    },
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.14.7"
+  },
+  "scenario": "drukke-dag",
+  "schema_version": "0.1.0",
+  "time_source": "actual output file modification time, not measured process start",
+  "units": {
+    "cost": "fictional EUR estimates",
+    "time": "slot-relative seconds",
+    "work": "fictional reference GPU-seconds or GPU-hours as labelled"
+  },
+  "working_directory": "tooling/"
+}

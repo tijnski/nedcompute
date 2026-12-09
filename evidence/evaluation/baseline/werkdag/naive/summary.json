@@ -1,0 +1,237 @@
+{
+  "scenario": "werkdag",
+  "mode": "naive",
+  "totals": {
+    "chunks": 5868,
+    "gpu_hours_ref": 281.036,
+    "migrated_chunks": 907,
+    "migrated_work_share": 0.2076,
+    "mean_delay_s": 145.6,
+    "within_norm_share": 1.0,
+    "deferred_chunks": 0,
+    "refused_chunks": 0,
+    "unfinished_chunks": 0,
+    "federation_eur": 42.33,
+    "external_eur": 16.93
+  },
+  "org_tier": {
+    "ministerie/kritiek": {
+      "chunks": 1,
+      "gpu_hours_ref": 0.018,
+      "mean_delay_s": 0.0,
+      "p95_delay_s": 0.0,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "lokaal": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "ministerie/interactief": {
+      "chunks": 1097,
+      "gpu_hours_ref": 39.135,
+      "mean_delay_s": 0.0,
+      "p95_delay_s": 0.0,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "lokaal": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "ministerie/batch": {
+      "chunks": 194,
+      "gpu_hours_ref": 16.167,
+      "mean_delay_s": 291.9,
+      "p95_delay_s": 989.5,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "extern": 0.8247,
+        "federatie": 0.1753
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "uitvoering/interactief": {
+      "chunks": 2051,
+      "gpu_hours_ref": 125.525,
+      "mean_delay_s": 0.0,
+      "p95_delay_s": 0.0,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "lokaal": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "uitvoering/batch": {
+      "chunks": 290,
+      "gpu_hours_ref": 24.167,
+      "mean_delay_s": 1040.9,
+      "p95_delay_s": 3021.4,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "lokaal": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "provincie/kritiek": {
+      "chunks": 2,
+      "gpu_hours_ref": 0.058,
+      "mean_delay_s": 1.0,
+      "p95_delay_s": 1.0,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "federatie": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "provincie/interactief": {
+      "chunks": 924,
+      "gpu_hours_ref": 22.06,
+      "mean_delay_s": 0.0,
+      "p95_delay_s": 0.0,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "lokaal": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "provincie/batch": {
+      "chunks": 115,
+      "gpu_hours_ref": 9.583,
+      "mean_delay_s": 1112.4,
+      "p95_delay_s": 2553.3,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "federatie": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "gemeenten/interactief": {
+      "chunks": 1015,
+      "gpu_hours_ref": 29.434,
+      "mean_delay_s": 0.6,
+      "p95_delay_s": 1.0,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "federatie": 0.6,
+        "lokaal": 0.4
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    },
+    "gemeenten/batch": {
+      "chunks": 179,
+      "gpu_hours_ref": 14.889,
+      "mean_delay_s": 24.4,
+      "p95_delay_s": 173.1,
+      "within_norm_share": 1.0,
+      "work_share": {
+        "extern": 1.0
+      },
+      "deferred_chunks": 0,
+      "refused_chunks": 0,
+      "unfinished_chunks": 0
+    }
+  },
+  "sites": {
+    "min-rc1": {
+      "utilisation": 0.2719,
+      "external_share": 0.0,
+      "own_users_mean_delay_s": 0.0,
+      "own_users_within_norm_share": 1.0,
+      "peak_backlog_s": 0
+    },
+    "uvo-rc1": {
+      "utilisation": 0.4995,
+      "external_share": 0.1676,
+      "own_users_mean_delay_s": 0.0,
+      "own_users_within_norm_share": 1.0,
+      "peak_backlog_s": 40305.1
+    },
+    "prov-dc1": {
+      "utilisation": 0.2298,
+      "external_share": 0.0,
+      "own_users_mean_delay_s": 0.0,
+      "own_users_within_norm_share": 1.0,
+      "peak_backlog_s": 0
+    },
+    "gem-shared": {
+      "utilisation": 0.2453,
+      "external_share": 0.0,
+      "own_users_mean_delay_s": 0.0,
+      "own_users_within_norm_share": 1.0,
+      "peak_backlog_s": 0
+    },
+    "onderzoek-ai": {
+      "utilisation": 0.098,
+      "external_share": 1.0,
+      "own_users_mean_delay_s": null,
+      "own_users_within_norm_share": null,
+      "peak_backlog_s": 26400.0
+    },
+    "eu-cloud": {
+      "utilisation": 0.0,
+      "external_share": null,
+      "own_users_mean_delay_s": null,
+      "own_users_within_norm_share": null,
+      "peak_backlog_s": 0
+    }
+  },
+  "settlement": {
+    "ministerie": {
+      "supplied_gpu_hours": 0.0,
+      "used_gpu_hours": 2.2667,
+      "external_gpu_hours": 8.8889,
+      "receivable_eur": 0.0,
+      "payable_eur": 2.856,
+      "external_eur": 8.0,
+      "net_gpu_hours": -2.2667,
+      "net_eur": -2.856
+    },
+    "uitvoering": {
+      "supplied_gpu_hours": 24.1079,
+      "used_gpu_hours": 0.0,
+      "external_gpu_hours": 0.0,
+      "receivable_eur": 42.3308,
+      "payable_eur": 0.0,
+      "external_eur": 0.0,
+      "net_gpu_hours": 24.1079,
+      "net_eur": 42.3308
+    },
+    "provincie": {
+      "supplied_gpu_hours": 0.0,
+      "used_gpu_hours": 7.7127,
+      "external_gpu_hours": 0.0,
+      "receivable_eur": 0.0,
+      "payable_eur": 9.8049,
+      "external_eur": 0.0,
+      "net_gpu_hours": -7.7127,
+      "net_eur": -9.8049
+    },
+    "gemeenten": {
+      "supplied_gpu_hours": 0.0,
+      "used_gpu_hours": 14.1285,
+      "external_gpu_hours": 9.9259,
+      "receivable_eur": 0.0,
+      "payable_eur": 29.6699,
+      "external_eur": 8.9333,
+      "net_gpu_hours": -14.1285,
+      "net_eur": -29.6699
+    }
+  }
+}

@@ -1,0 +1,29 @@
+Scenario 'werkdag', mode 'naive'
+  work 281.0 ref GPU-h in 5868 chunks | mean delay 146 s | within norm 100% | moved 21%
+  deferred 0 | refused 0 | unfinished 0 | federation EUR 42.33 | external EUR 16.93
+
+  org/tier                  mean s   p95 s  in norm  lokaal  federatie  extern
+  ministerie/kritiek             0       0     100%    100%         0%      0%
+  ministerie/interactief         0       0     100%    100%         0%      0%
+  ministerie/batch             292     990     100%      0%        18%     82%
+  uitvoering/interactief         0       0     100%    100%         0%      0%
+  uitvoering/batch            1041    3021     100%    100%         0%      0%
+  provincie/kritiek              1       1     100%      0%       100%      0%
+  provincie/interactief          0       0     100%    100%         0%      0%
+  provincie/batch             1112    2553     100%      0%       100%      0%
+  gemeenten/interactief          1       1     100%     40%        60%      0%
+  gemeenten/batch               24     173     100%      0%         0%    100%
+
+  site           utilisation  external share  own users: mean delay s  in norm  peak backlog s
+  min-rc1                27%              0%                        0     100%               0
+  uvo-rc1                50%             17%                        0     100%           40305
+  prov-dc1               23%              0%                        0     100%               0
+  gem-shared             25%              0%                        0     100%               0
+  onderzoek-ai           10%            100%                        -        -           26400
+  eu-cloud                0%               -                        -        -               0
+
+  settlement      supplied GPU-h  used GPU-h  receivable  payable  external   net EUR
+  ministerie                0.00        2.27        0.00     2.86      8.00     -2.86
+  uitvoering               24.11        0.00       42.33     0.00      0.00     42.33
+  provincie                 0.00        7.71        0.00     9.80      0.00     -9.80
+  gemeenten                 0.00       14.13        0.00    29.67      8.93    -29.67

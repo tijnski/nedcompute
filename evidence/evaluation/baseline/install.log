@@ -1,0 +1,99 @@
+Obtaining file://$CLONE/tooling
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Collecting pyyaml>=6.0 (from onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached pyyaml-6.0.4-cp314-cp314-macosx_11_0_arm64.whl.metadata (2.3 kB)
+Collecting jsonschema>=4.18 (from onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached jsonschema-4.26.0-py3-none-any.whl.metadata (7.6 kB)
+Collecting pytest>=8.0 (from onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached pytest-9.2.0-py3-none-any.whl.metadata (7.9 kB)
+Collecting ruff>=0.4 (from onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached ruff-0.17.6-py3-none-macosx_11_0_arm64.whl.metadata (20 kB)
+Collecting openapi-spec-validator>=0.7 (from onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached openapi_spec_validator-0.9.0-py3-none-any.whl.metadata (6.5 kB)
+Collecting attrs>=22.2.0 (from jsonschema>=4.18->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+Collecting jsonschema-specifications>=2023.03.6 (from jsonschema>=4.18->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached jsonschema_specifications-2025.9.1-py3-none-any.whl.metadata (2.9 kB)
+Collecting referencing>=0.28.4 (from jsonschema>=4.18->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached referencing-0.37.0-py3-none-any.whl.metadata (2.8 kB)
+Collecting rpds-py>=0.25.0 (from jsonschema>=4.18->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached rpds_py-2026.9.1-cp314-cp314-macosx_11_0_arm64.whl.metadata (4.1 kB)
+Collecting jsonschema-path<0.6.0,>=0.5.0 (from openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached jsonschema_path-0.5.0-py3-none-any.whl.metadata (8.1 kB)
+Collecting lazy-object-proxy<2.0,>=1.7.1 (from openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached lazy_object_proxy-1.13.1-cp314-cp314-macosx_11_0_arm64.whl.metadata (5.1 kB)
+Collecting openapi-schema-validator<0.10.0,>=0.9.0 (from openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached openapi_schema_validator-0.9.0-py3-none-any.whl.metadata (10 kB)
+Collecting pydantic<3.0.0,>=2.0.0 (from openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+Collecting pydantic-settings<3.0.0,>=2.0.0 (from openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached pydantic_settings-2.16.4-py3-none-any.whl.metadata (4.0 kB)
+Collecting pathable<0.7.0,>=0.6.0 (from jsonschema-path<0.6.0,>=0.5.0->openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached pathable-0.6.0-py3-none-any.whl.metadata (7.2 kB)
+Collecting rfc3339-validator (from openapi-schema-validator<0.10.0,>=0.9.0->openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached rfc3339_validator-0.1.4-py2.py3-none-any.whl.metadata (1.5 kB)
+Collecting annotated-types>=0.6.0 (from pydantic<3.0.0,>=2.0.0->openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+Collecting pydantic-core==2.50.5 (from pydantic<3.0.0,>=2.0.0->openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached pydantic_core-2.50.5-cp314-cp314-macosx_11_0_arm64.whl.metadata (6.6 kB)
+Collecting typing-extensions>=4.16.0 (from pydantic<3.0.0,>=2.0.0->openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+Collecting typing-inspection>=0.4.4 (from pydantic<3.0.0,>=2.0.0->openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+Collecting python-dotenv>=1.2.2 (from pydantic-settings<3.0.0,>=2.0.0->openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached python_dotenv-1.2.4-py3-none-any.whl.metadata (29 kB)
+Collecting iniconfig>=2 (from pytest>=8.0->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached iniconfig-2.3.1-py3-none-any.whl.metadata (2.8 kB)
+Collecting packaging>=24 (from pytest>=8.0->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+Collecting pluggy<2,>=1.6 (from pytest>=8.0->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached pluggy-1.7.0-py3-none-any.whl.metadata (5.0 kB)
+Collecting pygments>=2.15 (from pytest>=8.0->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+Collecting six (from rfc3339-validator->openapi-schema-validator<0.10.0,>=0.9.0->openapi-spec-validator>=0.7->onegov3-inferentie-netwerk-tooling==0.1.0)
+  Using cached six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)
+Using cached jsonschema-4.26.0-py3-none-any.whl (90 kB)
+Using cached attrs-26.1.0-py3-none-any.whl (67 kB)
+Using cached jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)
+Using cached openapi_spec_validator-0.9.0-py3-none-any.whl (50 kB)
+Using cached jsonschema_path-0.5.0-py3-none-any.whl (24 kB)
+Using cached lazy_object_proxy-1.13.1-cp314-cp314-macosx_11_0_arm64.whl (27 kB)
+Using cached openapi_schema_validator-0.9.0-py3-none-any.whl (19 kB)
+Using cached pathable-0.6.0-py3-none-any.whl (18 kB)
+Using cached pydantic-2.14.4-py3-none-any.whl (494 kB)
+Using cached pydantic_core-2.50.5-cp314-cp314-macosx_11_0_arm64.whl (2.1 MB)
+Using cached pydantic_settings-2.16.4-py3-none-any.whl (85 kB)
+Using cached referencing-0.37.0-py3-none-any.whl (26 kB)
+Using cached annotated_types-0.8.0-py3-none-any.whl (13 kB)
+Using cached pytest-9.2.0-py3-none-any.whl (411 kB)
+Using cached pluggy-1.7.0-py3-none-any.whl (27 kB)
+Using cached iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+Using cached packaging-26.4-py3-none-any.whl (140 kB)
+Using cached pygments-2.21.0-py3-none-any.whl (1.3 MB)
+Using cached python_dotenv-1.2.4-py3-none-any.whl (23 kB)
+Using cached pyyaml-6.0.4-cp314-cp314-macosx_11_0_arm64.whl (181 kB)
+Using cached rpds_py-2026.9.1-cp314-cp314-macosx_11_0_arm64.whl (341 kB)
+Using cached ruff-0.17.6-py3-none-macosx_11_0_arm64.whl (9.6 MB)
+Using cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Using cached typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+Using cached rfc3339_validator-0.1.4-py2.py3-none-any.whl (3.5 kB)
+Using cached six-1.17.0-py2.py3-none-any.whl (11 kB)
+Building wheels for collected packages: onegov3-inferentie-netwerk-tooling
+  Building editable for onegov3-inferentie-netwerk-tooling (pyproject.toml): started
+  Building editable for onegov3-inferentie-netwerk-tooling (pyproject.toml): finished with status 'done'
+  Created wheel for onegov3-inferentie-netwerk-tooling: filename=onegov3_inferentie_netwerk_tooling-0.1.0-0.editable-py3-none-any.whl size=5256 sha256=ac9248926c2774f3f3bfd0eb0de3c6e0a85c50ce666270cf0fe085bd13f5af34
+  Stored in directory: <temporary-pip-cache>/wheels/f4/5e/26/dd5d0344ba88821a2b1731946236beef796238e7473391c640
+Successfully built onegov3-inferentie-netwerk-tooling
+Installing collected packages: typing-extensions, six, ruff, rpds-py, pyyaml, python-dotenv, pygments, pluggy, pathable, packaging, lazy-object-proxy, iniconfig, attrs, annotated-types, typing-inspection, rfc3339-validator, referencing, pytest, pydantic-core, pydantic, jsonschema-specifications, jsonschema-path, pydantic-settings, jsonschema, openapi-schema-validator, onegov3-inferentie-netwerk-tooling, openapi-spec-validator
+
+Successfully installed annotated-types-0.8.0 attrs-26.1.0 iniconfig-2.3.1 jsonschema-4.26.0 jsonschema-path-0.5.0 jsonschema-specifications-2025.9.1 lazy-object-proxy-1.13.1 onegov3-inferentie-netwerk-tooling-0.1.0 openapi-schema-validator-0.9.0 openapi-spec-validator-0.9.0 packaging-26.4 pathable-0.6.0 pluggy-1.7.0 pydantic-2.14.4 pydantic-core-2.50.5 pydantic-settings-2.16.4 pygments-2.21.0 pytest-9.2.0 python-dotenv-1.2.4 pyyaml-6.0.4 referencing-0.37.0 rfc3339-validator-0.1.4 rpds-py-2026.9.1 ruff-0.17.6 six-1.17.0 typing-extensions-4.16.0 typing-inspection-0.4.5
+
+[notice] A new release of pip is available: 26.2.1 -> 26.3
+[notice] To update, run: $CLONE/tooling/.venv/bin/python -m pip install --upgrade pip

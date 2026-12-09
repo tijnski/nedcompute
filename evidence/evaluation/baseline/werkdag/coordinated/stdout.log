@@ -1,0 +1,29 @@
+Scenario 'werkdag', mode 'coordinated'
+  work 281.0 ref GPU-h in 5868 chunks | mean delay 132 s | within norm 100% | moved 17%
+  deferred 3 | refused 0 | unfinished 0 | federation EUR 35.07 | external EUR 29.66
+
+  org/tier                  mean s   p95 s  in norm  lokaal  federatie  extern
+  ministerie/kritiek             0       0     100%    100%         0%      0%
+  ministerie/interactief         0       0     100%    100%         0%      0%
+  ministerie/batch             672    3082     100%     58%        10%     31%
+  uitvoering/interactief         0       0     100%    100%         0%      0%
+  uitvoering/batch            1027    2986     100%    100%         0%      0%
+  provincie/kritiek              1       1     100%      0%       100%      0%
+  provincie/interactief          0       0     100%    100%         0%      0%
+  provincie/batch               11       2     100%      0%        11%     89%
+  gemeenten/interactief          1       1     100%     40%        60%      0%
+  gemeenten/batch               81     777     100%     11%        15%     75%
+
+  site           utilisation  external share  own users: mean delay s  in norm  peak backlog s
+  min-rc1                34%              0%                        0     100%           21038
+  uvo-rc1                48%             13%                        0     100%           40305
+  prov-dc1               23%              1%                        0     100%               0
+  gem-shared             28%              0%                        0     100%            3912
+  onderzoek-ai            5%            100%                        -        -               0
+  eu-cloud                1%            100%                        -        -               0
+
+  settlement      supplied GPU-h  used GPU-h  receivable  payable  external   net EUR
+  ministerie                0.17        1.33        0.40     1.68      3.05     -1.28
+  uitvoering               17.70        0.00       34.15     0.00      0.00     34.15
+  provincie                 0.33        0.91        0.52     1.24     18.36     -0.72
+  gemeenten                 0.00       15.96        0.00    32.15      8.25    -32.15

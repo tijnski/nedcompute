@@ -1,0 +1,76 @@
+{
+  "artifact_hashes": {
+    "decisions.csv": "0b8b54c4ab4b62806bee70974ed04f48122043e291d3b034e263f56831a884a4",
+    "ledger.csv": "2b5a9e78bf927a70b107ab9965cdec323e1f1d259ebcd1c7d80a0ea69022719a",
+    "sites.csv": "c09dbde04a9eb0add99680007fe52268c98295d8831134027a805547ce1f4a2e",
+    "stdout.log": "16d590cc4fc0093ea622162e33007869ad684f926d76d2ab3219c79f46a9cf07",
+    "summary.json": "13a083b19ba557adb018c396e927ad1cea87c32900f8a04b1e0db2208458f1e2"
+  },
+  "command": ".venv/bin/python -m inferentienet.simulate --scenario werkdag --mode coordinated --out \"../evidence/evaluation/baseline/werkdag/coordinated\"",
+  "commit_sha": "a8696101ffeba74c7d691ece448dc39360c573f3",
+  "execution_mode": "mock",
+  "exit_status": 0,
+  "input_hashes": {
+    "data/demand/werkdag.csv": "b91f682b58c00d76373dc27c43662fe1eecbb4c0fb7d68c2556d111b8bab57c8",
+    "data/network.yaml": "8e0822f0670d3109b1489bbd63296ab92dbd7480b96a854bc62e2ad8d3eb1dd8",
+    "data/policy.yaml": "6dee3c54c8cb91e09c6fdfe44eb8f05787cef271b6b97bb4d59066888afafd3c",
+    "data/scenarios.yaml": "3ff603e81680af93457342a9a45180b7160583726abd8e3d22abdb5c44b17b90",
+    "data/schemas/demand-row.schema.json": "5d82e51acf668bab34c6795c85fe465193fd4ea9d81398518822fdddb6c73c96",
+    "data/schemas/network.schema.json": "e5290395ab6f3f0ef4a3a5ac4d9def6cf0e4e88298fc3f79247cc0492d6dab7f",
+    "data/schemas/policy.schema.json": "ce6f30203786578965542cd639d38e02b56f9f6f529f8ef4971e253a27741e71",
+    "data/schemas/scenarios.schema.json": "ed34c89a80f76059e20a412d22455d62c3520a1f8ded78cfc388a3fc6b85c02c"
+  },
+  "limitations": [
+    "Inherited placement-based within_norm_share, not all offered work",
+    "No pre-routing manifest or physical GPU telemetry in this original direct CLI run"
+  ],
+  "measurement_sources": [
+    "simulator"
+  ],
+  "mode": "coordinated",
+  "observed_output_last_modified_utc": "2026-12-09T09:27:17.446418Z",
+  "policy_variant": {
+    "bijzonder": [
+      "eigen"
+    ],
+    "intern": [
+      "eigen",
+      "federatie",
+      "onderzoek",
+      "commercieel"
+    ],
+    "openbaar": [
+      "eigen",
+      "federatie",
+      "onderzoek",
+      "commercieel"
+    ],
+    "vertrouwelijk": [
+      "eigen",
+      "federatie"
+    ]
+  },
+  "policy_version": "0.1",
+  "run_id": "a8696101ffeb-werkdag-coordinated-inherited",
+  "runtime": {
+    "dependencies": {
+      "jsonschema": "4.26.0",
+      "onegov3-inferentie-netwerk-tooling": "0.1.0",
+      "openapi-spec-validator": "0.9.0",
+      "pytest": "9.2.0",
+      "pyyaml": "6.0.4",
+      "ruff": "0.17.6"
+    },
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.14.7"
+  },
+  "scenario": "werkdag",
+  "schema_version": "0.1.0",
+  "time_source": "actual output file modification time, not measured process start",
+  "units": {
+    "cost": "fictional EUR estimates",
+    "time": "slot-relative seconds",
+    "work": "fictional reference GPU-seconds or GPU-hours as labelled"
+  },
+  "working_directory": "tooling/"
+}
