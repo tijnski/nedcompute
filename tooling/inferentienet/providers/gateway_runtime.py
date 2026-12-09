@@ -91,6 +91,7 @@ class StrictGateway:
         admission_policy=None,
     ):
         self.gw, self.api, self.mode = gateway, api, mode
+        self.policy_version = gateway.world.policy.version
         self.client, self.peer, self.critical = creds
         self.live, self.run_id, self.commit_sha = live, run_id or str(uuid.uuid4()), commit_sha
         self.group = [self]
@@ -103,20 +104,12 @@ class StrictGateway:
             capacity = st.rate * st.slot_seconds
             if capacity <= 0:
                 continue
-            # Frozen admission interface. Agent 1's policy configuration needs combined review.
+            # The planner and receiving gateway use the same configured policy.
             policy = (
                 admission_policy(site_id, capacity)
                 if admission_policy
-                else api.AdmissionPolicy(
-                    version="runtime-demo-0.1",
-                    max_queue_requests=32,
-                    max_request_work_units=capacity,
-                    local_reserved_work_units=capacity * (1 - st.site.max_external_share),
-                    critical_reserved_work_units=capacity * 0.1,
-                    org_weights={o: 1.0 for o in ORGS},
-                    tier_order=TIERS,
-                    borrow_idle=True,
-                    window_seconds=900,
+                else gateway.world.policy.fair_share.admission_policy(
+                    capacity, gateway.world.policy.version, st.site
                 )
             )
             self.local[site_id] = ReceiverRuntime(
@@ -125,7 +118,7 @@ class StrictGateway:
         self.cloud = None
         if live:
             policy = api.AdmissionPolicy(
-                version="runtime-demo-0.1",
+                version=self.policy_version,
                 max_queue_requests=8,
                 max_request_work_units=100,
                 local_reserved_work_units=0,
@@ -208,6 +201,12 @@ class StrictGateway:
                     load_s=snap.outstanding_work_units,
                     external_load_s=sum(external.values()),
                     external_by_tier=external,
+                    reserved_by_org_tier=snap.reserved_by_org_tier,
+                    served_by_org_tier=snap.served_by_org_tier,
+                    pending_by_org_tier=snap.pending_by_org_tier,
+                    queued_requests=snap.queued_requests,
+                    now=snap.now,
+                    window_started_at=snap.window_started_at,
                     critical_reserved_work_units=rt.policy.critical_reserved_work_units,
                     critical_reserve_consumed_work_units=max(
                         0.0,
@@ -245,6 +244,12 @@ class StrictGateway:
             load_by_priority={int(k): v for k, v in st["load_by_priority"].items()},
             external_load_s=st["external_load_s"],
             external_by_tier=st["external_by_tier"],
+            reserved_by_org_tier=st.get("reserved_by_org_tier"),
+            served_by_org_tier=st.get("served_by_org_tier", {}),
+            pending_by_org_tier=st.get("pending_by_org_tier", {}),
+            queued_requests=st.get("queued_requests", 0),
+            now=st.get("now", 0.0),
+            window_started_at=st.get("window_started_at", 0.0),
         )
 
     @staticmethod
@@ -416,7 +421,7 @@ class StrictGateway:
                 attempt_id=aid,
                 origin_org=org,
                 provider_id=selected,
-                policy_version="runtime-demo-0.1",
+                policy_version=self.policy_version,
                 data_class=dc,
                 tier=tier,
                 model_profile=task,
@@ -667,7 +672,7 @@ class StrictGateway:
             stale_after_s=10,
             run_id=self.run_id,
             commit_sha=self.commit_sha,
-            policy_version="runtime-demo-0.1",
+            policy_version=self.policy_version,
             routing_mode=self.mode,
             organisations=orgs,
             providers=providers,
