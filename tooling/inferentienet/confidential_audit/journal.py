@@ -343,9 +343,11 @@ class Registrar:
                     # The retention clock started at intent and has already run out. Nothing is
                     # stored, but the work keeps a sequence position and is later declared as an
                     # unproven event. The short-lived row only absorbs a repeated delivery.
+                    # The row is keyed by a tag of the attempt, not by its identifier: nothing
+                    # that names the attempt is written once its deadline has passed.
                     fresh = db.execute(
                         "INSERT OR IGNORE INTO attempts VALUES (?,'','','[]',NULL,?,?,'registered',NULL)",
-                        (body["attempt"], body["at"], deadline),
+                        ("late:" + self.job_tag(body["attempt"]), body["at"], deadline),
                     ).rowcount
                     if fresh:
                         seq = int(db.execute("SELECT value FROM meta WHERE name='next_seq'").fetchone()[0])

@@ -381,7 +381,8 @@ def public_summary(world, genesis, history, *, retention=None, execution="secure
     envelopes, state = ledger.envelopes(world, genesis, history)
     tip = history[-1] if history else None
     circuits = state["circuits"]
-    name = sorted(circuits)[0]
+    # The summary names the key that admits proofs now: the newest active identifier.
+    name = ([key for key in sorted(circuits) if circuits[key]["status"] == "active"] or sorted(circuits))[-1]
     spec = circuits[name]
     streams = []
     for org, stream in sorted(state["streams"].items()):

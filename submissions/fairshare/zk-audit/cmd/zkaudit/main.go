@@ -166,7 +166,7 @@ func setup(curve string, rows, tariff int, out, label string) (*manifest, error)
 		if !setupLabel.MatchString(label) {
 			return nil, fail("invalid_setup_label")
 		}
-		id += "+" + label
+		id += "_" + label
 	}
 	dir := filepath.Join(out, id)
 	if err = os.MkdirAll(dir, 0o700); err != nil {

@@ -191,6 +191,7 @@ class AuditSink:
             "INSERT INTO audit_open VALUES (?,?,?,?,?)",
             (origin, attempt, staged["group"], compact(content) if content else None, now),
         )
+        db.execute("PRAGMA secure_delete=ON")  # audit rows are overwritten when they are deleted
         db.execute("DELETE FROM audit_staged WHERE grp=?", (staged["group"],))
         self._emit(
             db, intake, origin, attempt, "intent",
@@ -206,6 +207,7 @@ class AuditSink:
         if type(routing) is dict:
             body["site"], body["model"] = routing.get("site"), routing.get("model")
         self._emit(db, intake, origin, attempt, "outcome", body)
+        db.execute("PRAGMA secure_delete=ON")
         db.execute("DELETE FROM audit_open WHERE origin=? AND attempt=?", (origin, attempt))
 
     def receipt(self, db, payload, leaf, accepted_at, staged):
@@ -219,6 +221,7 @@ class AuditSink:
             {"attempt": attempt, "leaf": leaf, "accepted_at": accepted_at, "metering": staged["metering"],
              "content": staged["content"], "at": intake.clock()},
         )  # fmt: skip
+        db.execute("PRAGMA secure_delete=ON")
         db.execute("DELETE FROM audit_open WHERE origin=? AND attempt=?", (origin, attempt))
 
     # --- delivery ----------------------------------------------------------------
@@ -255,6 +258,7 @@ class AuditSink:
             vault.request_erasure(group=group, reason="orphaned_upload")
         if groups:
             with self.registry._transaction() as db:
+                db.execute("PRAGMA secure_delete=ON")
                 db.executemany("DELETE FROM audit_staged WHERE grp=?", [(group,) for group in groups])
         return len(groups)
 
@@ -265,6 +269,7 @@ class AuditSink:
         marker, which holds an attempt identifier, has no further use.
         """
         with self.registry._transaction() as db:
+            db.execute("PRAGMA secure_delete=ON")
             return db.execute(
                 "DELETE FROM audit_open WHERE origin=? AND created_at + ? <= ?", (origin, older_than_s, now)
             ).rowcount

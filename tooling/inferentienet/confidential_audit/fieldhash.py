@@ -328,6 +328,6 @@ def zero_opening():
 
 
 def circuit_id(curve, rows, tariff_rows, label=None):
-    """The circuit's shape, optionally followed by ``+<setup label>``."""
+    """The circuit's shape, optionally followed by ``_<setup label>``."""
     base = f"{PROFILE}.{curve}.groth16.n{rows}.t{tariff_rows}"
-    return base if label is None else f"{base}+{label}"
+    return base if label is None else f"{base}_{label}"

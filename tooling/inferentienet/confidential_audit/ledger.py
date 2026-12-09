@@ -97,14 +97,14 @@ def check_circuit(spec):
 
 
 def circuit_name(name, spec):
-    """A circuit identifier is its shape, optionally followed by ``+<setup label>``.
+    """A circuit identifier is its shape, optionally followed by ``_<setup label>``.
 
     The label lets a new setup for the same shape, for example a ceremony replacing a
     development setup, be registered next to the key it supersedes.
     """
     base = fh.circuit_id(spec["curve"], spec["rows"], spec["tariff_rows"])
     return type(name) is str and (
-        name == base or (name.startswith(base + "+") and bool(LABEL.fullmatch(name[len(base) + 1 :])))
+        name == base or (name.startswith(base + "_") and bool(LABEL.fullmatch(name[len(base) + 1 :])))
     )
 
 
@@ -480,8 +480,9 @@ def apply(state, world, chain, signed, now):
     state["nonces"][name] = nonce
     try:
         after = len(canonical(state))
-    except ValueError:
-        raise MarketRejected("ledger_state_limit") from None
+    except ValueError as error:
+        too_large = str(error) == "wire_too_large"
+        raise MarketRejected("ledger_state_limit" if too_large else "invalid_ledger_state") from None
     # A transaction may not grow the state past the soft limit. One that shrinks it, or
     # leaves it as it was, is always admissible, so the ledger can be corrected.
     require(after <= max(before, STATE_LIMIT), "ledger_state_limit")

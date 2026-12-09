@@ -29,18 +29,19 @@ from .vault import EvidenceVault
 DEV_SETUP = "dev-local-single-party"
 
 
-def artifacts(binary, directory, curve, rows, tariff_rows=TARIFF_ROWS):
+def artifacts(binary, directory, curve, rows, tariff_rows=TARIFF_ROWS, label=None):
     """Load a circuit manifest, running the labelled development setup when it is missing.
 
-    The setup is circuit-specific and happens here, never on a request path.
+    The setup is circuit-specific and happens here, never on a request path. ``label``
+    names a further setup of the same circuit shape; it is a name, not provenance.
     """
-    name = fh.circuit_id(curve, rows, tariff_rows)
+    name = fh.circuit_id(curve, rows, tariff_rows, label)
     manifest = Path(directory) / name / "manifest.json"
     if not manifest.is_file():
         Path(directory).mkdir(mode=0o700, parents=True, exist_ok=True)
         prover.run_tool(
             binary, "setup", "--curve", curve, "--rows", str(rows), "--tariff", str(tariff_rows),
-            "--dir", str(directory),
+            "--dir", str(directory), *(("--label", label) if label else ()),
         )  # fmt: skip
     return json.loads(manifest.read_text())
 

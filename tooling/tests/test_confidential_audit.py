@@ -970,10 +970,10 @@ def test_governance_inputs_are_bounded_and_replay_matches_validators_after_a_pro
             ledger.check_circuit({**spec, "cs_sha256": "not-a-digest"})
         assert ledger.check_circuit(spec) == spec
         # A new setup for the same circuit shape is registered under a labelled identifier.
-        assert ledger.circuit_name(circuit, spec) and ledger.circuit_name(circuit + "+ceremony-2027", spec)
-        assert not ledger.circuit_name(circuit + "+Not Valid", spec)
+        assert ledger.circuit_name(circuit, spec) and ledger.circuit_name(circuit + "_ceremony-2027", spec)
+        assert not ledger.circuit_name(circuit + "_Not Valid", spec)
         assert not ledger.circuit_name(fh.circuit_id(CURVE, ROWS * 2, spec["tariff_rows"]), spec)
-        assert fh.circuit_id(CURVE, ROWS, spec["tariff_rows"], "ceremony-2027") == circuit + "+ceremony-2027"
+        assert fh.circuit_id(CURVE, ROWS, spec["tariff_rows"], "ceremony-2027") == circuit + "_ceremony-2027"
 
         # A policy document cannot smuggle unbounded content into replicated state.
         bloated = json.loads(dump(policy_document(d.world)))
@@ -1008,6 +1008,62 @@ def test_governance_inputs_are_bounded_and_replay_matches_validators_after_a_pro
         assert verify_report(d.world, report, digest(d.genesis))["proofs_verified"] == 1
         _, replayed = ledger.envelopes(d.world, report["genesis"], report["chain"])
         assert replayed == state
+
+
+def test_a_new_setup_is_registered_by_three_organisations_and_replaces_the_retired_key(tmp_path):
+    with deployment(tmp_path) as d:
+        audit = d.audits[ORG]
+        client = audit.pipeline.ledger
+        governors = [f"governor-{org}" for org in d.world.network.organisations]
+        old = d.manifest["circuit_id"]
+        assert chat(d, ORG, "intern").status == 200 and audit.pipeline.drain()["error"] is None
+
+        # A second setup of the same circuit shape gets its own governed identifier.
+        fresh = deploy.artifacts(d.zk.binary, tmp_path / "second-setup", CURVE, ROWS, label="rehearsal-1")
+        new = fresh["circuit_id"]
+        assert new == old + "_rehearsal-1" and fresh["vk_sha256"] != d.manifest["vk_sha256"]
+        spec = deploy.circuit_spec(fresh, setup="rehearsal-not-a-ceremony")
+        register = {"proposal": "key-2", "action": "register_circuit", "subject": new, "value": spec}
+        with rejected("governor_required"):
+            client.send(f"prover-{ORG}", "govern", register)
+        for governor in governors[:2]:
+            client.send(governor, "govern", register)
+        assert new not in d.network.state()["circuits"]  # two organisations do not decide
+        with rejected("proposal_mismatch"):
+            client.send(governors[2], "govern", {**register, "value": {**spec, "vk": d.manifest["vk"]}})
+        client.send(governors[2], "govern", register)
+        retire = {"proposal": "retire-1", "action": "retire_circuit", "subject": old, "value": None}
+        for governor in governors[1:]:
+            client.send(governor, "govern", retire)
+        circuits = d.network.state()["circuits"]
+        assert (circuits[old]["status"], circuits[new]["status"], circuits[new]["setup"]) == (
+            "retired", "active", "rehearsal-not-a-ceremony",
+        )  # fmt: skip
+
+        # The retired key admits nothing new.
+        other = d.audits[OTHER]
+        assert chat(d, OTHER, "intern").status == 200
+        assert other.pipeline.tick(close=True)["error"] == "circuit_not_active"
+        # A registrar reloaded with the new key continues the same stream from its hidden state.
+        with prover.Worker(d.zk.binary, tmp_path / "second-setup") as worker:
+            renewed = deploy.install(
+                d.state, d.world, d.directory / "audit", d.network, d.keys, d.signers, worker, fresh,
+                clock=d.clock,
+            )[ORG]  # fmt: skip
+            assert chat(d, ORG, "intern").status == 200
+            assert renewed.pipeline.drain()["error"] is None and totals(renewed)["attempts"] == 2
+        envelopes, state = ledger.envelopes(d.world, d.genesis, history(d))
+        assert [item["circuit"] for item in envelopes] == [old, new]
+        # Evidence accepted under the retired key still verifies and is labelled by its status.
+        assert [ledger.verify_envelope(item, state["circuits"]) for item in envelopes] == [
+            "retired",
+            "active",
+        ]
+        report = export(d.world, d.network)
+        assert verify_report(d.world, report, digest(d.genesis))["proofs_verified"] == 2
+        assert (
+            report["summary"]["circuit"]["id"] == new and report["summary"]["circuit"]["status"] == "active"
+        )
 
 
 # --- 12. the legacy market path refuses sealed classes; legacy behaviour is unchanged -------

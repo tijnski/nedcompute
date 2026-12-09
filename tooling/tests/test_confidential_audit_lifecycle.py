@@ -225,7 +225,7 @@ def test_earlier_erasure_revokes_access_at_once_and_cancels_pending_witness_use(
             assert (
                 db.execute("SELECT COUNT(*) FROM attempts WHERE attempt=?", (flying[1],)).fetchone()[0] == 0
             )
-            # Job linkage is a keyed tag. The job identifier itself is stored nowhere in the journal.
+            # Job linkage is a keyed tag: the linkage table never holds a job identifier.
             assert not [row for row in db.execute("SELECT job FROM jobs") if row[0] in (flying[0], first.job)]
 
 
