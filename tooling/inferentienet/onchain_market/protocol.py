@@ -9,6 +9,7 @@ from dataclasses import asdict
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PublicKey
 
 from ..post_quantum.signing import canonical
 
@@ -16,6 +17,9 @@ VERSION = "onegov-market/v1"
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\Z")
 HEX32 = re.compile(r"[0-9a-f]{64}\Z")
 MAX_AMOUNT = 2**53 - 1
+ED25519_SIGNATURE = 64
+MLDSA65_PUBLIC_KEY = 1952
+MLDSA65_SIGNATURE = 3309
 
 
 class MarketRejected(ValueError):
@@ -89,6 +93,35 @@ def verify(key, scope, chain, body, signature):
     try:
         Ed25519PublicKey.from_public_bytes(bytes.fromhex(key)).verify(
             bytes.fromhex(signature), signing_bytes(scope, chain, body)
+        )
+    except (ValueError, InvalidSignature):
+        raise MarketRejected("invalid_signature") from None
+
+
+def sign_hybrid(key, pq_key, scope, chain, body):
+    """Ed25519 and ML-DSA-65 over the same domain-separated bytes. Neither half is valid alone."""
+    data = signing_bytes(scope, chain, body)
+    return {"ed25519": key.sign(data).hex(), "mldsa65": pq_key.sign(data).hex()}
+
+
+def verify_hybrid(key, pq_key, scope, chain, body, signature):
+    """Both signatures must verify. A classical signature is not accepted in place of the pair."""
+    require(
+        type(signature) is dict
+        and signature.keys() == {"ed25519", "mldsa65"}
+        and type(signature["ed25519"]) is str
+        and len(signature["ed25519"]) == 2 * ED25519_SIGNATURE
+        and type(signature["mldsa65"]) is str
+        and len(signature["mldsa65"]) == 2 * MLDSA65_SIGNATURE,
+        "invalid_signature",
+    )
+    data = signing_bytes(scope, chain, body)
+    try:
+        Ed25519PublicKey.from_public_bytes(bytes.fromhex(key)).verify(
+            bytes.fromhex(signature["ed25519"]), data
+        )
+        MLDSA65PublicKey.from_public_bytes(bytes.fromhex(pq_key)).verify(
+            bytes.fromhex(signature["mldsa65"]), data
         )
     except (ValueError, InvalidSignature):
         raise MarketRejected("invalid_signature") from None

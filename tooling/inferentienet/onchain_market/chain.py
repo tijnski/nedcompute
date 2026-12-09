@@ -1,4 +1,8 @@
-"""A four-member, durable 3-of-4 notarized log. No leader election or BFT liveness."""
+"""A four-member, durable 3-of-4 notarized log. No leader election or BFT liveness.
+
+Block votes are Ed25519 by default. A genesis that lists ``validators_pq`` requires
+every vote to be an Ed25519 and ML-DSA-65 pair; such a chain accepts no classical vote.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +16,7 @@ from typing import NamedTuple
 
 from ..post_quantum import merkle
 from .protocol import (
+    MLDSA65_PUBLIC_KEY,
     VERSION,
     MarketRejected,
     canonical,
@@ -21,12 +26,16 @@ from .protocol import (
     read_json,
     require,
     sign,
+    sign_hybrid,
     verify,
+    verify_hybrid,
     world_commitment,
 )
 from .state import apply, expire, initial_state
 
 QUORUM = 3
+VOTES_CLASSICAL = "ed25519"
+VOTES_HYBRID = "ed25519+mldsa65"
 BLOCK_LIMIT = 12
 AUDIT_VERSION = "onegov-audit/v1"
 
@@ -62,6 +71,42 @@ def clock_ms():
     return time.time_ns() // 1_000_000
 
 
+def vote_profile(genesis):
+    """How this chain's validators sign block votes."""
+    return VOTES_HYBRID if "validators_pq" in genesis else VOTES_CLASSICAL
+
+
+def pq_roster(genesis):
+    """The ML-DSA-65 half of the validator roster, or None for a chain with classical votes.
+
+    The roster is part of the genesis, so it is covered by the chain identifier: a hybrid
+    chain and a classical chain of the same validators can never accept each other's votes.
+    """
+    if "validators_pq" not in genesis:
+        return None
+    roster = genesis["validators_pq"]
+    require(
+        type(roster) is dict
+        and roster.keys() == genesis["validators"].keys()
+        and all(type(key) is str and len(key) == 2 * MLDSA65_PUBLIC_KEY for key in roster.values())
+        and len(set(roster.values())) == len(roster),
+        "invalid_roster",
+    )
+    return roster
+
+
+def hybrid_votes(genesis, validators):
+    """Add a fresh ML-DSA-65 key per validator. Returns the hybrid genesis and the key pairs."""
+    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+
+    require(
+        "validators_pq" not in genesis and validators.keys() == genesis["validators"].keys(), "invalid_roster"
+    )
+    pq = {name: MLDSA65PrivateKey.generate() for name in validators}
+    roster = {name: key.public_key().public_bytes_raw().hex() for name, key in pq.items()}
+    return {**genesis, "validators_pq": roster}, {name: (validators[name], pq[name]) for name in validators}
+
+
 def verify_certificate(genesis, block, votes):
     require(type(votes) is dict, "invalid_certificate")
     roster = genesis["validators"]
@@ -69,8 +114,13 @@ def verify_certificate(genesis, block, votes):
     chain = digest(genesis)
     header = block["header"]
     require(header["chain"] == chain and header["version"] == rules(genesis).version, "wrong_chain")
+    pq = pq_roster(genesis)
     for node, signature in votes.items():
-        verify(roster[node], "block-vote", chain, header, signature)
+        if pq is None:
+            verify(roster[node], "block-vote", chain, header, signature)
+        else:
+            # No fallback: a vote that carries only the classical signature is refused.
+            verify_hybrid(roster[node], pq[node], "block-vote", chain, header, signature)
 
 
 def make_block(world, chain, state, transactions, head, now, machine=MARKET):
@@ -117,8 +167,9 @@ def audit_chain(world, genesis, records, trusted_genesis):
 
 
 class Validator:
-    def __init__(self, path, world, genesis, identity, key):
+    def __init__(self, path, world, genesis, identity, key, pq_key=None):
         self.world, self.genesis, self.identity, self.key = world, genesis, identity, key
+        self.pq_key = pq_key
         self.chain = digest(genesis)
         self.machine = rules(genesis)
         require(genesis.get("world") == world_commitment(world), "world_commitment_mismatch")
@@ -128,6 +179,17 @@ class Validator:
         )
         require(
             genesis["validators"].get(identity) == key.public_key().public_bytes_raw().hex(),
+            "invalid_validator_identity",
+        )
+        pq = pq_roster(genesis)
+        # A validator holds exactly the keys its chain votes with: both or only the classical one.
+        require(
+            (pq is None and pq_key is None)
+            or (
+                pq is not None
+                and pq_key is not None
+                and pq[identity] == pq_key.public_key().public_bytes_raw().hex()
+            ),
             "invalid_validator_identity",
         )
         self.db = sqlite3.connect(path)
@@ -221,11 +283,17 @@ class Validator:
             ).fetchone()
             if old:
                 require(read_json(old[0]) == block, "already_voted_for_different_block")
-                return old[1]
+                return old[1] if self.pq_key is None else read_json(old[1])
             require(abs(clock_ms() - header["time_ms"]) <= 5_000, "vote_clock_outside_bound")
             self.validate(block)
-            vote = sign(self.key, "block-vote", self.chain, header)
-            self.db.execute("INSERT INTO locks VALUES (?, ?, ?)", (header["height"], canonical(block), vote))
+            if self.pq_key is None:
+                vote = stored = sign(self.key, "block-vote", self.chain, header)
+            else:
+                vote = sign_hybrid(self.key, self.pq_key, "block-vote", self.chain, header)
+                stored = canonical(vote).decode("ascii")
+            self.db.execute(
+                "INSERT INTO locks VALUES (?, ?, ?)", (header["height"], canonical(block), stored)
+            )
             return vote
 
     def commit(self, block, votes):
@@ -268,12 +336,18 @@ def verify_proof(genesis, header, votes, inclusion):
     )
 
 
-def worker(connection, db_path, world, genesis, name, private_key):
+def worker(connection, db_path, world, genesis, name, private_key, pq_seed=None):
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 
     try:
         validator = Validator(
-            db_path, world, genesis, name, Ed25519PrivateKey.from_private_bytes(private_key)
+            db_path,
+            world,
+            genesis,
+            name,
+            Ed25519PrivateKey.from_private_bytes(private_key),
+            MLDSA65PrivateKey.from_seed_bytes(pq_seed) if pq_seed is not None else None,
         )
         operations = ("head", "history", "pending", "propose", "prepare", "commit", "state", "resource_usage")
         with connection:
@@ -317,6 +391,8 @@ class Network:
     def start(self, name):
         require(name not in self.nodes, "validator_already_running")
         parent, child = self.context.Pipe()
+        # A hybrid chain is started with an (Ed25519, ML-DSA-65) key pair per validator.
+        key, pq_key = self.keys[name] if type(self.keys[name]) is tuple else (self.keys[name], None)
         task = self.context.Process(
             target=worker,
             args=(
@@ -325,7 +401,8 @@ class Network:
                 self.world,
                 self.genesis,
                 name,
-                self.keys[name].private_bytes_raw(),
+                key.private_bytes_raw(),
+                None if pq_key is None else pq_key.private_bytes_raw(),
             ),
         )
         task.start()
