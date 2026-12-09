@@ -1,12 +1,14 @@
-# OneGov Inference Network
+# NetCompute — OneGov Inference Network
 
-Four simulated Dutch government organisations share inference capacity. Each gateway applies its own admission policy and protects capacity for local and critical work. The prototype combines the [official OneGov starter](docs/upstream/README.md) with weighted fair-share scheduling, a strict runtime, native evaluation, a Dutch-language dashboard, a hybrid secure mock runtime and a separate trust/settlement prototype.
+Four simulated Dutch government organisations share permitted inference capacity while each gateway protects its own local and critical work. NetCompute extends the [official OneGov starter](docs/upstream/README.md) with weighted fair-share scheduling, a Dutch-language dashboard, hybrid secure mock gateways, a permissioned compute-credit market and confidential usage auditing with Groth16 proofs. The cumulative source includes all of these modules. The ordinary federation, market and confidential-audit demonstrations remain explicit, separately launched profiles; their inclusion in one codebase does not make every feature part of every request path.
 
-[Integration status](docs/integration/STATUS.md) · [Evidence index](docs/integration/EVIDENCE_INDEX.md) · [Release checklist](docs/integration/RELEASE_CHECKLIST.md) · [Draft integration PR](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1)
+[Current architecture](docs/integration/CURRENT_ARCHITECTURE.md) · [Integration status](docs/integration/STATUS.md) · [Evidence index](docs/integration/EVIDENCE_INDEX.md) · [Release checklist](docs/integration/RELEASE_CHECKLIST.md) · [Draft integration PR](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1)
 
 ## Quickstart
 
-From a clean checkout of `hackathon/integration`, install with [uv](https://docs.astral.sh/uv/). The release environment uses Python 3.15.3 linked to OpenSSL with TLS 1.3 group `X25519MLKEM768`. The OpenSSL CLI on `PATH` also needs that group and Ed25519.
+From a clean checkout of `hackathon/integration`, install with [uv](https://docs.astral.sh/uv/). The Google Cloud workflow pins Python 3.15.3; the local macOS qualification environment uses Python 3.15.2 with OpenSSL 3.5.10. To reproduce that local environment, substitute `3.15.2` in the command below. In either case Python and the OpenSSL CLI need TLS 1.3 group `X25519MLKEM768`, and the CLI needs Ed25519. Consult the [evidence index](docs/integration/EVIDENCE_INDEX.md) for results on each exact revision and environment.
+
+The confidential-audit profile and full qualification additionally need the **Go 1.26.8 or newer toolchain**. Put `go` on `PATH`; Go's module toolchain selection can download the required version even if the global executable is older. The first audit build also downloads pinned modules. Complete those downloads before an offline rehearsal.
 
 ~~~sh
 uv venv --python 3.15.3 .venv-secure
@@ -21,15 +23,33 @@ Launch the **offline demo** and open the loopback dashboard URL it prints. Inter
 
 The demo starts four gateways on free loopback ports. It runs local-only and peer mock inference, verifies local-only refusal, stops and restarts a peer listener, and loads the resulting snapshot and saved simulation reports. The secure stage runs mTLS, signed capacity and durable receipts for four mock completions. Three hybrid audit identities attest the checkpoint. Open **Veiligheid** for the gateway’s reported hybrid status and **Capaciteit** for the saved simulation reports. The `--legacy` option explicitly selects only the bearer-authenticated mock profile. Use `--check-only` for a non-interactive run or `--evaluation-dir PATH` for fresh reports. [Three-minute flow](docs/team/DEMO.md)
 
+## Additional demo profiles
+
+Choose a profile after the same installation. Both commands below run synthetic inference through the existing secure gateways and open their own optional read-only portal page. Stop one demo before starting another.
+
+~~~sh
+export PYTHONPATH="$PWD/tooling:$PWD"
+# Compute offers, credit reservation, mock execution and settlement:
+.venv-secure/bin/python -m inferentienet.onchain_market.demo --dashboard
+# Confidential usage audit, proof verification and managed-record expiry:
+.venv-secure/bin/python -m inferentienet.confidential_audit.demo --dashboard
+~~~
+
+| Profile | Demonstrates | Scope and further instructions |
+|---|---|---|
+| Ordinary federation | Local and peer routes, fair-share admission, recovery, hybrid receipts and dashboard | Mock inference; the separate recorded GreenPT call is live evidence. [Runtime/demo guide](docs/team/DEMO.md) |
+| Compute market | Signed offers, delegated internal credits, atomic escrow and settlement against hybrid receipts | Government local/peer mock execution. [Export and independent replay](submissions/fairshare/onchain-market/README.md#start-and-verify) |
+| Confidential audit | Encrypted private job records, registrar attestations, Groth16 batches, organisation-scoped lookup and expiry | Separate audit-ledger profile; confidential financial settlement is unavailable. [Export and proof verification](submissions/fairshare/zk-audit/README.md#run-and-verify) |
+
 ## Qualification
 
-Install Gitleaks and either a local Chrome browser or the matching Playwright Chromium with `.venv-secure/bin/python -m playwright install chromium`. On Linux, Chromium also needs its system libraries. Ensure `openssl`, `uv` and `gitleaks` are on `PATH`. The advisory audit needs network access.
+Install Gitleaks and either a local Chrome browser or the matching Playwright Chromium with `.venv-secure/bin/python -m playwright install chromium`. On Linux, Chromium also needs its system libraries. Ensure `openssl`, `uv`, `gitleaks` and the required `go` are on `PATH`. The advisory audit needs network access.
 
 ~~~sh
 tooling/scripts/qualify.sh
 ~~~
 
-The command prints the executable Git revision and report directory. It runs static checks and dependency and Git history scans, requires every Python test to run, checks the dashboard in Chromium, regenerates and replays the scenarios, and runs the canonical demo. Read [integration evidence](docs/integration/EVIDENCE_INDEX.md) for the applicable exact-head results.
+The command prints the executable Git revision and report directory. It runs static checks and dependency and Git history scans, requires every Python test to run, checks the dashboard in Chromium, regenerates and replays the scenarios, and exercises the integrated demonstrations. Read [integration evidence](docs/integration/EVIDENCE_INDEX.md) for the applicable exact-head results. Results recorded on the original market or audit branch apply to those revisions; they do not establish that a later combined commit passed.
 
 ## What the prototype demonstrates
 
@@ -41,10 +61,12 @@ The command prints the executable Git revision and report directory. It runs sta
 
 The [official Dutch challenge](resources/OneGov3_Challenge_Brief_Overheid_Inferentie_Netwerk.pdf) and [judging criteria](docs/judging-criteria.md) guide the prototype. The public source, short explanation and original pitch deck are submitted through Alkemio after release approval.
 
+## Security and retention boundaries
+
+Native execution receipts and registrar attestations use **Ed25519 + ML-DSA-65**. Secure peer transport uses hybrid TLS key establishment. The market/audit ledger's outer transactions and validator votes use **Ed25519**, while Groth16 is classical cryptography with a development trusted setup. This does not establish post-quantum security for the entire network. The four-validator log has a single sequencer and no view-change protocol; its single-host demo is not a production consensus qualification.
+
+The audit profile limits access to its managed encrypted records to at most 30 days and tests expiry with an injected clock. The vault and registrar lifecycle does not erase existing native runtime ledger copies or legacy market transactions; runtime generation teardown is an operational gate. Only commitments, proofs and permitted disclosures enter the audit ledger. **Temporary on-chain encrypted blob storage remains a requested extension, not an implemented feature.** See the [current architecture](docs/integration/CURRENT_ARCHITECTURE.md) and [retention matrix](submissions/fairshare/zk-audit/RETENTION.md) for the exact boundaries.
+
 ## Licence and attribution
 
 Code is [Apache 2.0](LICENSE). Data and documentation follow [CC BY 4.0](LICENSE-DATA), subject to listed exceptions. The project extends the GovTechNL starter at `c81608da3e368592b72e409346fea0f96d481634`. This is a hackathon prototype using simulated organisations, capacity and workload.
-
-The [permissioned compute-market demo](submissions/fairshare/onchain-market/README.md) runs separately with signed credit reservations, hybrid mocked inference receipts and a read-only market view.
-
-The [confidential compute audit](submissions/fairshare/zk-audit/README.md) is a separate synthetic profile. Authorized auditors can inspect jobs while encrypted evidence exists, for at most 30 days. Afterwards only approved totals and the zero-knowledge proofs accepted on the ledger remain verifiable. It uses a development trusted setup and mock inference, and makes no legal or production claim.

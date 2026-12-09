@@ -4,7 +4,7 @@
 
 Build a two-day, reviewable hackathon prototype on the official OneGov starter. Four organisation gateways share permitted inference work, protect their own service, and can call **GreenPT EU**. HELD is a future provider adapter, not an implemented integration.
 
-This bootstrap contains the inherited starter plus a proposed architecture, interface contracts and four implementation assignments. It does **not** contain the planned fair-share implementation, GreenPT backend or dashboard yet. Never turn a plan or synthetic fixture into a verified feature claim.
+The cumulative source now includes fair-share scheduling, the GreenPT adapter, the dashboard, hybrid secure mock gateways, the permissioned compute-market demo and the confidential-audit profile. The profiles have separate entry points and evidence; combined qualification is recorded against an exact revision in the [evidence index](docs/integration/EVIDENCE_INDEX.md). Read the [current architecture](docs/integration/CURRENT_ARCHITECTURE.md); the initial architecture remains a historical design. Never turn a plan or synthetic fixture into a verified feature claim.
 
 Repository: https://github.com/tijnski/onegov3-inferentie-netwerk (private).
 

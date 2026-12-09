@@ -1,6 +1,6 @@
 # Agent integration matrix
 
-Remote branch inventory fetched 9 December 2026. A short commit identifies a revision in this repository. Branch-level evidence and combined evidence are linked separately in the [evidence index](EVIDENCE_INDEX.md).
+Remote branch inventory checked 9 December 2026. All ten ordinary implementation branch tips are ancestors of `fc9abe0`. The market was then merged in `33b04b8`, followed by confidential audit in `17f4b96`; both preserve the later GreenPT and browser fixes from `fc9abe0`. A short commit identifies a revision in this repository. Branch-level evidence and combined evidence are linked separately in the [evidence index](EVIDENCE_INDEX.md); source integration alone is not a new qualification result.
 
 | Agent | Latest contribution | Integrated revision | Qualification and dependency |
 |---|---|---|---|
@@ -18,3 +18,9 @@ Remote branch inventory fetched 9 December 2026. A short commit identifies a rev
 | 12 · Governance and compliance | No dedicated ref found | — | Agent 4 pilot covenant/SLA and decision rights integrated. Roles and classification remain proposals for participant approval. |
 | 13 · Jury and AI Techscan | `9d827c1` | Criterion findings and improvements incorporated | Private audit validates M1–M4 for prototype/design scope and identifies M5 as blocked. Rehearsal scores are internal estimates. Official intake remains open. |
 | 14 · Demonstration and presentation | No dedicated implementation ref found | — | Canonical demo and six-slide PDF prepared for review. Private third-party slide reference `a65647e` stays on its private branch. |
+| Compute market | `70e8460` | `70e8460` via `33b04b8` | Optional four-validator credit market, mock gateway execution, escrow and receipt-based settlement. Branch qualification remains revision-specific; see combined evidence separately. |
+| Confidential compute audit | `34e613d` | `34e613d` via `17f4b96` | Separate audit-ledger profile, encrypted managed records and Groth16 proof verification. Requires Go 1.26.8+. Native runtime retention, trusted setup and confidential financial settlement remain open gates. |
+
+## Deliberate reference branches
+
+`hackathon/distributed-trust-pinned-review@7c9f89c` is an alternative implementation of the canonical trust paths. `hackathon/private-presentation-references@a65647e` contains third-party slide reference material. `hackathon/techscan-audit@9d827c1` contains internal scoring and research whose applicable findings are already incorporated. These branches remain outside the cumulative source; they are not missing runtime workstreams. The UI tip from PR #2 (`df91973`) is already in the cumulative history.
