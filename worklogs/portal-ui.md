@@ -23,3 +23,9 @@ Base: `69ae63f90f9913ba39a94518ae408ff47bc1d5f4`. Branch: `hackathon/portal-ui-2
 ## Integration dependency
 
 The integrator-approved `/api/config` contract is `{source, profile, capabilities: {market, audit}}`; the backend agent owns server/SSR implementation and validation. The frozen snapshot schema is unchanged. The CI agent owns regression updates and received stable DOM IDs and semantic labels. This branch changes only the six assigned frontend assets and this worklog; no live provider call, workflow, dependency or backend mutation was introduced.
+
+## Timestamp contract follow-up
+
+Removed the extra JavaScript Date-range restriction on capability `as_of_ms`. The existing summary contract accepts all nonnegative safe integers. Values outside the calendar range now render as their exact integer milliseconds, without a fabricated `datetime` attribute; normal timestamps keep the ISO attribute and formatted date.
+
+Observed static source checks: epoch timestamp formats correctly, `Number.MAX_SAFE_INTEGER` renders exactly as `9007199254740991 ms (Unix-tijd)` without `datetime`, null stays unknown, and the complete configuration accepts safe-integer timestamps beyond Date's range. JavaScript syntax and diff whitespace checks passed. No server, browser, gateway or provider run was used for this follow-up.

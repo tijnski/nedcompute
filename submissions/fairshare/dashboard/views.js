@@ -41,8 +41,13 @@ function link(text, href) {
 // ── Session profiles and separately recorded module results ───────────────
 const PROFILE_LABELS = {federation: "Gatewayfederatie", market: "Computemarkt", confidential_audit: "Audit & privacy", combined: "Meerdere profielen · afzonderlijke grootboeken"};
 function recordedTime(milliseconds) {
-  const node = el("time", time(milliseconds == null ? null : new Date(milliseconds).toISOString()), "recorded-at");
-  if (milliseconds != null) node.dateTime = new Date(milliseconds).toISOString();
+  const date = milliseconds == null ? null : new Date(milliseconds);
+  const iso = date && Number.isFinite(date.getTime()) ? date.toISOString() : null;
+  // The summary contract permits every safe integer, beyond JavaScript Date's
+  // calendar range. Preserve the exact milliseconds without inventing a date.
+  const label = iso ? time(iso) : milliseconds == null ? UNKNOWN : String(milliseconds) + " ms (Unix-tijd)";
+  const node = el("time", label, "recorded-at");
+  if (iso) node.dateTime = iso;
   return node;
 }
 function recordedSource(data) {
