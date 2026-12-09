@@ -166,8 +166,11 @@ def load_evaluation(directory):
                 for field in ("input_hashes","offered_manifest_sha256","request_counts_sha256"):
                     require(report[field] == manifest[field])
                 artifacts = manifest["artifact_hashes"]
-                require(set(artifacts) == set(ARTIFACTS))
-                for file in ARTIFACTS:
+                history = report.get("attempt_history_source", "legacy-final-records")
+                require(history in {"legacy-final-records", "native-simulator"})
+                expected = ARTIFACTS + (("awaiting-retry.json.gz",) if history == "native-simulator" else ())
+                require(set(artifacts) == set(expected))
+                for file in expected:
                     blob = raw_report if file=="report.json" else offered if file=="offered.json.gz" else requests if file=="request-counts.json.gz" else read_bytes(root,prefix/file)
                     require(digest(blob) == artifacts[file])
                 view = metric_view(report["metrics"])

@@ -23,6 +23,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Verify isolated runner
         run: |
           set -eu
@@ -36,49 +37,20 @@ jobs:
         with:
           version: '0.13.13'
           enable-cache: false
-      - name: Install pinned Python and test dependencies
+      - name: Install pinned qualification tools
         run: |
-          set -eu
+          set -euo pipefail
           uv python install 3.14.6
           uv venv --python 3.14.6
-          uv pip install --python .venv/bin/python -e 'tooling[dev]' -r submissions/fairshare/post_quantum/requirements.txt
-          .venv/bin/python --version
-          .venv/bin/python -c 'from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey; MLDSA65PrivateKey.generate()'
-      - name: Lint
-        working-directory: tooling
-        run: ../.venv/bin/ruff check .
-      - name: Combined tooling and post-quantum tests
-        run: |
-          set -eu
-          export PYTHONPATH="$PWD/tooling:$PWD"
-          .venv/bin/python -m pytest tooling/tests -q -rs --junitxml="$RUNNER_TEMP/onegov-tests.xml"
-          .venv/bin/python - <<'PY'
-          import os
-          import xml.etree.ElementTree as ET
-          root = ET.parse(os.path.join(os.environ['RUNNER_TEMP'], 'onegov-tests.xml'))
-          for case in root.iter('testcase'):
-              skipped = case.find('skipped')
-              if skipped is None:
-                  continue
-              reason = skipped.get('message', '')
-              if case.get('name') != 'test_loopback_hybrid_tls_and_downgrade' or 'TLS proof not available' not in reason:
-                  raise SystemExit(f'Unexpected skip: {case.get("name")}: {reason}')
-              print('Explicit limitation:', reason)
-          PY
-      - name: Distributed trust tests
-        run: .venv/bin/python -m unittest discover -s submissions/fairshare/trust/tests -v
-      - name: Reproduce scenarios and verify evidence
-        run: |
-          set -eu
-          export PYTHONPATH="$PWD/tooling:$PWD"
-          .venv/bin/python submissions/fairshare/evaluation/run_scenarios.py --scenario all --mode all --out "$RUNNER_TEMP/onegov-scenarios"
-          .venv/bin/python submissions/fairshare/evaluation/verify_reports.py "$RUNNER_TEMP/onegov-scenarios"
-      - name: Generated configuration and mock smoke test
-        working-directory: tooling
-        run: |
-          set -eu
-          export PYTHONPATH="$PWD:$PWD/.."
-          ../.venv/bin/python -m inferentienet.demand --check
-          ../.venv/bin/python -m inferentienet.litellm_config --check
-          ../.venv/bin/python -m inferentienet.router --org gemeenten --data-class vertrouwelijk --task chat --load uvo-rc1=0.95
-          ../.venv/bin/python examples/federation_demo.py
+          uv pip install --python .venv/bin/python -e 'tooling[dev]' -r tooling/requirements-qualification.txt
+          .venv/bin/python -m playwright install chromium
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location --max-time 60 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            --output "$archive"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/onegov-bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/onegov-bin" gitleaks
+          echo "$RUNNER_TEMP/onegov-bin" >> "$GITHUB_PATH"
+      - name: Full release qualification
+        run: tooling/scripts/qualify.sh

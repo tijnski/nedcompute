@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Run from a clean Git checkout after installing the qualification dependencies.
+set -euo pipefail
+
+root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+cd "$root"
+python="$root/.venv/bin/python"
+reports=$(mktemp -d "${TMPDIR:-/tmp}/onegov-qualification.XXXXXXXX")
+echo "Qualification output: $reports"
+git rev-parse HEAD
+
+export PYTHONPATH="$root/tooling:$root"
+export PYTHONDONTWRITEBYTECODE=1
+export ONEGOV_DASHBOARD_BROWSER_PYTHON="$python"
+
+"$root/.venv/bin/ruff" check tooling
+"$root/.venv/bin/ruff" check --isolated --select E9,F submissions/fairshare/{demo.py,evaluation,dashboard,trust}
+gitleaks git --log-opts=HEAD --redact --no-banner .
+uv pip freeze --python "$python" | sed '/^-e /d' > "$reports/audit-pins.txt"
+"$python" -m pip_audit --strict --no-deps --disable-pip -r "$reports/audit-pins.txt"
+
+"$python" -m pytest tooling/tests -q -rs --junitxml="$reports/tests.xml"
+"$python" - "$reports/tests.xml" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+tests = ET.parse(sys.argv[1])
+skips = [case.get("name") for case in tests.iter("testcase") if case.find("skipped") is not None]
+if skips:
+    raise SystemExit(f"Unqualified tests skipped: {skips}")
+PY
+"$python" -m unittest discover -s submissions/fairshare/trust/tests -v
+
+evaluation=submissions/fairshare/evaluation
+for pass in scenarios replay; do
+    "$python" "$evaluation/run_scenarios.py" --scenario all --mode all --out "$reports/$pass"
+    "$python" "$evaluation/verify_reports.py" "$reports/$pass"
+done
+"$python" - "$reports" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+first = root / "scenarios"
+index = (first / "comparison.json").read_bytes()
+if index != (root / "replay/comparison.json").read_bytes():
+    raise SystemExit("Scenario comparison differs on replay")
+for row in json.loads(index)["results"]:
+    if row["status"] != "evaluated":
+        raise SystemExit(f"Unevaluated mode: {row}")
+    directory = Path(row["report"]).parent
+    artefacts = json.loads((first / directory / "run.json").read_bytes())["artifact_hashes"]
+    for name, digest in artefacts.items():
+        if hashlib.sha256((root / "replay" / directory / name).read_bytes()).hexdigest() != digest:
+            raise SystemExit(f"Replayed evidence differs: {directory / name}")
+print("All comparison scores and evaluation artifacts reproduced byte for byte")
+PY
+
+# Browser scripts save screenshots. Use a disposable export to preserve tracked evidence.
+mkdir "$reports/browser"
+git archive HEAD submissions/fairshare/dashboard submissions/fairshare/contracts | tar -xf - -C "$reports/browser"
+browser="$reports/browser/submissions/fairshare/dashboard"
+"$python" "$browser/test_dashboard.py"
+"$python" "$browser/test_government_ui.py"
+"$python" "$browser/test_evaluation_view.py" --evaluation-dir "$reports/scenarios" \
+    --evidence-revision "$(git rev-parse HEAD)"
+
+"$python" -m inferentienet.demand --check
+"$python" -m inferentienet.litellm_config --check
+"$python" -m inferentienet.router --org gemeenten --data-class vertrouwelijk --task chat --load uvo-rc1=0.95
+"$python" tooling/examples/federation_demo.py
+"$python" -m submissions.fairshare.demo --check-only --evaluation-dir "$reports/scenarios"
+echo "Release qualification completed: $reports"

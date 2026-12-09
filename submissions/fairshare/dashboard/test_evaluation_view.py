@@ -5,13 +5,9 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
-import sys
 import tempfile
 import threading
 from http.server import ThreadingHTTPServer
-from urllib.error import HTTPError
-from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright, expect
 import server
@@ -128,8 +124,11 @@ def main():
             expect(page.locator("#evaluation-output")).to_contain_text(data["commit_sha"])
             expect(page.locator("#comparison-default")).to_be_hidden()
             expect(page.locator("#evaluation-output")).to_contain_text("Aangeboden werk (fictieve ref.-GPU-s)")
-            expect(page.locator("#evaluation-output")).to_contain_text("53,28%")
-            expect(page.locator("#evaluation-output")).to_contain_text("51,71%")
+            for mode in ("naive", "coordinated", "fair-share"):
+                metrics = baseline["modes"][mode]["metrics"]
+                if metrics is not None:
+                    score = f'{metrics["on_time_share"]:.2%}'.replace(".", ",")
+                    expect(page.locator("#evaluation-output")).to_contain_text(score)
             if baseline["modes"]["fair-share"]["metrics"] is None:
                 expect(page.locator("#evaluation-output")).to_contain_text("Niet beschikbaar")
             page.locator("#evaluation-scenario").select_option("drukke-dag")

@@ -1,0 +1,91 @@
+{
+  "artifact_hashes": {
+    "attempts.json.gz": "2874c37c362367a0cf7a672187e236b26426b0454fdbb980db91f9fd4223e541",
+    "awaiting-retry.json.gz": "abc129be8d26e8d4afe9ce45f9d5a73c8ed9aa62810ca24ee789fe4581dc4a80",
+    "offered.json.gz": "b7e8c4e8dec34787e729f2c8a40fc5610103a2b67737296e1091758fadc1ed51",
+    "outcomes.json.gz": "7dc9b363f5335a8e98802f8b61f9826af047de601f370505c17b83c6ec5c14e9",
+    "remaining-without-attempt.json.gz": "abc129be8d26e8d4afe9ce45f9d5a73c8ed9aa62810ca24ee789fe4581dc4a80",
+    "report.json": "3e10084599c61bf978e80eec57af4206fc715c54534f68729711d325de23721e",
+    "request-counts.json.gz": "e89799fd6549a2a86a259c668600f416511fd18b04cc71cdb21718ec5d212251"
+  },
+  "chunk_target_ref_seconds": 300.0,
+  "command": [
+    ".venv/bin/python",
+    "submissions/fairshare/evaluation/run_scenarios.py",
+    "--scenario",
+    "all",
+    "--mode",
+    "all",
+    "--out",
+    "../native-scenarios"
+  ],
+  "commit_sha": "1a9ed440001edfc4db703678d60fd3ef77cb6250",
+  "drain_slots": 32,
+  "execution_mode": "mock",
+  "finished_utc": "2026-12-09T10:28:55.136224Z",
+  "input_hashes": {
+    "data/demand/werkdag.csv": "b91f682b58c00d76373dc27c43662fe1eecbb4c0fb7d68c2556d111b8bab57c8",
+    "data/network.yaml": "8e0822f0670d3109b1489bbd63296ab92dbd7480b96a854bc62e2ad8d3eb1dd8",
+    "data/policy.yaml": "3e51a41cd4ed6611b4ac8d97b4c47784ccc65a6db90afe4be02a0afd7c3300ba",
+    "data/scenarios.yaml": "3ff603e81680af93457342a9a45180b7160583726abd8e3d22abdb5c44b17b90",
+    "data/schemas/demand-row.schema.json": "5d82e51acf668bab34c6795c85fe465193fd4ea9d81398518822fdddb6c73c96",
+    "data/schemas/network.schema.json": "e5290395ab6f3f0ef4a3a5ac4d9def6cf0e4e88298fc3f79247cc0492d6dab7f",
+    "data/schemas/policy.schema.json": "a05c98d1a395f36328ba7b613ecfc16653e0713871de7018f8492f8f2d755df4",
+    "data/schemas/scenarios.schema.json": "ed34c89a80f76059e20a412d22455d62c3520a1f8ded78cfc388a3fc6b85c02c"
+  },
+  "measurement_sources": [
+    "simulator"
+  ],
+  "mode": "fair-share",
+  "offered_manifest_sha256": "4dc7bc63ca2a472cf4a976a2af5e711873105773bf1bb07581b04ae99bd6d618",
+  "policy_variant": {
+    "bijzonder": [
+      "eigen"
+    ],
+    "intern": [
+      "eigen",
+      "federatie",
+      "onderzoek",
+      "commercieel"
+    ],
+    "openbaar": [
+      "eigen",
+      "federatie",
+      "onderzoek",
+      "commercieel"
+    ],
+    "vertrouwelijk": [
+      "eigen",
+      "federatie"
+    ]
+  },
+  "policy_version": "0.2",
+  "reference_work_rule": "starter-default-model-v1: chunk tokens_in/1000*gpu_s_per_1k_in + tokens_out/1000*gpu_s_per_1k_out",
+  "request_counts_sha256": "2fb4aa4a635121b63004e546e3803f12d4fef079aa4bc4de7c33cf71012017c7",
+  "run_id": "1a9ed440001e-storing-ministerie-fair-share",
+  "runtime": {
+    "dependencies": {
+      "jsonschema": "4.26.0",
+      "onegov3-inferentie-netwerk-tooling": "0.1.0",
+      "pyyaml": "6.0.4"
+    },
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.14.6"
+  },
+  "scenario": "storing-ministerie",
+  "schema_version": "0.1.0",
+  "seed": null,
+  "slot_norm_seconds": {
+    "batch": 28800,
+    "interactief": 60,
+    "kritiek": 5
+  },
+  "started_utc": "2026-12-09T10:28:54.025267Z",
+  "status": "evaluated",
+  "units": {
+    "cost": "EUR",
+    "time": "slot-relative seconds",
+    "work": "fictional reference GPU-seconds"
+  },
+  "working_directory": "repository root"
+}
