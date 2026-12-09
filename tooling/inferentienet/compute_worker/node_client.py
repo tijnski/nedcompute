@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from time import monotonic
+from time import monotonic, sleep
 
 from ..onchain_market.chain import clock_ms
 from ..onchain_market.protocol import digest, fields, read_json, require, verify
@@ -25,8 +25,22 @@ from .node_protocol import (
 from .worker import MODE
 
 
+def await_receipt_clock(wire, max_wait_ms=0):
+    # The receipt is still subject to the original signature and time checks.
+    # A bounded wait accommodates remote clock lead without accepting future receipts.
+    if max_wait_ms:
+        issued = read_json(wire)["issued_at"]
+        require(type(issued) is int, "invalid_receipt_time")
+        ahead = issued * 1000 - clock_ms()
+        require(ahead <= max_wait_ms, "receipt_clock_skew")
+        if ahead > 0:
+            sleep(ahead / 1000 + 0.02)
+
+
 class NodeClient:
-    def __init__(self, site, url, enrollment):
+    def __init__(self, site, url, enrollment, *, receipt_wait_ms=0):
+        require(type(receipt_wait_ms) is int and 0 <= receipt_wait_ms <= 2000, "invalid_receipt_wait")
+        self.receipt_wait_ms = receipt_wait_ms
         fields(enrollment, "site key receipt_key worker_registration")
         require(enrollment["site"] == site, "worker_enrollment_site_mismatch")
         self.site = site
@@ -153,6 +167,7 @@ class RemoteExecution:
         fields(report, "input output finish_reason measurements")
         usage = metered_usage(node.network.world, grant, report, text)
         require(receipt == {**usage, "wire": receipt["wire"]}, "worker_result_mismatch")
+        await_receipt_clock(receipt["wire"], node.receipt_wait_ms)
         verify_settlement(node.actor, digest(node.genesis), grant, usage, receipt["wire"], clock_ms())
         return BackendResult(
             request.request_id,
