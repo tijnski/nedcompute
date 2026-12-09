@@ -343,7 +343,8 @@ with sync_playwright() as pw:
         expect(page.get_by_role("link", name="Samenvatting als JSON")).to_have_attribute("href", "/api/audit/v1")
         limits = page.locator('section[aria-labelledby="audit-limits"]')
         for text in ("geregistreerde records de rekenregels", "niet aan dat een aanbieder een bepaald model",
-                     "GPU-capaciteit", "niet meer op te zoeken", "geen juridische certificering"):
+                     "GPU-capaciteit", "beheerde bewijsdetails niet meer via de auditvault op te zoeken",
+                     "geen verwijdering van alle kopieën in het hele systeem", "geen juridische certificering"):
             expect(limits).to_contain_text(text)
         print("PASS envelopes flag the incomplete source interval; ledger, key digest, JSON link and the "
               "stated limits are shown", flush=True)
