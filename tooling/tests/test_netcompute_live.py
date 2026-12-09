@@ -245,10 +245,31 @@ def test_market_ledger_capacity_is_refused_before_it_is_exceeded(session, monkey
     assert run(session, SEALED)["state"] == "completed"
 
 
+def consistent(session):
+    """State, explorer and both certified histories, taken while no block was added in between.
+
+    The scheduler adds blocks on its own (a disclosure), so a snapshot is retried until all
+    three views show the same heights.
+    """
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        settle(session)
+        histories = {name: raw(session, name) for name in ("market", "audit")}
+        state, explorer = session.state(), session.explorer()
+        again = {name: len(raw(session, name)) for name in ("market", "audit")}
+        heights = {chain["id"]: chain["height"] for chain in explorer["chains"]}
+        if all(
+            len(histories[name]) == again[name] == heights[name] == state["chains"][name]["height"]
+            for name in ("market", "audit")
+        ):
+            return state, explorer, histories
+        time.sleep(0.2)
+    raise AssertionError("the ledgers did not come to rest")
+
+
 def test_state_and_explorer_show_the_ledgers_and_nothing_private(session):
     run(session, SEALED)
-    settle(session)
-    state = session.state()
+    state, explorer, histories = consistent(session)
     assert set(state) == {
         "schema_version", "execution", "trusted_setup", "as_of_ms", "accepting", "options", "credits",
         "chains", "audit", "jobs",
@@ -266,10 +287,9 @@ def test_state_and_explorer_show_the_ledgers_and_nothing_private(session):
     assert [row["organisation"] for row in state["audit"]["streams"]] == state["options"]["organisations"]
     assert state["audit"]["circuit"] == toolchain().manifest["circuit_id"]
 
-    explorer = session.explorer()
     assert [chain["id"] for chain in explorer["chains"]] == ["market", "audit"]
     for chain in explorer["chains"]:
-        history = raw(session, chain["id"])
+        history = histories[chain["id"]]
         network = session.market if chain["id"] == "market" else session.audit_chain
         assert chain["chain"] == digest(network.genesis) and chain["quorum"] == 3
         assert chain["height"] == state["chains"][chain["id"]]["height"] == len(history)
