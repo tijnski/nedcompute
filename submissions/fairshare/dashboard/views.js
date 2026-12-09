@@ -499,7 +499,7 @@ export function renderRuntimeSecurity(s, fresh) {
   $("security-profile").hidden = !profile;
   const source = $("security-profile-source");
   const message = $("security-profile-message");
-  const label = profile ? (fresh ? "Gemeld in actuele mockruntime-snapshot" : "Gemeld in laatste bekende mockruntime-snapshot · verouderd") : "";
+  const label = profile ? (fresh ? "Gemeld in actuele runtime-snapshot" : "Gemeld in laatste bekende runtime-snapshot · verouderd") : "";
   if (source.textContent !== label) source.textContent = label;
   if (message.textContent !== (profile?.message ?? "")) message.textContent = profile?.message ?? "";
 }
