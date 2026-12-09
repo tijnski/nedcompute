@@ -89,3 +89,40 @@ Router's `SiteSnapshot` added fields are optional for backwards compatibility. F
 - Combined runtime lock/idempotency/timeout/budget/snapshot tests, GreenPT EU live smoke, dashboard and evidence integration remain unverified here. No hardware experiments.
 - Simulator is a slot-based reference-work model, not continuous batching or a physical inference-engine scheduler. The hard fairness/priority bounds intentionally can increase deferrals and reduce on-time original work. Strict cross-tier fairness is not promised.
 - Hosted CI account blocker documented at starting revision; Python 3.11 hosted job was not run or certified by Agent 1. Local tests on Python 3.14.6 passed. No changes requested to shared contracts or generated configs.
+
+## Follow-up hardening and cross-agent seam review (9 Dec 2026)
+
+**Executed scheduler code revision:** a192d4e5c99a1e9cad73329fd6356cf2989c7415. This supersedes 3141166 for code qualification; previous scenario numbers above belong to their original revision until a fresh scenario export is verified.
+
+### Fixes
+
+A second review reproduced five failing regression tests on the previous code. The revised pure implementation now:
+
+- Accounts for the sum of all existing over-entitlement charges when lending from the remaining shared idle pool in the presence of under-entitled same/higher-tier demand. Multiple borrowers cannot independently claim the same available idle shares. Existing reservations are not revoked. When no under-entitled competitor has known demand, spare capacity remains usable within hard bounds.
+- Checks requested work against remaining total, external and noncritical headroom rather than rounded used-plus-requested, so even positive sub-ULP work cannot pass an exactly exhausted bound.
+- Checks that a dispatch candidate fits the accepted queued work for its origin/tier as well as its reservation. An erroneously supplied running attempt with no corresponding queued work is excluded. Aggregate maps alone cannot authenticate individual queued IDs when other attempts in the same org/tier exist; the runtime must still pass only its actual queued registry.
+- Clarifies that dispatch pending maps contain accepted queued work, while admission may use trusted additional demand hints. No frozen contract or cross-owner files changed.
+
+### Observed tests
+
+- Before fixes: five added focused tests failed, reproducing the issues.
+- After fixes: `python -m pytest -q tests/test_fairshare_admission.py`: **54 passed**, exit 0.
+- `ruff check tooling`: all checks passed, exit 0.
+- On clean code revision a192d4e, from tooling/ with the existing isolated Python 3.14.6 environment: `python -m pytest -q`: **126 passed in 45.53s**, exit 0 (56 inherited + 70 agent-specific).
+- The separate five-scenario CLI export/recomparison was submitted for Desktop Commander user review after an app safety block; approval/results were not observed at documentation time. The three-scenario reconciliation/determinism checks in the 126-test suite did pass. Do not assign new run evidence to the old exported files.
+
+### Disposable compatibility review (not a Git merge or combined release qualification)
+
+Read-only fetched Agent 2 branch at c0464df and Agent 4 branch at ce12e01. Archived their owned source/tests into temporary non-Git copies of the scheduler tree; no edits to either agent's branch. No live provider calls.
+
+1. With the earlier scheduler commit, Agent 2's original `test_real_agent1_seam_if_integrated` executed successfully: 1 passed.
+2. With a192d4e, a separate disposable source overlay at `/tmp/onegov-agent1-real-seam.GSOTow` used the actual admission module in place of the explicit test double in Agent 2's runtime test module, and switched its cluster fixture from coordinated to fair-share. Then `python -m pytest -q tests/test_runtime_admission.py tests/test_greenpt_backend.py`: **27 passed in 4.45s**, exit 0. GreenPT tests still use a fake transport, not real live inference.
+3. In that overlay, `python -m pytest -q tests/test_evaluation_contract.py`: **17 passed in 0.06s**, exit 0. This verifies evaluator contract tests, not a fresh native-attempt end-to-end evaluation report.
+
+### Specific integration requests
+
+**Agent 2 / integrator:** `StrictGateway.status()` currently exports only aggregate load and its `site_snapshot()` drops per-origin attribution. For fair-share, an aggregate snapshot with nonzero unattributed external load deliberately fails closed; this can suppress a viable busy peer even when its authoritative receiver has headroom. Add exact, validated reserved/served/pending org-tier maps, queued count and timing/window metadata to the planning snapshot, with appropriate access controls. Missing or stale attribution must not be invented. Wire the configured `world.policy.fair_share.admission_policy(capacity, world.policy.version, site)` into the existing per-site policy injection seam, and consistently label the selected policy version rather than mixing scheduler 0.2 with runtime-demo-0.1. Preserve separately configured cloud money/reference-work limits. These changes are outside Agent 1 ownership and are not made here.
+
+**Agent 4 / integrator:** the current evaluator adapter reconstructs one final observation per legacy Record. The scheduler now exports native cumulative observations in `SimResult.attempts` and immutable offered rows in `SimResult.offered`; use those observations in the final evaluator instead of silently reconstructing a retry history. Keep its original request-count sidecar and compare original manifest IDs and quantities. A deferred attempt is rejected but the logical offered workload may remain pending; use the final remaining outcome to distinguish unresolved demand from final refusal. No evaluator source changes are made here.
+
+Final combined validation, production configuration and real GreenPT remain integrator/Agent 2 tasks. No merges, provider spend, or visibility changes.
