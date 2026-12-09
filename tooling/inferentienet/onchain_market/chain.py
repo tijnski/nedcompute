@@ -56,7 +56,9 @@ def rules(genesis):
     if version == "onegov-block-market/v2":
         from ..block_market import state
 
-        return Rules(version, state.initial_state, state.apply, state.expire, state.clear, state.encode_storage)
+        return Rules(
+            version, state.initial_state, state.apply, state.expire, state.clear, state.encode_storage
+        )
     require(version in (VERSION, AUDIT_VERSION), "unsupported_ledger_profile")
     if version == AUDIT_VERSION:
         from ..confidential_audit import ledger
@@ -156,7 +158,8 @@ class Validator:
             self.db.execute("CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, data BLOB)")
             self.db.execute("INSERT OR IGNORE INTO metadata VALUES (1, ?)", (self.chain,))
             self.db.execute(
-                "INSERT OR IGNORE INTO state VALUES (1, ?)", (self.machine.encode_storage(self.machine.initial_state(genesis)),)
+                "INSERT OR IGNORE INTO state VALUES (1, ?)",
+                (self.machine.encode_storage(self.machine.initial_state(genesis)),),
             )
             require(
                 self.db.execute("SELECT genesis FROM metadata WHERE id=1").fetchone()[0] == self.chain,
@@ -237,7 +240,10 @@ class Validator:
             require(abs(clock_ms() - header["time_ms"]) <= 5_000, "vote_clock_outside_bound")
             self.validate(block)
             vote = sign(self.key, "block-vote", self.chain, header)
-            self.db.execute("INSERT INTO locks VALUES (?, ?, ?)", (header["height"], self.machine.encode_storage(block), vote))
+            self.db.execute(
+                "INSERT INTO locks VALUES (?, ?, ?)",
+                (header["height"], self.machine.encode_storage(block), vote),
+            )
             return vote
 
     def commit(self, block, votes):
@@ -250,7 +256,8 @@ class Validator:
                 return False
             state = self.validate(block)
             self.db.execute(
-                "INSERT INTO blocks VALUES (?, ?, ?)", (height, self.machine.encode_storage(block), canonical(votes))
+                "INSERT INTO blocks VALUES (?, ?, ?)",
+                (height, self.machine.encode_storage(block), canonical(votes)),
             )
             self.db.execute("UPDATE state SET data=? WHERE id=1", (self.machine.encode_storage(state),))
             self.db.execute("DELETE FROM locks WHERE height=?", (height,))
@@ -413,10 +420,11 @@ class Network:
             block = record["block"]
             header = block["header"]
             verify_certificate(self.genesis, block, record["votes"])
+            state_root = hashlib.sha256(rules(self.genesis).encode_storage(state)).hexdigest()
             require(
                 header["height"] == height
                 and digest(header) == block_hash
-                and header["state_root"] == hashlib.sha256(rules(self.genesis).encode_storage(state)).hexdigest(),
+                and header["state_root"] == state_root,
                 "uncertified_state",
             )
         return state
