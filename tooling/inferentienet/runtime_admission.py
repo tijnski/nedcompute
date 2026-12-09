@@ -163,7 +163,7 @@ class ReceiverRuntime:
                 valid = (
                     math.isfinite(decision.reserved_work_units)
                     and 0 < decision.reserved_work_units == request.reserved_work_units
-                    and snap.outstanding_work_units + decision.reserved_work_units <= self.capacity
+                    and decision.reserved_work_units <= self.capacity - snap.outstanding_work_units
                     and snap.queued_requests < self.policy.max_queue_requests
                 )
                 if not valid:

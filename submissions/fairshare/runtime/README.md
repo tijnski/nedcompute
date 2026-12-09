@@ -1,6 +1,6 @@
 # Agent 2: strict gateway runtime
 
-**Status on this branch:** implemented; mock/transport-double tested; real agent 1 integration pending; **live connectivity not verified**. Do not treat a transport-double `live` result as a paid call or evidence. The old starter is retained as a mock baseline, not the strict bounded runtime. Accepted legacy peer calls also require a demo peer identity; critical priority requires strict credentials. The new strict runtime must be selected explicitly.
+**Status:** implemented; mock/transport-double tested; cross-agent scheduler and dashboard integration tested in an isolated source overlay (see agent-2 worklog for exact revisions). Branches remain separate. **Live connectivity not verified**. Do not treat a transport-double `live` result as a paid call or evidence. The old starter is retained as a mock baseline, not the strict bounded runtime. Accepted legacy peer calls also require a demo peer identity; critical priority requires strict credentials. The new strict runtime must be selected explicitly.
 
 ## Start (after agent 1 integration)
 
@@ -63,9 +63,9 @@ The fixed public synthetic fixture is the only allowed GreenPT payload: `Noem tw
 ## Accounting and integration seams
 
 - One `ReceiverRuntime` per local site (one site per organisation in the starter), plus a separate GreenPT outbound runtime per enabled gateway. Each receiving lock protects the pure admission snapshot, decision, attempt registration and reservation; the worker selects and marks running with the same lock, then releases it for I/O. Queue limits and separate workers bound execution. Unknown attempts retain both outstanding work and a logical execution slot. Queued expiry/cancellation releases reservation and pre-dispatch liability; running/unknown work is never auto-released. In-process attempt ledgers fail closed at 10,000 entries instead of evicting idempotency history.
-- Local runtime defaults derive capacity from configured fictional reference work, local reserve from the starter site's external share, critical reserve 10% inside hard cap, equal weights, 900 s window, 32 queued, two execution slots. GreenPT is separately bounded to 100 reference-work units, 8 queued, one slot. These are gateway-side orchestration limits, not provider hardware measurements. Agent 1/integrator must align the actual policy configuration and window semantics; `enable_runtime(..., admission_policy=...)` is the integration seam. `fair-share` routing uses agent 1's actual module; no production scheduler test double is shipped.
+- The runtime uses the configured fictional reference-work capacity and Agent 1's `world.policy.fair_share.admission_policy(capacity, version, site)`, exactly as its planner does: policy 0.2 currently sets 256 queued, a 1,200 reference-work per-attempt limit, protected local headroom, 10% critical reserve inside the hard cap, equal weights and 900 s fairness windows. Two local execution slots are separate from that work budget. GreenPT is separately bounded to 100 reference-work units, 8 queued, one slot and its own fixed monetary allocation; it inherits configured weights, borrowing and window duration. These are gateway-side orchestration limits, not provider hardware measurements. The fallback 32-queue starter policy is for isolated test doubles only. `enable_runtime(..., admission_policy=...)` remains the injection seam for tests. The production fair-share runtime requires Agent 1's actual module.
 - Money uses Decimal; worst-case pre-call reservation uses the full conservative model context ceiling (262144 tokens) plus requested output limit at configured EUR price ceilings. Known successful provider-reported usage reconciles the conservative liability against those ceilings; actual invoice cost stays null. Missing usage or confirmed failure conservatively retains monetary liability, ambiguous execution retains both work and money. Inconsistent reported usage blocks new live dispatch. Price discovery verifies configured ceilings at startup; assume provider tariff is unchanged during the short demo. Operator must reconcile with actual provider charges, including unknown outcomes.
-- Snapshot uses contract 0.1.0, includes origin-only rejections/unknown results where receiver observations are absent, authoritative receiver observations otherwise. Provider and shares expose reference work, not physical GPU usage. No prompt, response body or credential included. Provider budgets shown as combined known allocation only when all four local gateways observed. Policy version `runtime-demo-0.1` is explicit pending combined policy mapping. Separate-process peer snapshots show unknown peers rather than pretending zero; combined snapshot is recommended.
+- Snapshot uses contract 0.1.0, includes origin-only rejections/unknown results where receiver observations are absent, authoritative receiver observations otherwise. Provider and shares expose reference work, not physical GPU usage. No prompt, response body or credential included. Provider budgets shown as combined known allocation only when all four local gateways observed. Snapshot and peer status report the configured policy version (`0.2` in the tested integration); peer planning carries exact reserved, pending and served work by organisation/tier, queue counts and fairness-window times. Peers with a different policy version or missing required attribution are excluded. Separate-process peer snapshots show unknown peers rather than pretending zero; combined snapshot is recommended.
 - Legacy `--all` remains runnable without agent 1 for baseline tests, and is intentionally not an outstanding-work benchmark. The strict runtime fails closed if agent 1's module is absent. No public deploy, merge or shared-contract edits.
 
 ## Tests
@@ -77,4 +77,23 @@ ruff check tooling/inferentienet/gateway.py tooling/inferentienet/runtime_admiss
   tooling/tests/test_greenpt_backend.py submissions/fairshare/runtime/live_smoke.py
 ```
 
-The conditional real-scheduler seam test is skipped when `inferentienet.admission` is absent. All provider tests use test transports and HTTP gateway tests use local listeners, not paid APIs.
+The real-scheduler parameterisations and actual fair-share gateway tests are skipped when `inferentienet.admission` is absent. The cross-agent dashboard check also requires the Agent 3 dashboard files. All provider tests use test transports and HTTP gateway tests use local listeners, not paid APIs.
+
+## Cross-agent dashboard smoke test
+
+In the integrator's combined checkout (or an isolated source overlay of the three exact revisions), run:
+
+```sh
+python -m pytest tooling/tests/test_runtime_dashboard.py -q -s
+```
+
+This test starts four real strict mock gateways on ephemeral loopback ports, completes a local and a federated request, refuses an unconfigured GreenPT profile, starts Agent 3's actual proxy, validates its actual non-fixture snapshot against the frozen schema and checks the read-only API. To include Chromium, set `ONEGOV_DASHBOARD_BROWSER_PYTHON` to the Python executable in an isolated Playwright environment (see the dashboard README). No additional application dependency is introduced. The test stops all listeners when done and neither changes other agents' source nor requires a paid call.
+
+To use the actual dashboard after starting the four gateways on their default ports:
+
+```sh
+python submissions/fairshare/dashboard/server.py --host 127.0.0.1 --port 8033 \
+  --source runtime --runtime-url http://127.0.0.1:8101
+```
+
+Open `http://127.0.0.1:8033/`. GreenPT stays explicitly unconfigured until live prerequisites are met.
