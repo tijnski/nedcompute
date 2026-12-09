@@ -89,6 +89,7 @@ browser="$reports/browser/submissions/fairshare/dashboard"
 "$python" "$browser/test_security_view.py" --security-evidence-dir "$root/evidence/post_quantum"
 "$python" "$browser/test_audit_view.py"
 "$python" "$browser/test_live_view.py"
+"$python" "$browser/test_auction_view.py"
 "$python" "$browser/test_evaluation_view.py" --evaluation-dir "$reports/scenarios" \
     --evidence-revision "$(git rev-parse HEAD)"
 
