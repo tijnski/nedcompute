@@ -1,27 +1,25 @@
 // Portal entry: read-only data loading, freshness, page navigation.
 // The browser only ever issues GET requests to this same loopback origin.
-import {$, STATUSES, UNKNOWN, dl, labels, num, reducedMotion, replace, setTag, time} from "./lib.js";
+import {$, STATUSES, UNKNOWN, dl, isStale, labels, num, providerCurrent, reducedMotion, replace, setTag, time} from "./lib.js";
 import {createNetwork} from "./network.js";
 import * as views from "./views.js";
 
 let snapshot = null, source = null, problem = null, loading = false, autoRefresh = true;
-let evaluation = null, security = null;
+let evaluation = null, security = null, portal = null, configProblem = null, freshnessSignature = null;
+const modules = {
+  market: {status: "loading", data: null, error: null},
+  audit: {status: "loading", data: null, error: null},
+};
 const filter = {origin: "", mode: ""};
 const originFilter = $("origin-filter"), modeFilter = $("mode-filter");
 const network = createNetwork();
 
 // ── Freshness ───────────────────────────────────────────────────────────────
-function isStale(s, now = Date.now()) {
-  const timestamp = Date.parse(s.generated_at);
-  return !Number.isFinite(timestamp) || timestamp > now + 5000 || now - timestamp > s.stale_after_s * 1000;
-}
 function freshProvider(p, s) {
-  if (s.fixture || problem || isStale(s) || p.observed_at == null) return false;
-  const t = Date.parse(p.observed_at);
-  return t <= Date.now() + 5000 && Date.now() - t <= s.stale_after_s * 1000;
+  return providerCurrent(p, s, !problem && !isStale(s));
 }
 function setText(node, text) { if (node.textContent !== text) node.textContent = text; }
-function updateFreshness() {
+function updateFreshness(force = false) {
   const s = snapshot;
   views.renderRuntimeSecurity(s, Boolean(s && !problem && !isStale(s)));
   setText($("source-name"), source === "fixture" ? "Synthetische fixture" : source === "runtime" ? "Runtimebron" : "Bron onbekend");
@@ -72,6 +70,15 @@ function updateFreshness() {
     $("metadata").dataset.signature = "";
     replace("metadata", dl([["Routermodus", UNKNOWN], ["Laatste update", UNKNOWN], ["Dataversheid", UNKNOWN], ["Meetperiode", UNKNOWN]], "facts-list tight"));
   }
+  // Ageing and an outage must also reach the cards and evidence ladder. Rebuild
+  // them only when their state changes, preserving focus during the clock tick.
+  const state = JSON.stringify([source, problem, s?.run_id, s?.generated_at, s ? isStale(s) : null,
+    s?.providers.map(p => freshProvider(p, s))]);
+  if (force || state !== freshnessSignature) {
+    freshnessSignature = state;
+    if (s) views.renderStatusFacts(s, !problem && !isStale(s));
+    renderDerived();
+  }
 }
 function updateAutoRefresh() {
   const button = $("auto-refresh");
@@ -82,23 +89,22 @@ function updateAutoRefresh() {
 }
 
 // ── Rendering ───────────────────────────────────────────────────────────────
-const context = () => ({snapshot, source, problem, evaluation, security});
+const context = () => ({snapshot, source, problem, fresh: Boolean(snapshot && !problem && !isStale(snapshot)), evaluation, security, portal, configProblem, modules});
 function renderDerived() {
   views.renderLadder(context());
   views.renderSettlementSteps(context());
+  views.renderModules(context());
 }
 function render(s) {
   network.render(s);
   views.renderRouteOverview(s);
-  views.renderStatusFacts(s, !problem && !isStale(s));
   views.renderOrganisations(s);
   views.renderUtilisation(s);
   views.renderShares(s);
   views.renderCounts(s);
   views.renderDetails(s, filter);
   views.renderErrors(s);
-  renderDerived();
-  updateFreshness();
+  updateFreshness(true);
 }
 function renderUnknown() {
   network.clear();
@@ -108,27 +114,101 @@ function renderUnknown() {
 }
 
 // ── Data ────────────────────────────────────────────────────────────────────
-async function refresh() {
+const MODULE_ROUTES = {market: ["/markt", "/api/market/v1", "onegov-market/v1"], audit: ["/audit", "/api/audit/v1", "onegov-confidential-audit/v1"]};
+const plainObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const safeInteger = value => Number.isSafeInteger(value) && value >= 0;
+function validateConfig(config) {
+  if (!plainObject(config) || !["fixture", "runtime"].includes(config.source)
+      || !["federation", "market", "confidential_audit", "combined"].includes(config.profile)
+      || !plainObject(config.capabilities)) throw Error("Ongeldige profielconfiguratie");
+  for (const [name, [page, endpoint]] of Object.entries(MODULE_ROUTES)) {
+    const cap = config.capabilities[name];
+    if (!plainObject(cap) || typeof cap.available !== "boolean"
+        || !["available", "not_configured", "error"].includes(cap.status)
+        || cap.available !== (cap.status === "available") || cap.page !== page || cap.endpoint !== endpoint
+        || cap.data_mode !== "recorded_demo"
+        || !(cap.as_of_ms === null || safeInteger(cap.as_of_ms) && cap.as_of_ms <= 8640000000000000)
+        || ![null, "secure_loopback_mock"].includes(cap.execution)
+        || cap.available && (cap.as_of_ms === null || cap.execution !== "secure_loopback_mock")
+        || name === "audit" && ![null, "injected_demo"].includes(cap.retention_clock)) throw Error("Ongeldige profielconfiguratie");
+  }
+  return config;
+}
+function validateModule(name, data, cap) {
+  if (!plainObject(data) || data.schema_version !== MODULE_ROUTES[name][2] || data.execution !== "secure_loopback_mock"
+      || !safeInteger(data.as_of_ms) || data.as_of_ms !== cap.as_of_ms) throw Error("Ongeldige profielsamenvatting");
+  if (name === "market") {
+    if (!safeInteger(data.issued) || !safeInteger(data.height) || !plainObject(data.balances)
+        || !Object.values(data.balances).every(safeInteger) || !Array.isArray(data.jobs)
+        || !data.jobs.every(job => plainObject(job) && typeof job.state === "string")) throw Error("Ongeldige marktsamenvatting");
+  } else if (!plainObject(data.ledger) || !safeInteger(data.ledger.height) || !Array.isArray(data.envelopes)
+      || !data.envelopes.every(envelope => plainObject(envelope) && typeof envelope.verified === "boolean")
+      || !Array.isArray(data.streams) || !data.streams.every(stream => plainObject(stream) && Object.hasOwn(stream, "disclosure")
+        && (stream.disclosure === null || plainObject(stream.disclosure)))) throw Error("Ongeldige auditsamenvatting");
+  return data;
+}
+async function loadConfig() {
+  try {
+    const response = await fetch("/api/config", {cache: "no-store"});
+    if (!response.ok) throw Error("Profielconfiguratie onbereikbaar");
+    const config = validateConfig(await response.json());
+    if (source !== null && source !== config.source) { snapshot = null; renderUnknown(); }
+    portal = config; source = config.source; configProblem = null;
+    for (const name of Object.keys(MODULE_ROUTES)) {
+      const cap = portal.capabilities[name];
+      if (!cap.available) modules[name] = {status: cap.status, data: null, error: cap.status === "error" ? "profielbron geweigerd" : null};
+      else if (modules[name].status !== "available" || modules[name].data?.as_of_ms !== cap.as_of_ms) modules[name] = {status: "loading", data: null, error: null};
+    }
+  } catch (error) {
+    portal = null; configProblem = "Profielconfiguratie niet beschikbaar";
+    for (const name of Object.keys(MODULE_ROUTES)) modules[name] = {status: "error", data: null, error: configProblem};
+    throw error;
+  } finally {
+    for (const link of document.querySelectorAll("a[data-capability]")) link.hidden = !portal?.capabilities[link.dataset.capability]?.available;
+    updateAutoRefresh();
+    renderDerived();
+  }
+}
+async function loadModule(name) {
+  const cap = portal?.capabilities[name];
+  if (!cap?.available) return;
+  try {
+    const response = await fetch(cap.endpoint, {cache: "no-store"});
+    if (!response.ok) throw Error("profielbron onbereikbaar");
+    const data = validateModule(name, await response.json(), cap);
+    modules[name] = {status: "available", data, error: null};
+  } catch (error) {
+    // Never preserve old totals as successful output after the module read failed.
+    modules[name] = {status: "error", data: null, error: error instanceof SyntaxError ? "onleesbare profielsamenvatting" : error.message || "profielbron onbereikbaar"};
+  }
+  renderDerived();
+}
+async function refresh({reloadModules = false} = {}) {
   if (loading) return;
   loading = true; $("refresh").disabled = true; updateFreshness();
   try {
-    if (source === null) {
-      const config = await fetch("/api/config", {cache: "no-store"});
-      if (!config.ok) throw Error("Bronconfiguratie onbereikbaar");
-      source = (await config.json()).source; updateAutoRefresh();
-    }
-    const response = await fetch("/api/snapshot", {cache: "no-store"});
-    const payload = await response.json();
-    if (!response.ok) throw Error(payload.error || "Snapshot niet beschikbaar");
-    if (payload.source !== source || !payload.snapshot || payload.snapshot.schema_version !== "0.1.0") throw Error("Ongeldige snapshotbron of contractversie");
-    const unchanged = snapshot && JSON.stringify(snapshot) === JSON.stringify(payload.snapshot);
-    const recovered = Boolean(problem);
-    snapshot = payload.snapshot; problem = null;
-    if (unchanged && !recovered) updateFreshness(); else render(snapshot);
-  } catch (e) {
-    const first = !problem;
-    problem = e.message || "Onbekende verbindingsfout";
-    if (snapshot) { if (first) renderDerived(); updateFreshness(); } else renderUnknown();
+    const discoverModules = reloadModules || portal === null;
+    if (discoverModules) await loadConfig();
+    // Only advertised endpoints are read. Runtime polling does not touch the
+    // immutable market/audit reports or replace their as_of with a poll time.
+    const results = await Promise.allSettled([
+      ...(discoverModules ? Object.keys(MODULE_ROUTES).map(loadModule) : []),
+      (async () => {
+        const response = await fetch("/api/snapshot", {cache: "no-store"});
+        const payload = await response.json();
+        if (!response.ok) throw Error(payload.error || "Snapshot niet beschikbaar");
+        if (payload.source !== source || !payload.snapshot || payload.snapshot.schema_version !== "0.1.0") throw Error("Ongeldige snapshotbron of contractversie");
+        const unchanged = snapshot && JSON.stringify(snapshot) === JSON.stringify(payload.snapshot);
+        const recovered = Boolean(problem);
+        snapshot = payload.snapshot; problem = null;
+        if (unchanged && !recovered) updateFreshness(); else render(snapshot);
+      })(),
+    ]);
+    const failed = results.find(result => result.status === "rejected");
+    if (failed) throw failed.reason;
+  } catch (error) {
+    problem = error.message || "Onbekende verbindingsfout";
+    if (snapshot) updateFreshness(true); else renderUnknown();
   } finally { loading = false; $("refresh").disabled = false; updateFreshness(); }
 }
 async function loadOptional(path, accepted, apply) {
@@ -159,7 +239,7 @@ function showPage(path, {focus = false, hash = ""} = {}) {
   for (const a of navLinks) {
     if (a.getAttribute("href") === page.dataset.path) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
-  document.title = page.dataset.title + " | OneGov Inferentienetwerk";
+  document.title = page.dataset.title + " | NetCompute";
   placeFilters(page);
   setMenu(false);
   network.layout();
@@ -200,7 +280,7 @@ document.addEventListener("keydown", event => { if (event.key === "Escape") setM
 // The skip link and "Naar boven" target <main tabindex="-1">, so the browser moves focus with the scroll position.
 
 // ── Controls ────────────────────────────────────────────────────────────────
-$("refresh").addEventListener("click", refresh);
+$("refresh").addEventListener("click", () => refresh({reloadModules: true}));
 $("auto-refresh").addEventListener("click", () => {
   autoRefresh = !autoRefresh;
   updateAutoRefresh();
@@ -218,7 +298,7 @@ showPage(location.pathname, {hash: location.hash});
 renderUnknown();
 views.renderEvaluation(null);
 views.renderSecurity(null);
-refresh();
+refresh({reloadModules: true});
 loadOptional("/api/evaluation", "saved_simulator_reports", data => { evaluation = data; views.renderEvaluation(data); });
 loadOptional("/api/security", "recorded_local_evidence", data => { security = data; views.renderSecurity(data); });
 setInterval(updateFreshness, 1000);

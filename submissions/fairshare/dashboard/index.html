@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Overzicht | OneGov Inferentienetwerk</title>
+  <title>Overzicht | NetCompute</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -47,7 +47,7 @@
         <path d="M12 12h20v20H12zM12 12l20 20M32 12L12 32" fill="none" stroke="#9fc0e6" stroke-width="1.5"/>
         <path d="M8.5 8.5h7v7h-7zM28.5 8.5h7v7h-7zM8.5 28.5h7v7h-7zM28.5 28.5h7v7h-7z" fill="#fff"/>
       </svg>
-      <span class="brand-text"><span class="brand-name">OneGov <span class="brand-product">Inferentienetwerk</span></span><span class="brand-payoff">Gedeelde rekenkracht, eigen zeggenschap</span></span>
+      <span class="brand-text"><span class="brand-name">NetCompute <span class="brand-product">Inferentienetwerk</span></span><span class="brand-payoff">Gedeelde rekenkracht, eigen zeggenschap</span></span>
     </a>
     <p class="read-only"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg>Alleen lezen</p>
     <button class="menu-button" id="menu-button" type="button" aria-expanded="false" aria-controls="navigation"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg>Menu</button>
@@ -60,6 +60,8 @@
       <a href="/routering">Routering</a>
       <a href="/verrekening">Verrekening</a>
       <a href="/veiligheid">Veiligheid</a>
+      <a href="/markt" data-capability="market" hidden>Computemarkt</a>
+      <a href="/audit" data-capability="audit" hidden>Audit &amp; privacy</a>
       <a href="/over">Over dit netwerk</a>
     </div>
   </nav>
@@ -67,7 +69,7 @@
 
 <section class="sourcebar" id="sourcebar" aria-label="Gegevensbron en versheid">
   <div class="wrap sourcebar-inner">
-    <p class="sourcebar-source"><span class="sourcebar-label">Gegevensbron</span><span id="top-source" class="top-source">Bron laden…</span></p>
+    <p class="sourcebar-source"><span class="sourcebar-label">Gegevensbron</span><span id="top-source" class="top-source">Bron laden…</span><span id="portal-profile" class="sourcebar-label">Profiel laden…</span></p>
     <p id="notice" class="notice" role="status" aria-live="polite">Snapshot laden…</p>
     <div class="sourcebar-actions">
       <button id="auto-refresh" class="button quiet" type="button" aria-pressed="true" disabled>Automatisch verversen</button>
@@ -84,9 +86,36 @@
     <header class="page-head">
       <div class="wrap">
         <h1>Gedeelde AI-capaciteit, eigen zeggenschap</h1>
-        <p class="lead">Vier overheidsorganisaties wisselen toegestaan inferentiewerk uit via rechtstreekse routes tussen hun eigen gateways. De ontvangende organisatie beslist zelf over toelating. Er is geen centrale partij die prompts ziet.</p>
+        <p class="lead">NetCompute verbindt vier eigen gateways voor toegestaan AI-werk. De ontvanger beslist over toelating. De computemarkt rekent fictieve credits af; het afzonderlijke auditprofiel controleert verbruiksadministratie zonder individuele opdrachten op het grootboek te publiceren.</p>
       </div>
     </header>
+
+    <section id="profiles" class="wrap section module-section" aria-labelledby="profiles-title">
+      <div class="section-head">
+        <h2 id="profiles-title">Profielen in deze sessie</h2>
+        <p>De gatewaybron en de vastgelegde markt- en auditresultaten hebben elk hun eigen status en tijdstip.</p>
+      </div>
+      <div class="module-grid">
+        <article class="module-card" id="module-federation">
+          <h3>Gatewayfederatie</h3>
+          <p id="federation-status" class="module-status" role="status">Bron laden…</p>
+          <div id="federation-summary"></div>
+          <p class="module-link"><a href="/routering">Routebeslissingen bekijken</a></p>
+        </article>
+        <article class="module-card" id="module-market">
+          <h3>Computemarkt</h3>
+          <p id="market-status" class="module-status" role="status">Profiel laden…</p>
+          <p id="market-as-of" class="module-time"></p>
+          <div id="market-summary"></div>
+        </article>
+        <article class="module-card" id="module-audit">
+          <h3>Audit &amp; privacy</h3>
+          <p id="audit-status" class="module-status" role="status">Profiel laden…</p>
+          <p id="audit-as-of" class="module-time"></p>
+          <div id="audit-summary"></div>
+        </article>
+      </div>
+    </section>
 
     <section id="network" class="band band-flush" aria-labelledby="network-title">
       <div class="wrap">
@@ -123,7 +152,7 @@
             </aside>
           </div>
           <ul class="legend" aria-label="Legenda van routes">
-            <li><span class="key key-local"></span>Lokaal uitgevoerd</li>
+            <li><span class="key key-local"></span>Lokale route gekozen</li>
             <li><span class="key key-fed"></span>Rechtstreekse federatie</li>
             <li><span class="key key-eu"></span>EU-cloud</li>
             <li><span class="key key-excluded"></span>Uitgesloten bestemming</li>
@@ -168,8 +197,8 @@
         <li><a href="/organisaties">Organisaties</a><span>Per organisatie de eigen gateway, lokale capaciteit en gemelde routes.</span></li>
         <li><a href="/capaciteit">Capaciteit</a><span>Benutting, eerlijk aandeel, tijdelijk lenen en scenariovergelijking.</span></li>
         <li><a href="/routering">Routering</a><span>Waarom een aanvraag deze route kreeg, of geweigerd werd.</span></li>
-        <li><a href="/verrekening">Verrekening</a><span>Tokens, kosten en wat nog niet verrekend kan worden.</span></li>
-        <li><a href="/veiligheid">Veiligheid</a><span>Receipts, auditcontrole en post-quantum bewijs.</span></li>
+        <li><a href="/verrekening">Verrekening</a><span>Gemeld verbruik en kosten; aparte creditafwikkeling als de computemarkt is gestart.</span></li>
+        <li><a href="/veiligheid">Veiligheid</a><span>Receipts, checkpointstatus en het afzonderlijke auditprofiel.</span></li>
         <li><a href="/over">Over dit netwerk</a><span>Uitgangspunten, begrippen en grenzen van dit prototype.</span></li>
       </ul>
     </section>
@@ -230,14 +259,14 @@
       <div class="wrap">
         <div class="section-head">
           <h2 id="shares-title">Eerlijk aandeel en tijdelijk lenen</h2>
-          <p>Gewichten verdelen vrije ruimte binnen een serviceklasse. Wie zijn aandeel niet gebruikt, leent het uit. Lenen gaat over werkruimte, niet over geld.</p>
+          <p>Gewichten verdelen vrije ruimte binnen een serviceklasse. Actieve reserveringen, daarvan geleende ruimte en afgerond werk in het rekenvenster staan afzonderlijk. Lenen gaat over werkruimte, niet over geld.</p>
         </div>
         <div id="share-chart" class="chart"></div>
         <details class="disclosure">
           <summary>Fair-sharegegevens als tabel</summary>
           <div id="share-data"></div>
         </details>
-        <p class="note">Het contract bevat geen uitleenteller, geen effect op eigen dienstverlening en geen geldverrekening per organisatie; die blijven onbekend. Terugvorderen geldt voor toekomstige toewijzingen, niet voor onderbreking van lopend werk (ontwerpregel).</p>
+        <p class="note">Actief geleend werk is onderdeel van de reserveringen, geen extra afgerond werk. Afgerond werk hoort bij het rekenvenster van de gateway; begin en duur van dat venster worden niet meegestuurd. Van wie is geleend en het effect op eigen dienstverlening blijven onbekend. Terugvorderen geldt voor toekomstige toewijzingen.</p>
       </div>
     </section>
 
@@ -278,7 +307,7 @@
           <ul class="mode-notes">
             <li><h3>Naive</h3><p>Routekeuze op prestatie en kosten, zonder bescherming van de ontvanger.</p><span>Resultaat: zie offline simulatie</span></li>
             <li><h3>Coordinated</h3><p>Extra bescherming van de ontvangende organisatie.</p><span>Resultaat: zie offline simulatie</span></li>
-            <li><h3>Fair-share</h3><p>Gewogen aandelen met tijdelijk leenbare ruimte.</p><span>Resultaat: niet beschikbaar</span></li>
+            <li><h3>Fair-share</h3><p>Gewogen aandelen met tijdelijk leenbare ruimte.</p><span>Geen fair-share-rapport in deze historische basislijn</span></li>
           </ul>
         </div>
         <p class="note">De snapshot levert zelf geen scenarioresultaten. Ingeladen rapporten zijn opgeslagen simulaties, los van de snapshotbron. De simulator rekent met fictieve referentie-GPU-seconden in slots van 15 minuten: geen fysieke GPU-telemetrie, geen TTFT, geen echte kosten en geen energie.</p>
@@ -320,7 +349,7 @@
     <header class="page-head">
       <div class="wrap">
         <h1>Verrekening</h1>
-        <p class="lead">Wat is er verbruikt en wat kost het? Schatting, werkelijk verbruik en kosten zijn afzonderlijke velden. Onbekend is geen nul.</p>
+        <p class="lead">De gatewaysnapshot meldt tokens en eventuele kosten in euro’s. Het aparte marktprofiel rekent fictieve credits af. Deze administraties worden niet bij elkaar opgeteld. Onbekend is geen nul.</p>
       </div>
     </header>
     <div class="wrap section">
@@ -341,7 +370,8 @@
           <p>Vier stappen scheiden een gemeld verbruik van een verrekend bedrag. Dit portaal laat zien hoe ver het bewijs reikt.</p>
         </div>
         <ol id="settlement-steps" class="steps"></ol>
-        <p class="evidence-label"><strong>Nettoverrekening: niet beschikbaar.</strong> De snapshot bevat geen afgewikkelde posities tussen organisaties. Er wordt geen totaal en geen saldo afgeleid.</p>
+        <p class="evidence-label"><strong>Nettoverrekening in de gatewaysnapshot: niet geleverd.</strong> Deze bron bevat geen afgewikkelde posities tussen organisaties. Er wordt geen saldo uit tokenkosten afgeleid.</p>
+        <div id="market-settlement" class="module-detail" aria-live="polite"></div>
       </div>
     </section>
   </section>
@@ -359,6 +389,7 @@
           <ul>
             <li><a href="#boundary">Wat dit portaal ontvangt</a></li>
             <li><a href="#security-evidence">Cryptografisch bewijs</a></li>
+            <li><a href="#audit-integration">Audit &amp; privacy</a></li>
             <li><a href="#operations">Operationele meldingen</a></li>
           </ul>
         </nav>
@@ -409,6 +440,12 @@
         </div>
       </section>
 
+      <section class="wrap section" aria-labelledby="audit-integration-title">
+        <h2 id="audit-integration-title">Afzonderlijk auditprofiel</h2>
+        <div id="audit-integration" class="module-detail" aria-live="polite"></div>
+        <p class="note">Native receipts en registrarattestaties gebruiken Ed25519 + ML-DSA-65; het peertransport gebruikt hybride TLS. Markt- en audittransacties en validatorstemmen gebruiken Ed25519. De Groth16-bewijzen zijn klassiek. Dit kwalificeert het hele netwerk niet als quantumveilig.</p>
+      </section>
+
       <section id="operations" class="wrap section" aria-labelledby="operations-title">
         <div class="section-head">
           <h2 id="operations-title">Operationele meldingen</h2>
@@ -424,10 +461,19 @@
     <header class="page-head">
       <div class="wrap">
         <h1>Over dit netwerk</h1>
-        <p class="lead">OneGov laat zien hoe overheidsorganisaties rekenkracht voor AI kunnen delen zonder zeggenschap over hun eigen dienstverlening en gegevens uit handen te geven.</p>
+        <p class="lead">NetCompute is een OneGov-hackathonprototype: eigen gateways delen toegestaan AI-werk, een computemarkt rekent fictieve credits af en een afzonderlijk auditprofiel controleert vertrouwelijke verbruiksadministratie.</p>
       </div>
     </header>
     <div id="about">
+      <section class="wrap section prose-grid" aria-labelledby="profile-boundaries-title">
+        <h2 id="profile-boundaries-title">Drie profielen, eigen bronnen</h2>
+        <div class="prose">
+          <p><strong>Gatewayfederatie.</strong> De zeven operationele pagina’s lezen dezelfde gatewaysnapshot. Lokale en toegestane federatieroutes, toelating, reserveringen en receipts komen uit die bron. De standaarddemonstratie bootst modeluitvoering na.</p>
+          <p><strong>Computemarkt.</strong> Een vastgelegde demorun toont escrow en afwikkeling in fictieve credits. Vier lokale validators certificeren blokken. Die credits zijn geen eurobedragen uit de gatewaysnapshot.</p>
+          <p><strong>Audit &amp; privacy.</strong> Een apart grootboekprofiel bevat commitments, bewijzen en vrijgegeven totalen. Versleutelde gegevens per opdracht staan in een lokale auditkluis en registraradministratie. De bewaartermijn geldt voor die beheerde records; runtimekopieën en exports vallen er niet automatisch onder. Een on-chain versleutelde blobledger is nog niet geïmplementeerd.</p>
+          <p>De hoofdpagina toont welke profielen in deze sessie beschikbaar zijn. Ook als beide rapporten zijn geopend, blijven hun grootboeken en bewijsketens afzonderlijk. Vertrouwelijke opdrachten worden niet via de legacy per-job computemarkt afgerekend.</p>
+        </div>
+      </section>
       <section class="wrap section prose-grid" aria-labelledby="principles-title">
         <h2 id="principles-title">Uitgangspunten</h2>
         <dl class="principles">
@@ -443,7 +489,7 @@
         <div class="wrap">
           <div class="section-head">
             <h2 id="levels-title">Vier bewijsniveaus</h2>
-            <p>Het portaal mengt deze niveaus nooit. Elke grafiek en elke regel draagt het teken van zijn niveau.</p>
+            <p>De bronvermelding maakt onderscheid tussen voorbeelden, simulaties, uitvoering en opgeslagen bewijs. Een actuele gatewaysnapshot maakt een vastgelegd rapport niet actueel.</p>
           </div>
           <div class="table-wrap" tabindex="0" role="region" aria-label="Bewijsniveaus; horizontaal scrollbaar indien nodig">
           <table class="levels">
@@ -476,7 +522,7 @@
           <h2 id="colophon-title">Verantwoording</h2>
           <div class="prose">
             <p><strong>Prototype.</strong> Dit portaal is gebouwd voor de OneGov-hackathon. Het is geen officiële dienst en geen beveiligingscertificering. Organisaties, vraag, capaciteit en tarieven zijn fictief.</p>
-            <p><strong>Vormgeving.</strong> De identiteit van OneGov is origineel. Het portaal gebruikt geen Rijkswapen, geen logo van de Rijksoverheid en geen beschermde lettertypen, en is geen uiting in de Rijkshuisstijl.</p>
+            <p><strong>Vormgeving.</strong> De identiteit van NetCompute is origineel. Het portaal gebruikt geen Rijkswapen, geen logo van de Rijksoverheid en geen beschermde lettertypen, en is geen uiting in de Rijkshuisstijl.</p>
             <p><strong>Toegankelijkheid.</strong> Gebouwd naar WCAG 2.2 niveau AA: toetsenbordbediening, zichtbare focus, tekstalternatieven voor elke grafiek en ondersteuning voor verminderde beweging. Getest met geautomatiseerde browsercontroles; een handmatige audit met schermlezers is nog niet uitgevoerd.</p>
             <p><strong>Contract.</strong> Snapshotcontract 0.1.0, alleen lezen. Lokale demonstratie op <code>127.0.0.1</code>.</p>
           </div>
@@ -498,7 +544,7 @@
 <footer class="footer">
   <div class="wrap footer-inner">
     <div>
-      <p class="footer-name">OneGov Inferentienetwerk</p>
+      <p class="footer-name">NetCompute · OneGov-prototype</p>
       <p>Hackathonprototype. Alleen lezen. Geen officiële overheidsdienst.</p>
     </div>
     <ul>
