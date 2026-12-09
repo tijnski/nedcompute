@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import multiprocessing as mp
 import resource
 import sqlite3
@@ -39,6 +40,7 @@ class Rules(NamedTuple):
     apply: object
     expire: object
     clear: object = None
+    encode_storage: object = canonical
 
 
 MARKET = Rules(VERSION, initial_state, apply, expire)
@@ -54,7 +56,7 @@ def rules(genesis):
     if version == "onegov-block-market/v2":
         from ..block_market import state
 
-        return Rules(version, state.initial_state, state.apply, state.expire, state.clear)
+        return Rules(version, state.initial_state, state.apply, state.expire, state.clear, state.encode_storage)
     require(version in (VERSION, AUDIT_VERSION), "unsupported_ledger_profile")
     if version == AUDIT_VERSION:
         from ..confidential_audit import ledger
@@ -99,7 +101,7 @@ def make_block(world, chain, state, transactions, head, now, machine=MARKET):
             "time_ms": now,
             "tx_root": merkle.root([canonical(tx) for tx in transactions]).hex(),
             "tx_count": len(transactions),
-            "state_root": digest(state),
+            "state_root": hashlib.sha256(machine.encode_storage(state)).hexdigest(),
         },
         "transactions": transactions,
     }
@@ -154,7 +156,7 @@ class Validator:
             self.db.execute("CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, data BLOB)")
             self.db.execute("INSERT OR IGNORE INTO metadata VALUES (1, ?)", (self.chain,))
             self.db.execute(
-                "INSERT OR IGNORE INTO state VALUES (1, ?)", (canonical(self.machine.initial_state(genesis)),)
+                "INSERT OR IGNORE INTO state VALUES (1, ?)", (self.machine.encode_storage(self.machine.initial_state(genesis)),)
             )
             require(
                 self.db.execute("SELECT genesis FROM metadata WHERE id=1").fetchone()[0] == self.chain,
@@ -235,7 +237,7 @@ class Validator:
             require(abs(clock_ms() - header["time_ms"]) <= 5_000, "vote_clock_outside_bound")
             self.validate(block)
             vote = sign(self.key, "block-vote", self.chain, header)
-            self.db.execute("INSERT INTO locks VALUES (?, ?, ?)", (header["height"], canonical(block), vote))
+            self.db.execute("INSERT INTO locks VALUES (?, ?, ?)", (header["height"], self.machine.encode_storage(block), vote))
             return vote
 
     def commit(self, block, votes):
@@ -248,9 +250,9 @@ class Validator:
                 return False
             state = self.validate(block)
             self.db.execute(
-                "INSERT INTO blocks VALUES (?, ?, ?)", (height, canonical(block), canonical(votes))
+                "INSERT INTO blocks VALUES (?, ?, ?)", (height, self.machine.encode_storage(block), canonical(votes))
             )
-            self.db.execute("UPDATE state SET data=? WHERE id=1", (canonical(state),))
+            self.db.execute("UPDATE state SET data=? WHERE id=1", (self.machine.encode_storage(state),))
             self.db.execute("DELETE FROM locks WHERE height=?", (height,))
             return True
 
@@ -414,7 +416,7 @@ class Network:
             require(
                 header["height"] == height
                 and digest(header) == block_hash
-                and header["state_root"] == digest(state),
+                and header["state_root"] == hashlib.sha256(rules(self.genesis).encode_storage(state)).hexdigest(),
                 "uncertified_state",
             )
         return state

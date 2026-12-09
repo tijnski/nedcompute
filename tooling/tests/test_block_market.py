@@ -400,3 +400,21 @@ def test_automatic_waits_for_a_cheaper_signed_offer():
     job = market.state["jobs"][name]
     assert job["tier"] == "laag" and job["site"] == "uvo-rc1"
     assert job["max_spend"] == 100
+
+
+def test_v2_state_outgrows_the_signature_envelope_without_stalling():
+    from inferentienet.post_quantum.signing import MAX_WIRE, Rejected, canonical
+
+    market = Market()
+    worker = market.employee("ministerie", "large", cap=2000)
+    # No provider is needed to exercise state growth: every bid remains pending.
+    for _ in range(110):
+        _, bid = market.bid(worker, max_spend=1)
+        market.advance(bid)
+    assert len(market.state["jobs"]) == 110
+    with pytest.raises(Rejected, match="wire_too_large"):
+        canonical(market.state)
+    encoded = market.rules.encode_storage(market.state)
+    assert len(encoded) > MAX_WIRE
+    block = market.advance()
+    assert block["header"]["height"] == 114

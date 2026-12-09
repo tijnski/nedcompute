@@ -15,7 +15,7 @@ from ..onchain_market.chain import audit_chain, clock_ms
 from ..onchain_market.demo import SYNTHETIC_MESSAGES
 from ..onchain_market.evaluate import percentile
 from ..onchain_market.market import accounting_units
-from ..onchain_market.protocol import canonical, digest
+from ..onchain_market.protocol import digest
 from .__main__ import ROOT, demo
 from .policy import VERSION
 from .sequencer import worker_availability
@@ -40,7 +40,7 @@ def stage(service, name, seconds, rate, address, submitted, number):
     tiers = ("batch", "laag", "interactief", "automatic", "kritiek")
     with seq.lock:
         start_height = seq.state["height"]
-        start_state_bytes = len(canonical(seq.state))
+        start_state_bytes = len(seq.machine.encode_storage(seq.state))
     started = time.monotonic()
     due = started
     finalities = {}
@@ -71,7 +71,7 @@ def stage(service, name, seconds, rate, address, submitted, number):
                 finalities[seq.view["height"]] = finality
                 clearing[seq.view["height"]] = seq.state["last_clearing"].get("allocated", 0)
             pending = max(pending, seq.state["last_clearing"].get("deferred", 0))
-            peak_state = max(peak_state, len(canonical(seq.state)))
+            peak_state = max(peak_state, len(seq.machine.encode_storage(seq.state)))
         time.sleep(0.015 if rate else 0.06)
     elapsed = time.monotonic() - started
     with seq.lock:

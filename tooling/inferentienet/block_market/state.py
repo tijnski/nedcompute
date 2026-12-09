@@ -7,6 +7,7 @@ from ..onchain_market import state as legacy
 from ..onchain_market.market import accounting_units
 from ..onchain_market.protocol import (
     MarketRejected,
+    canonical,
     digest,
     fields,
     hex32,
@@ -34,6 +35,15 @@ from .policy import (
 TERMINAL = {"SETTLED", "EXPIRED", "CANCELLED", "REFUNDED"}
 OPERATIONS = {"dispatch", "cancel", "settle", "dispute", "confirm_refund", "resolve"}
 
+MAX_ACTORS = 1024
+MAX_LEDGER_BYTES = 4 * 1024 * 1024
+
+
+def encode_storage(value):
+    # The 64 KiB signature-envelope limit protects wire frames. A certified
+    # state or a block containing many such frames is not a signature envelope.
+    return canonical(value, max_bytes=MAX_LEDGER_BYTES)
+
 
 def initial_state(genesis):
     require(genesis["policy"] == POLICY, "unsupported_policy")
@@ -41,6 +51,7 @@ def initial_state(genesis):
         set(genesis.get("sealed_classes", [])) <= {"bijzonder", "vertrouwelijk", "intern", "openbaar"},
         "invalid_sealed_classes",
     )
+    require(len(genesis["actors"]) <= MAX_ACTORS, "actor_roster_full")
     integer(genesis["period_ms"], 60_000, 366 * legacy.DAY)
     for amount in genesis["allocations"].values():
         integer(amount, 1, MAX_CREDITS)
@@ -400,6 +411,7 @@ def apply(state, world, chain, signed, now):
     if window != state["served_window"]:
         state.update(served_window=window, served={})
     if kind == "delegate":
+        require(len(state["actors"]) < MAX_ACTORS, "actor_roster_full")
         legacy.delegate(state, actor, args)
     elif kind == "offer":
         offer(state, world, actor, args, now)
