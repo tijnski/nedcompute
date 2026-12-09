@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import math
 import re
+from copy import deepcopy
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -145,7 +146,71 @@ def load_snapshot(source, endpoint=None):
     return snap
 
 
+def portal_configuration(source, market=None, audit=None):
+    """Describe only supplied, validated reports without extending snapshot v0.1.0."""
+    import audit_view
+    import market_view
+
+    def capability(data, validator, page, endpoint):
+        status = "not_configured"
+        if data is not None:
+            try:
+                validator(data)
+            except ValueError:
+                status = "error"
+            else:
+                status = "available"
+        available = status == "available"
+        return {
+            "available": available,
+            "status": status,
+            "page": page,
+            "endpoint": endpoint,
+            "data_mode": "recorded_demo",
+            "as_of_ms": data["as_of_ms"] if available else None,
+            "execution": data["execution"] if available else None,
+        }
+
+    market_cap = capability(market, market_view.validate, "/markt", "/api/market/v1")
+    audit_cap = capability(audit, audit_view.validate, "/audit", "/api/audit/v1")
+    audit_cap["retention_clock"] = "injected_demo" if audit_cap["available"] else None
+    # A configured but rejected report remains visible as an error in its requested profile.
+    profile = ("combined" if market is not None and audit is not None
+               else "market" if market is not None
+               else "confidential_audit" if audit is not None
+               else "federation")
+    return {"source": source, "profile": profile, "capabilities": {"market": market_cap, "audit": audit_cap}}
+
+
 def make_handler(source, endpoint, evaluation=None, security=None, *, market=None, audit=None):
+    import audit_view
+    import market_view
+
+    def freeze_report(data, validator):
+        if data is None:
+            return None
+        try:
+            validator(data)
+            frozen = deepcopy(data)
+            validator(frozen)
+        except ValueError:
+            # Keep "supplied but invalid" distinct from absence, without retaining its contents.
+            return {}
+        return frozen
+
+    market = freeze_report(market, market_view.validate)
+    audit = freeze_report(audit, audit_view.validate)
+    config = portal_configuration(source, market, audit)
+    config_bytes = json.dumps(config, ensure_ascii=False).encode("utf-8")
+    reports = {}
+    for name, data, view in (("market", market, market_view), ("audit", audit, audit_view)):
+        if config["capabilities"][name]["available"]:
+            # Freeze every report response; a caller cannot mutate its timestamp, fields or navigation.
+            reports[name] = (
+                json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8"),
+                view.page(data, config),
+            )
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             # No URLs, payloads, tokens or upstream error bodies in logs.
@@ -176,32 +241,28 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                 self.json(403, {"error": "Alleen lokale dashboardorigin toegestaan"})
                 return
             if self.path == "/api/config":
-                self.json(200, {"source": source})
+                self.send_bytes(200, config_bytes, "application/json; charset=utf-8")
             elif self.path == "/api/evaluation":
                 self.json(502 if evaluation and "error" in evaluation else 200,
                           evaluation if evaluation is not None else {"source": "not_configured"})
             elif self.path == "/api/security":
                 self.json(502 if security and "error" in security else 200,
                           security if security is not None else {"source": "not_configured"})
-            elif market is not None and self.path == "/api/market/v1":
-                self.json(200, market)
-            elif market is not None and self.path == "/markt":
-                from market_view import page
-
-                self.send_bytes(200, page(market), "text/html; charset=utf-8")
-            elif audit is not None and self.path in ("/api/audit/v1", "/audit"):
-                import audit_view
-
-                try:
-                    # Fail closed: a summary with an unknown shape is neither rendered nor echoed.
-                    html = audit_view.page(audit)
-                except ValueError:
-                    self.json(502, {"error": "Auditsamenvatting geweigerd"})
+            elif self.path in ("/api/market/v1", "/markt", "/api/audit/v1", "/audit"):
+                name = "market" if self.path in ("/api/market/v1", "/markt") else "audit"
+                capability = config["capabilities"][name]
+                if capability["status"] == "not_configured":
+                    self.json(404, {"error": "Niet beschikbaar"})
+                    return
+                if not capability["available"]:
+                    # Never echo an unknown field, value, or the validator's diagnostic.
+                    error = "Marktsamenvatting geweigerd" if name == "market" else "Auditsamenvatting geweigerd"
+                    self.json(502, {"error": error})
+                    return
+                if self.path == capability["endpoint"]:
+                    self.send_bytes(200, reports[name][0], "application/json; charset=utf-8")
                 else:
-                    if self.path == "/audit":
-                        self.send_bytes(200, html, "text/html; charset=utf-8")
-                    else:
-                        self.json(200, audit)
+                    self.send_bytes(200, reports[name][1], "text/html; charset=utf-8")
             elif self.path == "/api/snapshot":
                 try:
                     snap = load_snapshot(source, endpoint)

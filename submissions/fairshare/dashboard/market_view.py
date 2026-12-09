@@ -1,8 +1,16 @@
-"""Render the on-chain demo's finalized, sanitized report in the existing portal."""
+"""Render only the closed, sanitized v1 report of a recorded market demonstration."""
 
+import math
+import re
 from html import escape
 
+from portal_shell import footer, header, recorded_at
+
 SOURCE = "onegov-market/v1"
+EXECUTION = "secure_loopback_mock"
+TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}")
+HEX64 = re.compile(r"[0-9a-f]{64}")
+SAFE_INTEGER = 2**53 - 1
 
 
 def summary(result):
@@ -47,6 +55,91 @@ def summary(result):
     }
 
 
+def _fail(path):
+    # Fixed field paths only; do not disclose the rejected key or its value.
+    raise ValueError(f"Marktsamenvatting geweigerd: onbekend of ongeldig bij {path}")
+
+
+def _keys(value, path, names):
+    if not isinstance(value, dict) or set(value) != set(names):
+        _fail(path)
+
+
+def _text(value, path, pattern=TOKEN):
+    if not isinstance(value, str) or not pattern.fullmatch(value):
+        _fail(path)
+
+
+def _int(value, path):
+    if type(value) is not int or not 0 <= value <= SAFE_INTEGER:
+        _fail(path)
+
+
+def _items(value, path):
+    if not isinstance(value, list):
+        _fail(path)
+    return value
+
+
+def validate(data):
+    """Reject extra fields and non-displayable types before serving HTML or JSON.
+
+    This validates the public summary shape, not the underlying certified chain.
+    It does not derive costs, balances, or completion from another data source.
+    """
+    _keys(data, "$", (
+        "schema_version", "execution", "as_of_ms", "issued", "balances", "jobs", "height",
+        "validators", "finalized_by", "tx_root", "state_root", "pressure", "mean_interval_ms",
+        "median_finality_ms", "observed_transactions_per_second",
+    ))
+    if data["schema_version"] != SOURCE:
+        _fail("$.schema_version")
+    if data["execution"] != EXECUTION:
+        _fail("$.execution")
+    for name in ("as_of_ms", "issued", "height"):
+        _int(data[name], f"$.{name}")
+    balances = data["balances"]
+    if not isinstance(balances, dict):
+        _fail("$.balances")
+    for organisation, credits in balances.items():
+        _text(organisation, "$.balances.organisation")
+        _int(credits, "$.balances.credits")
+    for index, job in enumerate(_items(data["jobs"], "$.jobs")):
+        path = f"$.jobs[{index}]"
+        _keys(job, path, ("job", "org", "class", "tier", "site", "eligible", "reason", "state", "escrow", "cost"))
+        for name in ("job", "org", "class", "tier", "reason", "state"):
+            _text(job[name], f"{path}.{name}")
+        if job["site"] is not None:
+            _text(job["site"], f"{path}.site")
+        for site in _items(job["eligible"], f"{path}.eligible"):
+            _text(site, f"{path}.eligible")
+        for name in ("escrow", "cost"):
+            if job[name] is not None:
+                _int(job[name], f"{path}.{name}")
+    for name in ("validators", "finalized_by"):
+        for signer in _items(data[name], f"$.{name}"):
+            _text(signer, f"$.{name}")
+    for name in ("tx_root", "state_root"):
+        _text(data[name], f"$.{name}", HEX64)
+    pressure = data["pressure"]
+    _keys(pressure, "$.pressure", (
+        "borrowing_observed", "borrowed_from", "concurrent_ordinary_market_result",
+        "overloaded_local_job", "critical_local_job", "source",
+    ))
+    if type(pressure["borrowing_observed"]) is not bool:
+        _fail("$.pressure.borrowing_observed")
+    if pressure["borrowed_from"] is not None:
+        _text(pressure["borrowed_from"], "$.pressure.borrowed_from")
+    for name in ("concurrent_ordinary_market_result", "overloaded_local_job", "critical_local_job"):
+        _text(pressure[name], f"$.pressure.{name}")
+    if pressure["source"] != "synthetic_capacity_reservation":
+        _fail("$.pressure.source")
+    for name in ("mean_interval_ms", "median_finality_ms", "observed_transactions_per_second"):
+        value = data[name]
+        if type(value) not in (int, float) or not 0 <= value <= SAFE_INTEGER or not math.isfinite(value):
+            _fail(f"$.{name}")
+
+
 def table(caption, headings, rows):
     def row(values, kind):
         return (
@@ -66,38 +159,34 @@ def table(caption, headings, rows):
     )
 
 
-def page(data):
+def page(data, portalconfig=None):
+    validate(data)
+
+    def displayed(value):
+        return "Niet gemeld" if value is None else value
+
     balances = table(
-        "Beschikbare credits na afwikkeling",
-        ("Organisatie", "Credits"),
+        "Beschikbare credits op het demomoment",
+        ("Organisatie", "Credits (fictief)"),
         sorted(data["balances"].items()),
     )
     allocations = table(
-        "Afgewikkelde opdrachten",
+        "Opdrachten in dit demoverslag",
         (
-            "Aanvraag",
-            "Organisatie",
-            "Dataklasse",
-            "Bestemming",
-            "Geschikt aanbod",
-            "Gereserveerd",
-            "Kosten",
+            "Aanvraag", "Organisatie", "Dataklasse", "Servicelaag", "Bestemming",
+            "Geschikt aanbod", "Status", "Reden", "Gereserveerd (credits)", "Kosten (credits)",
         ),
         (
             (
-                item["job"],
-                item["org"],
-                item["class"],
-                item["site"],
-                ", ".join(item["eligible"]),
-                item["escrow"],
-                item["cost"],
+                item["job"], item["org"], item["class"], item["tier"], displayed(item["site"]),
+                ", ".join(item["eligible"]) or "Geen", item["state"], item["reason"],
+                displayed(item["escrow"]), displayed(item["cost"]),
             )
             for item in data["jobs"]
         ),
     )
     finality = table(
-        "Laatste blok met quorum",
+        "Laatste blok in het demoverslag",
         ("Metriek", "Waarde"),
         (
             ("Blokhoogte", data["height"]),
@@ -114,46 +203,56 @@ def page(data):
         ),
     )
     pressure = data["pressure"]
-    provider = escape(pressure["borrowed_from"])
+    borrowing = (
+        "Een organisatie leende capaciteit bij " + escape(displayed(pressure["borrowed_from"])) + "."
+        if pressure["borrowing_observed"] else "Er is geen geleende capaciteit gemeld in deze demonstratie."
+    )
     deferred = escape(pressure["overloaded_local_job"])
     critical = escape(pressure["critical_local_job"])
+    concurrent = escape(pressure["concurrent_ordinary_market_result"])
     return f"""<!doctype html>
 <html lang="nl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Computemarkt | OneGov</title>
+  <title>Computemarkt | NetCompute</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-  <a class="skip" href="#main">Naar inhoud</a>
-  <header class="masthead">
-    <div class="wrap"><a href="/">OneGov Inferentienetwerk</a></div>
-  </header>
-  <main id="main">
+<body class="document-portal">
+  {header("/markt", portalconfig)}
+  <main id="main" tabindex="-1">
     <header class="page-head">
       <div class="wrap section">
         <h1>Computemarkt</h1>
-        <p>Prototype · vastgelegd demomoment met vier lokale validatorprocessen en gesimuleerde inferentie.</p>
+        <p>Prototype · vastgelegd demomoment met lokale validatorprocessen en gesimuleerde inferentie.</p>
+        <p class="source-line"><strong>Vastgelegd demomoment</strong> · {recorded_at(data["as_of_ms"])}</p>
+        <p class="note">Dit vaste verslag ververst niet mee met de gatewaysnapshot. Het marktprofiel,
+        het auditprofiel en de native runtime hebben elk een eigen administratie.</p>
       </div>
     </header>
     <section class="wrap section" aria-labelledby="market-budget">
       <h2 id="market-budget">Budget en verrekening</h2>
-      <p>Uitgegeven credits {data["issued"]:d}. Credits zijn rekeneenheden voor dit fictieve netwerk.</p>
+      <p>Uitgegeven credits {data["issued"]:d}. Credits zijn fictieve rekeneenheden en geen eurobedragen.
+      De status per opdracht geeft aan of deze is afgewikkeld; niet gemelde kosten blijven onbekend.</p>
       {balances}
       {allocations}
     </section>
     <section class="wrap section" aria-labelledby="market-pressure">
       <h2 id="market-pressure">Bescherming bij schaarste</h2>
-      <p>Een organisatie leende capaciteit bij {provider}. Bij lokale overbelasting kreeg een gewone
-      aanvraag de status {deferred} en een kritieke aanvraag de status {critical}.</p>
+      <p>{borrowing} Bij lokale overbelasting kreeg een gewone aanvraag de status <code>{deferred}</code>
+      en een kritieke aanvraag de status <code>{critical}</code>. Een gelijktijdige gewone marktaanvraag
+      kreeg de status <code>{concurrent}</code>. Dit zijn synthetische capaciteitsreserveringen.</p>
     </section>
     <section class="wrap section" aria-labelledby="market-ledger">
       <h2 id="market-ledger">Gecertificeerd blok</h2>
       {finality}
+      <p class="note">De transacties en validatorstemmen in dit marktprofiel gebruiken klassieke Ed25519-handtekeningen.
+      Hybride uitvoeringsreceipts maken deze buitenste grootboeklaag niet post-quantumveilig.</p>
       <p><a href="/api/market/v1">Samenvatting als JSON</a></p>
     </section>
   </main>
+  {footer()}
 </body>
 </html>
 """.encode("utf-8")

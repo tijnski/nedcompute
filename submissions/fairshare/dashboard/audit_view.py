@@ -8,6 +8,8 @@ and ``page`` renders nothing else: an unknown field, type or status is refused, 
 import re
 from html import escape
 
+from portal_shell import footer, header, recorded_at
+
 SOURCE = "onegov-confidential-audit/v1"
 EXECUTION = "secure_loopback_mock"
 DEV_SETUP = "dev-local-single-party"
@@ -287,26 +289,26 @@ def _retention(retention):
     )
     if confirmed:
         deletion = _tag("Verwijdering bevestigd", "good") + (
-            " De laatste verwijderronde is volledig afgerond; er staat geen verwijdering open en er is er geen mislukt."
+            " Op dit demomoment was de laatste verwijderronde volledig afgerond; er stond geen verwijdering open of als mislukt."
         )
     else:
         deletion = _tag("Verwijdering nog niet bevestigd", "warn") + (
-            " Er is nog geen verwijderronde gemeld." if purge is None else
-            " Er staat een verwijdering open, er is er een mislukt of de laatste verwijderronde is niet afgerond."
+            " Op dit demomoment was nog geen verwijderronde gemeld." if purge is None else
+            " Op dit demomoment stond een verwijdering open, was er een mislukt of was de laatste ronde niet afgerond."
         )  # fmt: skip
     facts = [("Verwijdering", deletion)]
     if vault["expired"]:
         facts.append(("Verlopen gegevens", _tag("Gegevens verlopen", "warn") + (
-            f" Aantal onderdelen: {vault['expired']:d}. De toegang is al ingetrokken; de verwijdering zelf kan nog "
-            "in behandeling zijn."
+            f" Aantal onderdelen: {vault['expired']:d}. De toegang was op dit demomoment ingetrokken; de verwijdering "
+            "zelf kon nog in behandeling zijn."
         )))  # fmt: skip
     if intake["accepting"]:
-        facts.append(("Nieuwe opdrachten", _tag("Nieuwe vertrouwelijke opdrachten worden geaccepteerd", "good")))
+        facts.append(("Nieuwe opdrachten", _tag("Nieuwe vertrouwelijke opdrachten konden worden geaccepteerd", "good")))
     else:
         facts.append(("Nieuwe opdrachten", _tag(
-            f"Nieuwe vertrouwelijke opdrachten worden geweigerd ({intake['reason']})", "bad"
-        ) + " De gateway weigert nieuw vertrouwelijk werk zolang duurzame vastlegging voor de audit niet kan worden "
-            "gegarandeerd."))  # fmt: skip
+            f"Nieuwe vertrouwelijke opdrachten werden geweigerd ({intake['reason']})", "bad"
+        ) + " Op het demomoment weigerde de gateway nieuw vertrouwelijk werk omdat duurzame vastlegging voor "
+            "de audit niet kon worden gegarandeerd."))  # fmt: skip
     missed = (
         '\n      <p class="notice block bad">Verwijdertermijn overschreden: de uiterste verwijdertermijn is gemist '
         f"(aantal onderdelen: {vault['missed_bound']:d}). Dit wordt gemeld.</p>"
@@ -330,9 +332,13 @@ def _retention(retention):
     <section class="wrap section" aria-labelledby="audit-retention">
       <div class="section-head">
         <h2 id="audit-retention">Bewaartermijn en verwijdering</h2>
-        <p>Versleuteld bewijsmateriaal per opdracht van {escape(retention["organisation"])} staat buiten het
-        grootboek en verloopt na maximaal {retention["max_retention_hours"]:d} uur, of eerder bij verwijdering op
-        verzoek. Daarna blijven alleen goedgekeurde totalen en de bewijzen controleerbaar.</p>
+        <p>Dit is de bewaarstatus op het vastgelegde demomoment. Versleuteld bewijsmateriaal per opdracht
+        van {escape(retention["organisation"])} staat in de beheerde auditvault buiten het grootboek.
+        De toegang verloopt na maximaal {retention["max_retention_hours"]:d} uur, of eerder bij verwijdering
+        op verzoek. Verlopen toegang en bevestigde verwijdering zijn afzonderlijke statussen.</p>
+        <p>Deze verwijdercyclus omvat de auditvault en het bijbehorende registrarjournaal. Bestaande
+        receipts in het native runtimegrootboek, replica’s en losse exports worden hierdoor niet automatisch
+        verwijderd. Goedgekeurde totalen en bewijzen blijven op het auditgrootboek controleerbaar.</p>
       </div>{missed}
       <dl class="facts-list">
         {"".join(f"<div><dt>{escape(term)}</dt><dd>{detail}</dd></div>" for term, detail in facts)}
@@ -341,7 +347,7 @@ def _retention(retention):
     </section>"""
 
 
-def page(data):
+def page(data, portalconfig=None):
     validate(data)  # fail closed: nothing below runs for a shape this module does not know
     ledger, circuit = data["ledger"], data["circuit"]
     setup = (
@@ -400,20 +406,22 @@ def page(data):
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Audit &amp; privacy | OneGov</title>
+  <title>Audit &amp; privacy | NetCompute</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-  <a class="skip" href="#main">Naar inhoud</a>
-  <header class="masthead">
-    <div class="wrap"><a href="/">OneGov Inferentienetwerk</a></div>
-  </header>
+<body class="document-portal">
+  {header("/audit", portalconfig)}
   <main id="main" tabindex="-1">
     <header class="page-head">
       <div class="wrap section">
         <h1>Audit &amp; privacy</h1>
         <p>Prototype · gesimuleerde inferentie met synthetische demogegevens{setup}.</p>
+        <p class="source-line"><strong>Vastgelegd demomoment</strong> · {recorded_at(data["as_of_ms"])}</p>
+        <p class="note">Dit vaste auditverslag ververst niet mee met de gatewaysnapshot. De bewaarklok is
+        geïnjecteerd voor de demo: dertig dagen bewaartijd worden versneld gesimuleerd. De tijdstempel
+        hierboven is de werkelijke bloktijd in UTC, geen meting van dertig dagen bedrijfsvoering.</p>
+        <p class="note">Dit auditprofiel, de computemarkt en de native runtime hebben elk een eigen administratie.</p>
       </div>
     </header>
     <section class="wrap section" aria-labelledby="audit-status">
@@ -451,11 +459,15 @@ def page(data):
       <div class="prose">
         <p>Een bewijs toont aan dat de geregistreerde records de rekenregels van de administratie volgen. Het toont
         niet aan dat een aanbieder een bepaald model werkelijk heeft uitgevoerd of bepaalde GPU-capaciteit heeft
-        gebruikt. Na het verlopen van de bewaartermijn zijn afzonderlijke opdrachten niet meer op te zoeken. Deze
-        pagina is geen juridische certificering.</p>
+        gebruikt. Na het verlopen van de bewaartermijn zijn beheerde bewijsdetails niet meer via de
+        auditvault op te zoeken; dit bewijst geen verwijdering van alle kopieën in het hele systeem.</p>
+        <p>Groth16 en de Ed25519-handtekeningen van de buitenste transacties en validatorstemmen zijn
+        klassieke cryptografie. Hybride uitvoeringsreceipts maken deze grootboeklaag niet post-quantumveilig.
+        Deze pagina is geen juridische certificering.</p>
       </div>
     </section>
   </main>
+  {footer()}
 </body>
 </html>
 """.encode("utf-8")
