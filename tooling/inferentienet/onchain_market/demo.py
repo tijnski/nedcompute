@@ -15,6 +15,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 
 from ..catalog import DATA_DIR
 from ..httpjson import request_json
@@ -22,7 +23,7 @@ from ..model import load_world
 from ..secure_runtime.cluster import ClusterState, cluster
 from .api import gateway_endpoint
 from .chain import Network, audit_chain, clock_ms, proof, verify_proof
-from .protocol import VERSION, digest, require, transaction, world_commitment
+from .protocol import VERSION, digest, pq_fingerprint, require, transaction, world_commitment
 from .runtime import execute, seal_settlement
 from .state import DAY, DEFAULT_PERIOD
 
@@ -32,7 +33,16 @@ OUTPUT = 256
 SYNTHETIC_MESSAGES = [{"role": "user", "content": MESSAGE}]
 
 
-def provision(world, allocations=None, receipt_keys=None, period_ms=DEFAULT_PERIOD, sealed_classes=None):
+def provision(
+    world,
+    allocations=None,
+    receipt_keys=None,
+    period_ms=DEFAULT_PERIOD,
+    sealed_classes=None,
+    *,
+    workers=None,
+    validator_roster=None,
+):
     if allocations is None:
         allocations = DEFAULT_ALLOCATIONS
     require(
@@ -40,7 +50,14 @@ def provision(world, allocations=None, receipt_keys=None, period_ms=DEFAULT_PERI
         and all(type(value) is int and 0 < value <= 1_000_000 for value in allocations.values()),
         "invalid_initial_allocations",
     )
-    validators = {org: Ed25519PrivateKey.generate() for org in allocations}
+    if validator_roster is not None:
+        require(
+            validator_roster.keys() == allocations.keys() and len(set(validator_roster.values())) == 4,
+            "invalid_validator_roster",
+        )
+    validators = (
+        {org: Ed25519PrivateKey.generate() for org in allocations} if validator_roster is None else {}
+    )
     keys = {}
     actors = {}
     tiers = sorted(world.policy.tiers)
@@ -56,6 +73,10 @@ def provision(world, allocations=None, receipt_keys=None, period_ms=DEFAULT_PERI
         }
     for site_id, site in world.network.sites.items():
         name = f"provider-{site_id}"
+        if workers is not None:
+            if site_id in workers:
+                actors[name] = {**workers[site_id], "role": "provider", "org": site.owner}
+            continue
         keys[name] = Ed25519PrivateKey.generate()
         actors[name] = {
             "role": "provider",
@@ -73,7 +94,8 @@ def provision(world, allocations=None, receipt_keys=None, period_ms=DEFAULT_PERI
         "world": world_commitment(world),
         "allocations": allocations,
         "period_ms": period_ms,
-        "validators": {name: key.public_key().public_bytes_raw().hex() for name, key in validators.items()},
+        "validators": validator_roster
+        or {name: key.public_key().public_bytes_raw().hex() for name, key in validators.items()},
         "actors": actors,
     }
     if sealed_classes is not None:
@@ -92,12 +114,18 @@ class Operator:
     def send(self, actor, kind, payload):
         return self.network.finalize([self.sign(actor, kind, payload)])
 
-    def enroll(self, admin, name, cap, tiers):
-        key = self.keys[name] = Ed25519PrivateKey.generate()
+    def enroll(self, admin, name, cap, tiers, *, key=None):
+        key = self.keys[name] = key or Ed25519PrivateKey.generate()
+        extra = {}
+        if type(self.keys[admin]) is tuple:
+            # An actor that signs with both keys enrols actors that do so too.
+            pq_key = MLDSA65PrivateKey.generate()
+            self.keys[name], extra = (key, pq_key), {"pq": pq_fingerprint(pq_key)}
         return self.send(
             admin,
             "delegate",
             {
+                **extra,
                 "id": name,
                 "key": key.public_key().public_bytes_raw().hex(),
                 "limit": cap,

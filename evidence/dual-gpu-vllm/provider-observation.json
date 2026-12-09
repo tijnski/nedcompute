@@ -1,0 +1,209 @@
+{
+  "host": {
+    "id": "vast-64968904",
+    "jurisdiction": "KR",
+    "gpu_count": 2,
+    "vram_mib": 32606,
+    "usd_per_host_hour_observed": 0.3
+  },
+  "workers": [
+    {
+      "worker_id": "vast-64968904-gpu0",
+      "runtime": "vllm",
+      "model": "netcompute/qwen3-8b",
+      "runtime_version": "0.32.0",
+      "hardware": {
+        "accelerator": "NVIDIA GeForce RTX 5070 Ti",
+        "physical_host_id": "vast-64968904",
+        "gpu_uuid": "GPU-e8d79f58-af75-65de-3c5b-840fb69cd631",
+        "vram_bytes": 17094934528,
+        "jurisdiction": "KR",
+        "source": "Vast.ai instance geolocation"
+      },
+      "model_digest": "4da05a8edb55c6046cce958586c33b61da07bb79",
+      "context_limit": 8192,
+      "operations": [
+        "health",
+        "discover_models",
+        "stream",
+        "execute",
+        "usage",
+        "metrics"
+      ],
+      "observed_ms": 1796839959291,
+      "expires_ms": 1796839974291,
+      "online": true,
+      "admitted_limit": 1,
+      "active_requests": 0,
+      "available_slots": 0,
+      "queue_depth": 0.0,
+      "telemetry": {
+        "source": "vllm_metrics",
+        "active_requests": 1.0,
+        "queue_depth": 0.0,
+        "kv_cache_fraction": 0.0029069767441860517
+      },
+      "quantization": "AWQ 4-bit",
+      "candidate": true,
+      "enrolled": false,
+      "hybrid_verified": false,
+      "nvidia": {
+        "online": true,
+        "gpu": {
+          "uuid": "GPU-e8d79f58-af75-65de-3c5b-840fb69cd631",
+          "utilization.gpu": 0.0,
+          "utilization.memory": 0.0,
+          "memory.used": 12746,
+          "memory.free": 3157,
+          "memory.total": 16303,
+          "power.draw": 28.57,
+          "temperature.gpu": 31.36,
+          "clocks.gr": 1350
+        },
+        "vllm": {
+          "prompt_tokens": 27.0,
+          "generated_tokens": 101.0,
+          "completed_requests": 0.0,
+          "active_requests": 1.0,
+          "queue_depth": 0.0,
+          "kv_cache_fraction": 0.0029069767441860517,
+          "e2e_request_latency_seconds_mean": null,
+          "inter_token_latency_seconds_mean": 0.05345795609988272,
+          "time_to_first_token_seconds_mean": 22.292804956436157
+        },
+        "compute_processes": [
+          {
+            "gpu_uuid": "GPU-e8d79f58-af75-65de-3c5b-840fb69cd631",
+            "pid": 3191,
+            "process_name": "VLLM::EngineCore",
+            "used_gpu_memory": 12736
+          }
+        ],
+        "interval_rates": {
+          "prompt_tokens_per_second": 0.0,
+          "generated_tokens_per_second": 0.0,
+          "completed_requests_per_second": 0.0
+        }
+      },
+      "telemetry_observed_ms": 1796839957416,
+      "checkpoint": "Qwen/Qwen3-8B-AWQ",
+      "policy_exclusions": {
+        "openbaar": [
+          "commercial site lacks eu_jurisdiction, zdr, required for 'openbaar'"
+        ],
+        "intern": [
+          "commercial site lacks eu_jurisdiction, zdr, no_training, required for 'intern'",
+          "site does not accept data class 'intern' from other organisations"
+        ],
+        "vertrouwelijk": [
+          "data class 'vertrouwelijk' may not go to 'commercieel' sites (allowed: eigen, federatie)",
+          "site does not accept data class 'vertrouwelijk' from other organisations"
+        ],
+        "bijzonder": [
+          "data class 'bijzonder' may not go to 'commercieel' sites (allowed: eigen)",
+          "site does not accept data class 'bijzonder' from other organisations"
+        ]
+      }
+    },
+    {
+      "worker_id": "vast-64968904-gpu1",
+      "runtime": "vllm",
+      "model": "netcompute/qwen-coder-7b",
+      "runtime_version": "0.32.0",
+      "hardware": {
+        "accelerator": "NVIDIA GeForce RTX 5070 Ti",
+        "physical_host_id": "vast-64968904",
+        "gpu_uuid": "GPU-67e94918-c583-d343-3d5d-6cdf9a80aec9",
+        "vram_bytes": 17094934528,
+        "jurisdiction": "KR",
+        "source": "Vast.ai instance geolocation"
+      },
+      "model_digest": "8e8ed243bbe6f9a5aff549a0924562fc719b2b8a",
+      "context_limit": 8192,
+      "operations": [
+        "health",
+        "discover_models",
+        "stream",
+        "execute",
+        "usage",
+        "metrics"
+      ],
+      "observed_ms": 1796839959291,
+      "expires_ms": 1796839974291,
+      "online": true,
+      "admitted_limit": 1,
+      "active_requests": 0,
+      "available_slots": 0,
+      "queue_depth": 0.0,
+      "telemetry": {
+        "source": "vllm_metrics",
+        "active_requests": 1.0,
+        "queue_depth": 0.0,
+        "kv_cache_fraction": 0.001078894133513142
+      },
+      "quantization": "AWQ 4-bit",
+      "candidate": true,
+      "enrolled": false,
+      "hybrid_verified": false,
+      "nvidia": {
+        "online": true,
+        "gpu": {
+          "uuid": "GPU-67e94918-c583-d343-3d5d-6cdf9a80aec9",
+          "utilization.gpu": 0.0,
+          "utilization.memory": 0.0,
+          "memory.used": 12688,
+          "memory.free": 3215,
+          "memory.total": 16303,
+          "power.draw": 25.23,
+          "temperature.gpu": 30.54,
+          "clocks.gr": 1342
+        },
+        "vllm": {
+          "prompt_tokens": 44.0,
+          "generated_tokens": 84.0,
+          "completed_requests": 0.0,
+          "active_requests": 1.0,
+          "queue_depth": 0.0,
+          "kv_cache_fraction": 0.001078894133513142,
+          "e2e_request_latency_seconds_mean": null,
+          "inter_token_latency_seconds_mean": 0.038527033277029867,
+          "time_to_first_token_seconds_mean": 22.37634825706482
+        },
+        "compute_processes": [
+          {
+            "gpu_uuid": "GPU-67e94918-c583-d343-3d5d-6cdf9a80aec9",
+            "pid": 3213,
+            "process_name": "VLLM::EngineCore",
+            "used_gpu_memory": 12678
+          }
+        ],
+        "interval_rates": {
+          "prompt_tokens_per_second": 0.0,
+          "generated_tokens_per_second": 0.0,
+          "completed_requests_per_second": 0.0
+        }
+      },
+      "telemetry_observed_ms": 1796839957416,
+      "checkpoint": "Qwen/Qwen2.5-Coder-7B-Instruct-AWQ",
+      "policy_exclusions": {
+        "openbaar": [
+          "commercial site lacks eu_jurisdiction, zdr, required for 'openbaar'"
+        ],
+        "intern": [
+          "commercial site lacks eu_jurisdiction, zdr, no_training, required for 'intern'",
+          "site does not accept data class 'intern' from other organisations"
+        ],
+        "vertrouwelijk": [
+          "data class 'vertrouwelijk' may not go to 'commercieel' sites (allowed: eigen, federatie)",
+          "site does not accept data class 'vertrouwelijk' from other organisations"
+        ],
+        "bijzonder": [
+          "data class 'bijzonder' may not go to 'commercieel' sites (allowed: eigen)",
+          "site does not accept data class 'bijzonder' from other organisations"
+        ]
+      }
+    }
+  ],
+  "latest": null,
+  "counts": {}
+}

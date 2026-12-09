@@ -38,7 +38,7 @@
 
 <header class="masthead">
   <div class="phase">
-    <div class="wrap"><strong class="phase-tag">Prototype</strong><span class="prototype">Gebouwd voor de OneGov-hackathon. Dit is geen officiële overheidsdienst en toont geen echte organisaties of gegevens.</span></div>
+    <div class="wrap"><strong class="phase-tag">Prototype</strong><span class="prototype">Gebouwd voor de OneGov-hackathon. Dit is geen officiële overheidsdienst. De operationele demo-organisaties en validatoridentiteiten zijn fictief.</span></div>
   </div>
   <div class="wrap masthead-inner">
     <a class="brand" href="/">
@@ -61,7 +61,11 @@
       <a href="/verrekening">Verrekening</a>
       <a href="/veiligheid">Veiligheid</a>
       <a href="/markt" data-capability="market" hidden>Computemarkt</a>
+      <a href="/rekeninfrastructuur" data-capability="compute" hidden>Rekeninfrastructuur</a>
       <a href="/audit" data-capability="audit" hidden>Audit &amp; privacy</a>
+      <a href="/demo" data-capability="live" hidden>Live demo</a>
+      <a href="/verkenner" data-capability="explorer" hidden>Verkenner</a>
+      <a href="/gateway" data-capability="inference" hidden>Inference-audit</a>
       <a href="/over">Over dit netwerk</a>
     </div>
   </nav>
@@ -199,6 +203,7 @@
         <li><a href="/routering">Routering</a><span>Waarom een aanvraag deze route kreeg, of geweigerd werd.</span></li>
         <li><a href="/verrekening">Verrekening</a><span>Gemeld verbruik en kosten; aparte creditafwikkeling als de computemarkt is gestart.</span></li>
         <li><a href="/veiligheid">Veiligheid</a><span>Receipts, checkpointstatus en het afzonderlijke auditprofiel.</span></li>
+        <li><a href="/veiligheid#mock-validatoren">Mock-validatoren</a><span>De vier organisaties in het mock-validatornetwerk.</span></li>
         <li><a href="/over">Over dit netwerk</a><span>Uitgangspunten, begrippen en grenzen van dit prototype.</span></li>
       </ul>
     </section>
@@ -390,6 +395,7 @@
             <li><a href="#boundary">Wat dit portaal ontvangt</a></li>
             <li><a href="#security-evidence">Cryptografisch bewijs</a></li>
             <li><a href="#audit-integration">Audit &amp; privacy</a></li>
+            <li><a href="#mock-validatoren">Mock-validatoren</a></li>
             <li><a href="#operations">Operationele meldingen</a></li>
           </ul>
         </nav>
@@ -444,6 +450,23 @@
         <h2 id="audit-integration-title">Afzonderlijk auditprofiel</h2>
         <div id="audit-integration" class="module-detail" aria-live="polite"></div>
         <p class="note">Native receipts en registrarattestaties gebruiken Ed25519 + ML-DSA-65; het peertransport gebruikt hybride TLS. Markt- en audittransacties en validatorstemmen gebruiken Ed25519. De Groth16-bewijzen zijn klassiek. Dit kwalificeert het hele netwerk niet als quantumveilig.</p>
+      </section>
+
+      <section id="mock-validatoren" class="wrap section prose-grid" aria-labelledby="mock-validatoren-title">
+        <h2 id="mock-validatoren-title">Mock-validatoren</h2>
+        <div>
+          <div class="prose">
+            <p><strong>Validatororganisaties · OneGov #3</strong></p>
+            <p>De vier organisaties uit de challenge worden in dit prototype gemodelleerd als validatoren.</p>
+          </div>
+          <dl class="principles" aria-label="Mock-validatororganisaties">
+            <div><dt>Provincie Zuid-Holland (PZH)</dt><dd>Demo-ID: <code>provincie</code></dd></div>
+            <div><dt>Ministerie van Binnenlandse Zaken en Koninkrijksrelaties (MinBZK)</dt><dd>Demo-ID: <code>ministerie</code></dd></div>
+            <div><dt>Vereniging van Nederlandse Gemeenten (VNG)</dt><dd>Demo-ID: <code>gemeenten</code></dd></div>
+            <div><dt>Belastingdienst</dt><dd>Demo-ID: <code>uitvoering</code></dd></div>
+          </dl>
+          <p class="note">Dit zijn illustratieve organisatielabels bij de vier bestaande lokale demovalidators met een quorum van drie. Het is geen bevestiging van daadwerkelijke deelname of goedkeuring door deze organisaties. De technische identiteiten en ondertekenaars komen uit de grootboekrapporten.</p>
+        </div>
       </section>
 
       <section id="operations" class="wrap section" aria-labelledby="operations-title">
@@ -521,7 +544,7 @@
         <div class="wrap prose-grid">
           <h2 id="colophon-title">Verantwoording</h2>
           <div class="prose">
-            <p><strong>Prototype.</strong> Dit portaal is gebouwd voor de OneGov-hackathon. Het is geen officiële dienst en geen beveiligingscertificering. Organisaties, vraag, capaciteit en tarieven zijn fictief.</p>
+            <p><strong>Prototype.</strong> Dit portaal is gebouwd voor de OneGov-hackathon. Het is geen officiële dienst en geen beveiligingscertificering. Vraag, capaciteit en tarieven zijn fictief. De vier organisatielabels bij Mock-validatoren zijn uitsluitend illustratief en geen bevestiging van daadwerkelijke deelname.</p>
             <p><strong>Vormgeving.</strong> De identiteit van NetCompute is origineel. Het portaal gebruikt geen Rijkswapen, geen logo van de Rijksoverheid en geen beschermde lettertypen, en is geen uiting in de Rijkshuisstijl.</p>
             <p><strong>Toegankelijkheid.</strong> Gebouwd naar WCAG 2.2 niveau AA: toetsenbordbediening, zichtbare focus, tekstalternatieven voor elke grafiek en ondersteuning voor verminderde beweging. Getest met geautomatiseerde browsercontroles; een handmatige audit met schermlezers is nog niet uitgevoerd.</p>
             <p><strong>Contract.</strong> Snapshotcontract 0.1.0, alleen lezen. Lokale demonstratie op <code>127.0.0.1</code>.</p>

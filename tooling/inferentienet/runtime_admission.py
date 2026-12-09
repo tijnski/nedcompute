@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from decimal import Decimal
 from types import ModuleType
@@ -201,6 +201,31 @@ class ReceiverRuntime:
             self.cv.notify_all()
             return True
 
+    def discard_payload(self, attempt_id, origin):
+        """Keep metering and admission state while releasing receiver-side content."""
+        with self.cv:
+            attempt = self.attempts.get(attempt_id)
+            if (
+                not attempt
+                or attempt.admission.origin_org != origin
+                or attempt.state in {"queued", "running"}
+            ):
+                return None
+            attempt.backend_request = replace(attempt.backend_request, messages=[])
+            if attempt.result is not None:
+                attempt.result = replace(attempt.result, content=None)
+
+            def elapsed(start, end):
+                if start is None or end is None:
+                    return None
+                duration = (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds()
+                return int(duration * 1000) if duration >= 0 else None
+
+            return {
+                "queue_latency_ms": elapsed(attempt.reserved_at, attempt.started_at),
+                "inference_latency_ms": elapsed(attempt.started_at, attempt.finished_at),
+            }
+
     def _worker(self):
         while True:
             with self.cv:
@@ -231,12 +256,11 @@ class ReceiverRuntime:
                 ):
                     raise ValueError("inconsistent backend result")
             except Exception:
-                b = a.backend_request
                 result = BackendResult(
-                    b.request_id,
-                    b.attempt_id,
-                    b.provider_id,
-                    b.model_id,
+                    a.backend_request.request_id,
+                    a.backend_request.attempt_id,
+                    a.backend_request.provider_id,
+                    a.backend_request.model_id,
                     a.backend.execution_mode,
                     "unknown",
                     "outcome_unknown",
@@ -264,6 +288,7 @@ class ReceiverRuntime:
                             a.liability = settled
                     # Failed live dispatches retain conservative liability; no invoice in MVP.
                 self.cv.notify_all()
+            del result  # the worker is otherwise idle with its last response in scope
 
     def close(self):
         with self.cv:

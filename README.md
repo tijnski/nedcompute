@@ -1,6 +1,6 @@
 # NetCompute — OneGov Inference Network
 
-Four simulated Dutch government organisations share permitted inference capacity while each gateway protects its own local and critical work. NetCompute extends the [official OneGov starter](docs/upstream/README.md) with weighted fair-share scheduling, a Dutch-language dashboard, hybrid secure mock gateways, a permissioned compute-credit market and confidential usage auditing with Groth16 proofs. The cumulative source includes all of these modules. The ordinary federation, market and confidential-audit demonstrations remain explicit, separately launched profiles; their inclusion in one codebase does not make every feature part of every request path.
+Four simulated Dutch government organisations share permitted inference capacity while each gateway protects its own local and critical work. NetCompute extends the [official OneGov starter](docs/upstream/README.md) with weighted fair-share scheduling, a Dutch-language dashboard, hybrid secure mock gateways, a permissioned compute-credit market and confidential usage auditing with Groth16 proofs. The cumulative source includes all of these modules. The ordinary federation, market and confidential-audit demonstrations remain explicit, separately launched profiles; their inclusion in one codebase does not make every feature part of every request path. A fourth, [live profile](#live-demo-one-job-through-the-whole-system) joins them into one job path for an interactive demonstration.
 
 [Current architecture](docs/integration/CURRENT_ARCHITECTURE.md) · [Integration status](docs/integration/STATUS.md) · [Evidence index](docs/integration/EVIDENCE_INDEX.md) · [Release checklist](docs/integration/RELEASE_CHECKLIST.md) · [Draft integration PR](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1)
 
@@ -23,7 +23,20 @@ Launch the **offline demo** and open the loopback dashboard URL it prints. Inter
 
 The demo starts four gateways on free loopback ports. It runs local-only and peer mock inference, verifies local-only refusal, stops and restarts a peer listener, and loads the resulting snapshot and saved simulation reports. The secure stage runs mTLS, signed capacity and durable receipts for four mock completions. Three hybrid audit identities attest the checkpoint. Open **Veiligheid** for the gateway’s reported hybrid status and **Capaciteit** for the saved simulation reports. The `--legacy` option explicitly selects only the bearer-authenticated mock profile. Use `--check-only` for a non-interactive run or `--evaluation-dir PATH` for fresh reports. [Three-minute flow](docs/team/DEMO.md)
 
+## Live demo: one job through the whole system
+
+After the same installation, one command starts an interactive session in which a visitor submits a synthetic compute job from the portal and follows it through routing, market reservation, mock execution, signed receipt, settlement, encrypted audit registration, Groth16 proof and finalization, next to an explorer of both ledgers. It needs the Go toolchain described above.
+
+~~~sh
+export PYTHONPATH="$PWD/tooling:$PWD"
+.venv-secure/bin/python -m inferentienet.netcompute
+~~~
+
+All of it is synthetic and local: a fixed prompt, mock inference, fictional credits and a development trusted setup. With `--api` the same command also starts the OpenAI-compatible gateway and shows its inference-audit page in the same portal, so that an SDK or OpenCode request can be followed next to the live demo. [What it shows, its limits and its options](submissions/fairshare/netcompute-live/README.md)
+
 ## Additional demo profiles
+
+The [NEDcompute OpenAI compatibility profile](submissions/fairshare/openai-audit/README.md) runs authenticated, fully audited text completions through the secure mock federation and existing Groth16 audit pipeline. It includes a scoped Dutch receipt explorer and a documented profile for SDK and audit tests.
 
 Choose a profile after the same installation. Both commands below run synthetic inference through the existing secure gateways and open the shared NetCompute portal. Its overview identifies the configured profile and links the available Computemarkt or Audit & privacy page; absent modules remain explicitly unavailable. Market and audit figures keep their recorded timestamps separately from the refreshed gateway snapshot. Stop one demo before starting another.
 
@@ -40,14 +53,22 @@ export PYTHONPATH="$PWD/tooling:$PWD"
 | Ordinary federation | Local and peer routes, fair-share admission, recovery, hybrid receipts and dashboard | Mock inference; the separate recorded GreenPT call is live evidence. [Runtime/demo guide](docs/team/DEMO.md) |
 | Compute market | Signed offers, delegated internal credits, atomic escrow and settlement against hybrid receipts | Government local/peer mock execution. [Export and independent replay](submissions/fairshare/onchain-market/README.md#start-and-verify) |
 | Confidential audit | Encrypted private job records, registrar attestations, Groth16 batches, organisation-scoped lookup and expiry | Separate audit-ledger profile; confidential financial settlement is unavailable. [Export and proof verification](submissions/fairshare/zk-audit/README.md#run-and-verify) |
+| Live demo | One submitted job followed across gateways, market ledger and audit ledger, with a block explorer | The only profile with one job path. Open classes settle on the market; sealed classes are proven only. [Guide](submissions/fairshare/netcompute-live/README.md) |
+
+## Physical compute demonstration
+
+The opt-in physical worker profile connects private Ollama and OpenAI-compatible engines to the existing secure gateway and credit market. Follow the [physical compute guide](docs/integration/PHYSICAL_COMPUTE.md) for the loopback dashboard, a two-machine rehearsal, and independent ledger and proof verification.
 
 ## Qualification
 
 Install Gitleaks and either a local Chrome browser or the matching Playwright Chromium with `.venv-secure/bin/python -m playwright install chromium`. On Linux, Chromium also needs its system libraries. Ensure `openssl`, `uv`, `gitleaks` and the required `go` are on `PATH`. The advisory audit needs network access.
 
 ~~~sh
+uv pip install --python .venv-secure/bin/python -r submissions/fairshare/openai-audit/requirements.txt
 tooling/scripts/qualify.sh
 ~~~
+
+The first line installs the official SDK and the JWT library with which the OpenAI-compatible gateway is tested; the gate stops if they are missing.
 
 The command prints the executable Git revision and report directory. It runs static checks and dependency and Git history scans, requires every Python test to run, checks the dashboard in Chromium, regenerates and replays the scenarios, and exercises the integrated demonstrations. Read [integration evidence](docs/integration/EVIDENCE_INDEX.md) for the applicable exact-head results. Results recorded on the original market or audit branch apply to those revisions; they do not establish that a later combined commit passed.
 

@@ -32,6 +32,7 @@ import json
 import os
 import secrets
 import sqlite3
+import threading
 import time
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -39,7 +40,7 @@ from pathlib import Path
 from ..post_quantum.signing import HybridPublicKey, canonical, verify_signature
 from . import fieldhash as fh
 from . import records
-from .outbox import compact
+from .outbox import compact, content_manifest
 from .profile import (
     MAX_RETENTION_S,
     PROFILE,
@@ -97,6 +98,8 @@ class Registrar:
         authorize_adjustment=None,
     ):
         self.org, self.registry, self.world, self.vault = org, registry, world, vault
+        self.replica_lock = threading.RLock()
+        self.revoke_replica = None
         self.chain, self.curve, self.rows = chain, curve, rows
         self.field = fh.field(curve)
         self.domain = stream_domain(chain, org, curve)
@@ -109,6 +112,8 @@ class Registrar:
         self.max_batch_delay_s, self.proof_margin_s = max_batch_delay_s, proof_margin_s
         # No adjustment path is available unless an authorization verifier is configured.
         self.authorize_adjustment = authorize_adjustment
+        # Set by a pipeline whose chain has the blob ledger: intervals then wait for their replica.
+        self.replicating = False
         directory = Path(directory)
         directory.mkdir(mode=0o700, exist_ok=True)
         self.path = directory / "audit.db"
@@ -139,6 +144,15 @@ class Registrar:
                 "CREATE TABLE IF NOT EXISTS opening (id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT)"
             )
             db.execute("CREATE TABLE IF NOT EXISTS counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL)")
+            # Encrypted replicas held by the validators: which interval, which blob, which key item.
+            db.execute("""CREATE TABLE IF NOT EXISTS replicas (
+                epoch INTEGER PRIMARY KEY, first_seq INTEGER NOT NULL, last_seq INTEGER NOT NULL,
+                digest TEXT, key_item TEXT, expires_ms INTEGER NOT NULL, state TEXT NOT NULL,
+                blob_item TEXT)""")
+            # Sequence positions whose replicas must lose their key. Written in the transaction
+            # that erases the attempt, so a revocation that fails is found again and finished.
+            db.execute("CREATE TABLE IF NOT EXISTS replica_revocations (seq INTEGER PRIMARY KEY)")
+            db.execute("INSERT OR IGNORE INTO meta VALUES ('replica_cursor', '-1')")
             db.execute("""CREATE TABLE IF NOT EXISTS access_log (
                 at INTEGER NOT NULL, role TEXT NOT NULL, action TEXT NOT NULL, status INTEGER NOT NULL)""")
             identity = compact({"org": org, "chain": chain, "curve": curve, "schema": RECORD_SCHEMA})
@@ -288,16 +302,7 @@ class Registrar:
         content = json.loads(content) if content else None
         if content:
             purpose = content["purpose"]
-            manifest = hashlib.sha256(
-                compact(
-                    {
-                        "schema": "onegov-audit-content/v1",
-                        "purpose": purpose,
-                        "request_sha256": content["request_sha256"],
-                        "result_sha256": content.get("result_sha256"),
-                    }
-                ).encode()
-            ).digest()
+            manifest = content_manifest(purpose, content["request_sha256"], content.get("result_sha256"))
         return {
             "network": self.registry.network,
             "origin": self.org,
@@ -338,6 +343,8 @@ class Registrar:
         now = self.clock()
         if kind == "intent":
             deadline = body["at"] + self.retention_s
+            if body["content"] and "derived_record_deadline" in body["content"]:
+                deadline = min(deadline, body["content"]["derived_record_deadline"])
             with self.tx() as db:
                 if deadline <= now:
                     # The retention clock started at intent and has already run out. Nothing is
@@ -390,11 +397,6 @@ class Registrar:
                 wire, key_id, claim = self.verify_receipt(attempt, body)
                 receipt = {"wire": wire, "key_id": key_id, "claim": claim, "accepted_at": body["accepted_at"]}
                 outcome, extra = OUTCOME["completed"], {"receipt": receipt, "metering": body["metering"]}
-                if body["content"]:
-                    merged = compact({**json.loads(row[4] or "{}"), **body["content"]})
-                    row = (*row[:4], merged, *row[5:])
-                    with self.tx() as db:
-                        db.execute("UPDATE attempts SET content=? WHERE attempt=?", (merged, attempt))
             else:
                 require(
                     body["state"] in ("rejected", "failed", "cancelled", "unknown"), "unsupported_outcome"
@@ -403,6 +405,11 @@ class Registrar:
                     OUTCOME[body["state"]],
                     {"site": body.get("site"), "model": body.get("model")},
                 )
+            if body.get("content"):
+                merged = compact({**json.loads(row[4] or "{}"), **body["content"]})
+                row = (*row[:4], merged, *row[5:])
+                with self.tx() as db:
+                    db.execute("UPDATE attempts SET content=? WHERE attempt=?", (merged, attempt))
             # Everything that can refuse the event is checked before a sequence number exists,
             # so a refused event never pins the stream.
             records.validate(self.normalize(row, outcome, first=False, **extra))
@@ -754,6 +761,22 @@ class Registrar:
 
     # --- retention ---------------------------------------------------------------
     def erase(self, attempt):
+        # A concurrent publisher must finish before the replica key is revoked.
+        with self.replica_lock:
+            if self.revoke_replica:
+                # Every sequence position of the attempt: its own and those of its adjustments,
+                # which may sit in other intervals and so in other replicas.
+                with self.tx() as db:
+                    rows = db.execute("SELECT seq FROM journal WHERE attempt=?", (attempt,))
+                    positions = {row[0] for row in rows}
+                    row = db.execute("SELECT seq FROM attempts WHERE attempt=?", (attempt,)).fetchone()
+                if row and row[0] is not None:
+                    positions.add(row[0])
+                for position in sorted(positions):
+                    self.revoke_replica(position)
+            return self._erase(attempt)
+
+    def _erase(self, attempt):
         """Earlier erasure of one attempt: access is revoked at once, purge follows.
 
         The event keeps its place in the sequence. An attempt that was still in flight
@@ -762,12 +785,15 @@ class Registrar:
         registration or a result that arrives afterwards cannot bring anything back.
         """
         now = self.clock()
+        # An earlier erasure whose replica keys could not be destroyed is finished first, so
+        # that repeating a request that failed completes it.
+        pending = self.revoke_pending()
         with self.tx() as db:
             row = db.execute(
                 "SELECT grp, state, seq, deadline, content FROM attempts WHERE attempt=?", (attempt,)
             ).fetchone()
             if row is None:
-                return 0
+                return pending
             group, state, seq, deadline, content = row
             if state != "registered":
                 if seq is None:
@@ -778,6 +804,12 @@ class Registrar:
                     (seq, attempt, group, deadline, now),
                 )
                 db.execute("DELETE FROM meta WHERE name=?", (f"first:{seq}",))
+            # Every record of the attempt, its adjustments included, may sit in a replica at the
+            # validators. Each of those replicas is marked here, in the same transaction.
+            db.execute(
+                "INSERT OR IGNORE INTO replica_revocations SELECT seq FROM journal WHERE attempt=?",
+                (attempt,),
+            )
             # Only the sequence position survives. Identifiers and locators are blanked now.
             db.execute(
                 "UPDATE journal SET leaf=NULL, item=NULL, attempt='', grp='' WHERE attempt=?", (attempt,)
@@ -793,6 +825,9 @@ class Registrar:
         except sqlite3.OperationalError:
             pass
         revoked = self.vault.request_erasure(group=group)
+        # The copies of these records at the validators are ciphertext under the keys of their
+        # intervals' replicas. Those keys go too; the validators' copies become unreadable now.
+        revoked += self.revoke_pending()
         staged = [value for key, value in json.loads(content or "{}").items() if key in ("request", "result")]
         if staged:
             revoked += self.vault.request_erasure(item_ids=staged, reason="erasure_requested")
@@ -812,15 +847,167 @@ class Registrar:
             )
             # Per-interval counts and times of expired intervals are not kept either. Only the
             # latest interval stays, because the cursor continues from it.
+            # On a chain that replicates, an interval also stays until its replica is decided.
+            decided = int(db.execute("SELECT value FROM meta WHERE name='replica_cursor'").fetchone()[0])
             db.execute(
                 "DELETE FROM intervals WHERE state=? AND epoch < (SELECT MAX(epoch) FROM intervals) "
-                "AND (deadline IS NULL OR deadline<=?)",
-                (FINAL, now),
+                "AND (deadline IS NULL OR deadline<=?) AND (? OR epoch<=?)",
+                (FINAL, now, not self.replicating, decided),
             )
             db.execute("DELETE FROM access_log WHERE at<=?", (now - MAX_RETENTION_S,))
+            expired = db.execute(
+                "SELECT epoch, key_item, blob_item FROM replicas WHERE expires_ms<=?", (now * 1000,)
+            ).fetchall()
             if removed:
                 self.count(db, "private_rows_purged", removed)
+        # A replica row never outlives its key: the key is destroyed before the row is dropped,
+        # so no later erasure can miss it.
+        for epoch, _, _ in expired:
+            self.replica_forget(epoch, reason="replica_expired")
+            with self.tx() as db:
+                db.execute("DELETE FROM replicas WHERE epoch=?", (epoch,))
         return removed
+
+    # --- encrypted replicas at the validators --------------------------------------
+    def replica_next(self):
+        """A replica that still has to be placed, or else the oldest finalized interval without a decision.
+
+        The cursor remembers the last interval that was decided, so an interval is never taken
+        up again after its row has been purged.
+        """
+        with self.tx() as db:
+            row = db.execute(
+                "SELECT epoch, first_seq, last_seq FROM replicas WHERE state='sealed' ORDER BY epoch LIMIT 1"
+            ).fetchone()
+            if row is not None:
+                return {"epoch": row[0], "first_seq": row[1], "gap": 0, "count": row[2] - row[1] + 1}
+            cursor = int(db.execute("SELECT value FROM meta WHERE name='replica_cursor'").fetchone()[0])
+            interval = db.execute(
+                "SELECT epoch, first_seq, gap, count FROM intervals WHERE state=? AND epoch>? "
+                "ORDER BY epoch LIMIT 1",
+                (FINAL, cursor),
+            ).fetchone()
+        if interval is None:
+            return None
+        return dict(zip(("epoch", "first_seq", "gap", "count"), interval, strict=True))
+
+    def replica_entries(self, interval):
+        """The sealed records of an interval that still exist, and the earliest of their deadlines."""
+        start = interval["first_seq"] + interval["gap"]
+        with self.tx() as db:
+            rows = db.execute(
+                "SELECT seq, item, deadline FROM journal WHERE seq>=? AND seq<? AND item IS NOT NULL "
+                "ORDER BY seq",
+                (start, start + interval["count"]),
+            ).fetchall()
+        entries, deadline = [], None
+        for seq, item, limit in rows:
+            try:
+                entries.append((seq, self.vault.get(item, purpose="replication")))
+            except Unavailable:
+                continue
+            deadline = limit if deadline is None else min(deadline, limit)
+        return entries, deadline
+
+    def replica_put(self, interval, *, state, expires_ms, key_item=None):
+        """Record the decision for an interval. With a key item, erasure can revoke it from here on."""
+        first, epoch = interval["first_seq"], interval["epoch"]
+        with self.tx() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO replicas VALUES (?,?,?,NULL,?,?,?,NULL)",
+                (epoch, first, first + interval["gap"] + interval["count"] - 1, key_item, expires_ms, state),
+            )
+            db.execute(
+                "UPDATE meta SET value=? WHERE name='replica_cursor' AND CAST(value AS INTEGER)<?",
+                (str(epoch), epoch),
+            )
+            self.count(db, "replicas_" + state)
+
+    def replica_seal(self, epoch, digest, blob_item):
+        """Remember the sealed blob of a replica, so that every later attempt places the same bytes."""
+        with self.tx() as db:
+            return bool(
+                db.execute(
+                    "UPDATE replicas SET digest=?, blob_item=? WHERE epoch=? AND state='sealed' "
+                    "AND key_item IS NOT NULL AND digest IS NULL",
+                    (digest, blob_item, epoch),
+                ).rowcount
+            )
+
+    def replica_update(self, epoch, *, state):
+        """Advance a sealed replica. A replica that erasure revoked in the meantime stays revoked."""
+        with self.tx() as db:
+            changed = db.execute(
+                "UPDATE replicas SET state=?, blob_item=NULL WHERE epoch=? AND state='sealed'", (state, epoch)
+            ).rowcount
+            if changed:
+                self.count(db, "replicas_" + state)
+        return bool(changed)
+
+    def replica(self, epoch):
+        with self.tx() as db:
+            row = db.execute(
+                "SELECT epoch, first_seq, last_seq, digest, key_item, expires_ms, state, blob_item "
+                "FROM replicas WHERE epoch=?",
+                (epoch,),
+            ).fetchone()
+        keys = ("epoch", "first_seq", "last_seq", "digest", "key_item", "expires_ms", "state", "blob_item")
+        return None if row is None else dict(zip(keys, row, strict=True))
+
+    def replica_drop(self, epoch, *, state="skipped"):
+        """Give up on one replica: destroy its key and any blob kept for placing, then mark it."""
+        if self.replica(epoch) is None:
+            return
+        self.replica_forget(epoch, reason="replica_dropped")
+        with self.tx() as db:
+            db.execute(
+                "UPDATE replicas SET state=?, key_item=NULL, blob_item=NULL WHERE epoch=?", (state, epoch)
+            )
+            self.count(db, "replicas_" + state)
+
+    def replica_groups(self, epoch):
+        """The vault groups of one replica: its key, and the sealed bytes kept for placing."""
+        return (
+            idempotency("replica", self.org, str(epoch)),
+            idempotency("replica-blob", self.org, str(epoch)),
+        )
+
+    def replica_forget(self, epoch, *, reason="erasure_requested", key=True):
+        """Destroy what the vault holds for a replica, by group, so that no unreferenced copy stays."""
+        key_group, blob_group = self.replica_groups(epoch)
+        erased = self.vault.request_erasure(group=blob_group, reason=reason)
+        if key:
+            erased += self.vault.request_erasure(group=key_group, reason=reason)
+        return erased
+
+    def revoke_pending(self):
+        """Destroy the key of every replica that covers an erased sequence position.
+
+        The positions were recorded in the transaction that erased the attempt. They are
+        cleared only after the keys are gone, so a failure here is finished by the next call:
+        the pipeline makes one on every pass and before it places or reads any replica.
+        """
+        with self.tx() as db:
+            marked = [row[0] for row in db.execute("SELECT seq FROM replica_revocations")]
+            rows = db.execute(
+                "SELECT DISTINCT r.epoch, r.key_item, r.blob_item FROM replicas r "
+                "JOIN replica_revocations m ON r.first_seq<=m.seq AND r.last_seq>=m.seq "
+                "WHERE r.key_item IS NOT NULL OR r.blob_item IS NOT NULL"
+            ).fetchall()
+        if not marked:
+            return 0
+        revoked = sum(self.replica_forget(epoch) for epoch, _, _ in rows)
+        with self.tx() as db:
+            for epoch, _, _ in rows:
+                db.execute(
+                    "UPDATE replicas SET state='revoked', key_item=NULL, blob_item=NULL WHERE epoch=?",
+                    (epoch,),
+                )
+                self.count(db, "replicas_revoked")
+            # A replica of these positions that is created from now on reads its records after
+            # the erasure and cannot contain them.
+            db.executemany("DELETE FROM replica_revocations WHERE seq=?", [(seq,) for seq in marked])
+        return revoked
 
     def log_access(self, role, action, status):
         """Security log of the audit API: time, role, action and outcome. No identifiers.

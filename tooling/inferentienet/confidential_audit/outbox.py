@@ -37,6 +37,15 @@ def compact(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
+def content_manifest(purpose, input_hash, output_hash):
+    return hashlib.sha256(compact({
+        "schema": "onegov-audit-content/v1",
+        "purpose": purpose,
+        "request_sha256": input_hash,
+        "result_sha256": output_hash,
+    }).encode()).digest()
+
+
 def metering(data):
     """Usage counters of an accepted result, labelled with their measurement source.
 
@@ -199,13 +208,15 @@ class AuditSink:
              "content": content, "at": now},
         )  # fmt: skip
 
-    def outcome(self, db, origin, attempt, state, routing=None):
+    def outcome(self, db, origin, attempt, state, routing=None, *, content=None):
         intake = self.intakes.get(origin)
         if intake is None:
             return
         body = {"attempt": attempt, "state": state, "at": intake.clock(), "site": None, "model": None}
         if type(routing) is dict:
             body["site"], body["model"] = routing.get("site"), routing.get("model")
+        if content:
+            body["content"] = content
         self._emit(db, intake, origin, attempt, "outcome", body)
         db.execute("PRAGMA secure_delete=ON")
         db.execute("DELETE FROM audit_open WHERE origin=? AND attempt=?", (origin, attempt))

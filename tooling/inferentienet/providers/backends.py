@@ -47,6 +47,8 @@ class BackendResult:
     cost_eur: float | None = None
     tariff_version: str | None = None
     http_status: int | None = None
+    measurements: dict | None = None
+    finish_reason: str | None = "stop"
 
 
 class MockBackend:

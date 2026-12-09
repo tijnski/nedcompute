@@ -1,0 +1,6 @@
+# Copy to environment in the deployment directory. Set mode 0600.
+# Use unique generated hex keys on the host and forwarding client.
+NETCOMPUTE_GPU0_BEARER=
+# GPU 1 uses a different bearer.
+NETCOMPUTE_GPU1_BEARER=
+NETCOMPUTE_HF_CACHE=/dev/shm/netcompute-hf

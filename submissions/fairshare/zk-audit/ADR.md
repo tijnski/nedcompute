@@ -144,6 +144,8 @@ Details and evidence are in [RETENTION.md](RETENTION.md). The decisions:
 
 **Open gate.** The pre-existing native runtime ledger and its audit replicas hold full receipt envelopes and forbid row deletion. They can only be purged as a whole runtime generation. The pipeline refuses new work once a generation is older than its limit, but rotation and teardown are an operator action that is not automated here.
 
+**Optional replica at the validators.** A chain may enable a blob ledger at genesis. It does not move private data onto the ledger: the ledger commits to the digest, the one fixed size and the expiry of an encrypted bundle per finalized interval, the validators hold the ciphertext as a sidecar that they delete at that expiry, at most 720 hours after the block, and the key stays in the organisation's vault with the deadline of the earliest record. Writing the ciphertext itself into a block was rejected, because a block cannot be deleted and the protection of an expired record would then rest on a key and a cipher for good. See [BLOB_LEDGER.md](BLOB_LEDGER.md).
+
 ## 9. Remaining limitations
 
 - Receipt authenticity is not metering truth. All usage in the demo is a mock token estimate.

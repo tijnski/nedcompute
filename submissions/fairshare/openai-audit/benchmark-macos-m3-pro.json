@@ -1,0 +1,88 @@
+{
+  "hardware": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "arch": "arm64",
+    "logical_cpu": 12
+  },
+  "python": "3.15.2",
+  "openssl": "OpenSSL 3.5.10 1 Dec 2026",
+  "profile": "secure_mock",
+  "curve": "bls12-381",
+  "circuit_rows": 8,
+  "request_count": 24,
+  "request_bytes": 137,
+  "concurrent_sse_clients": 4,
+  "requests_per_second": 32.206,
+  "tokens_per_second": null,
+  "ttft_ms_buffered": {
+    "p50": 113.073,
+    "p95": 201.841,
+    "p99": 233.118
+  },
+  "end_to_end_ms": {
+    "p50": 113.098,
+    "p95": 201.855,
+    "p99": 233.135
+  },
+  "vault_stage_ms_encryption_and_durable_io": {
+    "request": {
+      "p50": 0.683,
+      "p95": 2.094,
+      "p99": 2.982
+    },
+    "result": {
+      "p50": 0.799,
+      "p95": 1.241,
+      "p99": 2.662
+    },
+    "receipt": {
+      "p50": 0.866,
+      "p95": 2.422,
+      "p99": 4.065
+    }
+  },
+  "aes_256_gcm_siv_in_memory": {
+    "bytes": 3840,
+    "samples": 500,
+    "median_us": 5.708
+  },
+  "chain_finalization_ms_per_block": {
+    "p50": 28.161,
+    "p95": 90.531,
+    "p99": 90.531
+  },
+  "audit_pipeline_to_certified_proofs_s": 1.6413,
+  "audit_pipeline_timings": [
+    {
+      "epoch": 0,
+      "records": 8,
+      "round_trip_ms": 475.1953339437023,
+      "self_verify": 1.066,
+      "solve_and_prove": 388.209,
+      "witness_preparation": 1.481
+    },
+    {
+      "epoch": 1,
+      "records": 8,
+      "round_trip_ms": 317.75558297522366,
+      "self_verify": 1.09,
+      "solve_and_prove": 314.782,
+      "witness_preparation": 1.412
+    },
+    {
+      "epoch": 2,
+      "records": 8,
+      "round_trip_ms": 312.49954202212393,
+      "self_verify": 1.031,
+      "solve_and_prove": 309.484,
+      "witness_preparation": 1.494
+    }
+  ],
+  "independent_proof_and_chain_replay_s": 0.0791,
+  "proofs_verified": 3,
+  "ciphertext_bytes_before_prune": 382545,
+  "ciphertext_objects_before_prune": 102,
+  "objects_pruned_per_second": 1648.6,
+  "ciphertext_objects_after_prune": 0,
+  "median_client_latency_ms": 118.26
+}

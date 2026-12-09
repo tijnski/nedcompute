@@ -1,4 +1,13 @@
-"""A four-member, durable 3-of-4 notarized log. No leader election or BFT liveness."""
+"""A four-member, durable 3-of-4 notarized log. No leader election or BFT liveness.
+
+Block votes are Ed25519 by default. A genesis that lists ``validators_pq`` requires
+every vote to be an Ed25519 and ML-DSA-65 pair; such a chain accepts no classical vote.
+
+A ledger profile may name **sidecars**: opaque blobs that a transaction commits to by
+digest, size and expiry. The blob is not part of the block. A validator votes only when
+it holds every sidecar of the proposed block, keeps it next to its log, and deletes it at
+the expiry the transaction states. The block keeps the commitment for good.
+"""
 
 from __future__ import annotations
 
@@ -12,23 +21,33 @@ from typing import NamedTuple
 
 from ..post_quantum import merkle
 from .protocol import (
+    MLDSA65_PUBLIC_KEY,
     VERSION,
     MarketRejected,
     canonical,
     digest,
     fields,
     integer,
+    pq_fingerprint,
     read_json,
     require,
     sign,
+    sign_hybrid,
     verify,
+    verify_hybrid,
     world_commitment,
 )
+from .sidecars import Sidecars
 from .state import apply, expire, initial_state
 
 QUORUM = 3
+VOTES_CLASSICAL = "ed25519"
+VOTES_HYBRID = "ed25519+mldsa65"
 BLOCK_LIMIT = 12
 AUDIT_VERSION = "onegov-audit/v1"
+WORKER_VERSION = "onegov-market-worker/v1"
+NODE_VERSION = "onegov-market-worker-node/v1"
+DISTRIBUTED_VERSION = "onegov-market-distributed/v1"
 
 
 class Rules(NamedTuple):
@@ -38,6 +57,9 @@ class Rules(NamedTuple):
     initial_state: object
     apply: object
     expire: object
+    # Optional: ``sidecars(block)`` lists the ``{"digest", "size", "expires_ms"}`` of the blobs
+    # a validator must hold before it votes for the block.
+    sidecars: object = None
 
 
 MARKET = Rules(VERSION, initial_state, apply, expire)
@@ -50,11 +72,26 @@ def rules(genesis):
     transactions and votes can never be replayed on a market chain or vice versa.
     """
     version = genesis.get("version")
-    require(version in (VERSION, AUDIT_VERSION), "unsupported_ledger_profile")
+    require(
+        version in (VERSION, AUDIT_VERSION, WORKER_VERSION, NODE_VERSION, DISTRIBUTED_VERSION),
+        "unsupported_ledger_profile",
+    )
     if version == AUDIT_VERSION:
         from ..confidential_audit import ledger
 
-        return Rules(ledger.VERSION, ledger.initial_state, ledger.apply, ledger.expire)
+        return Rules(
+            ledger.VERSION,
+            ledger.initial_state,
+            ledger.apply,
+            ledger.expire,
+            ledger.sidecars if "blob_ledger" in genesis else None,
+        )
+    if version in (WORKER_VERSION, NODE_VERSION, DISTRIBUTED_VERSION):
+        return MARKET._replace(version=version)
+    require(
+        not any("execution_profile" in row for row in genesis.get("actors", {}).values()),
+        "worker_profile_required",
+    )
     return MARKET
 
 
@@ -62,15 +99,96 @@ def clock_ms():
     return time.time_ns() // 1_000_000
 
 
+def vote_profile(genesis):
+    """How this chain's validators sign block votes."""
+    return VOTES_HYBRID if "validators_pq" in genesis else VOTES_CLASSICAL
+
+
+def pq_roster(genesis):
+    """The ML-DSA-65 half of the validator roster, or None for a chain with classical votes.
+
+    The roster is part of the genesis, so it is covered by the chain identifier: a hybrid
+    chain and a classical chain of the same validators can never accept each other's votes.
+    """
+    if "validators_pq" not in genesis:
+        return None
+    roster = genesis["validators_pq"]
+    require(
+        type(roster) is dict
+        and roster.keys() == genesis["validators"].keys()
+        and all(type(key) is str and len(key) == 2 * MLDSA65_PUBLIC_KEY for key in roster.values())
+        and len(set(roster.values())) == len(roster),
+        "invalid_roster",
+    )
+    return roster
+
+
+def hybrid_votes(genesis, validators):
+    """Add a fresh ML-DSA-65 key per validator. Returns the hybrid genesis and the key pairs."""
+    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+
+    require(
+        "validators_pq" not in genesis and validators.keys() == genesis["validators"].keys(), "invalid_roster"
+    )
+    pq = {name: MLDSA65PrivateKey.generate() for name in validators}
+    roster = {name: key.public_key().public_bytes_raw().hex() for name, key in pq.items()}
+    return {**genesis, "validators_pq": roster}, {name: (validators[name], pq[name]) for name in validators}
+
+
+def hybrid_transactions(genesis, keys):
+    """Add a fresh ML-DSA-65 key per genesis actor. Returns the genesis and the signing key pairs.
+
+    The actor record stores only the key's fingerprint; the key itself travels with each
+    transaction. An actor registered this way can never sign with Ed25519 alone.
+    """
+    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+
+    actors = genesis["actors"]
+    require(
+        keys.keys() == actors.keys() and not any("pq" in row for row in actors.values()), "invalid_actors"
+    )
+    pairs = {name: (key, MLDSA65PrivateKey.generate()) for name, key in keys.items()}
+    signed = {name: {**row, "pq": pq_fingerprint(pairs[name][1])} for name, row in actors.items()}
+    return {**genesis, "actors": signed}, pairs
+
+
+def transaction_profile(genesis):
+    """How the actors of this chain sign: hybrid only when every genesis actor is registered hybrid."""
+    actors = genesis["actors"].values()
+    return VOTES_HYBRID if actors and all("pq" in row for row in actors) else VOTES_CLASSICAL
+
+
+def unsigned(tx):
+    """A transaction without its signature: what it does, independent of how it was signed."""
+    return {key: value for key, value in tx.items() if key != "signature"} if type(tx) is dict else tx
+
+
 def verify_certificate(genesis, block, votes):
+    verify_header(
+        genesis["validators"],
+        digest(genesis),
+        rules(genesis).version,
+        block["header"],
+        votes,
+        pq=pq_roster(genesis),
+    )
+
+
+def verify_header(roster, chain, version, header, votes, *, pq=None):
+    """Check a 3-of-4 certificate over one header against a pinned roster.
+
+    ``pq`` is the ML-DSA-65 half of the roster of a chain with hybrid votes. Such a chain
+    accepts no classical vote, and a chain without it accepts no hybrid one.
+    """
     require(type(votes) is dict, "invalid_certificate")
-    roster = genesis["validators"]
     require(QUORUM <= len(votes) <= len(roster) and votes.keys() <= roster.keys(), "invalid_quorum")
-    chain = digest(genesis)
-    header = block["header"]
-    require(header["chain"] == chain and header["version"] == rules(genesis).version, "wrong_chain")
+    require(header["chain"] == chain and header["version"] == version, "wrong_chain")
     for node, signature in votes.items():
-        verify(roster[node], "block-vote", chain, header, signature)
+        if pq is None:
+            verify(roster[node], "block-vote", chain, header, signature)
+        else:
+            # No fallback: a vote that carries only the classical signature is refused.
+            verify_hybrid(roster[node], pq[node], "block-vote", chain, header, signature)
 
 
 def make_block(world, chain, state, transactions, head, now, machine=MARKET):
@@ -101,6 +219,7 @@ def audit_chain(world, genesis, records, trusted_genesis):
     machine = rules(genesis)
     state = machine.initial_state(genesis)
     head = (0, chain, genesis["time_ms"])
+    seen_sidecars = set()
     for record in records:
         block = record["block"]
         require(
@@ -111,14 +230,18 @@ def audit_chain(world, genesis, records, trusted_genesis):
             "invalid_block_commitments",
         )
         verify_certificate(genesis, block, record["votes"])
+        for blob in machine.sidecars(block) if machine.sidecars else ():
+            require(blob["digest"] not in seen_sidecars, "duplicate_sidecar")
+            seen_sidecars.add(blob["digest"])
         header = block["header"]
         head = (header["height"], digest(header), header["time_ms"])
     return head, state
 
 
 class Validator:
-    def __init__(self, path, world, genesis, identity, key):
+    def __init__(self, path, world, genesis, identity, key, pq_key=None):
         self.world, self.genesis, self.identity, self.key = world, genesis, identity, key
+        self.pq_key = pq_key
         self.chain = digest(genesis)
         self.machine = rules(genesis)
         require(genesis.get("world") == world_commitment(world), "world_commitment_mismatch")
@@ -130,9 +253,22 @@ class Validator:
             genesis["validators"].get(identity) == key.public_key().public_bytes_raw().hex(),
             "invalid_validator_identity",
         )
+        pq = pq_roster(genesis)
+        # A validator holds exactly the keys its chain votes with: both or only the classical one.
+        require(
+            (pq is None and pq_key is None)
+            or (
+                pq is not None
+                and pq_key is not None
+                and pq[identity] == pq_key.public_key().public_bytes_raw().hex()
+            ),
+            "invalid_validator_identity",
+        )
         self.db = sqlite3.connect(path)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=FULL")
+        # An expired sidecar is overwritten in the file, not only unlinked from the index.
+        self.db.execute("PRAGMA secure_delete=ON")
         with self.transaction():
             self.db.execute("CREATE TABLE IF NOT EXISTS metadata (id INTEGER PRIMARY KEY, genesis TEXT)")
             self.db.execute(
@@ -150,6 +286,8 @@ class Validator:
                 self.db.execute("SELECT genesis FROM metadata WHERE id=1").fetchone()[0] == self.chain,
                 "genesis_mismatch",
             )
+        self.sidecars = Sidecars(self.db, self.transaction) if self.machine.sidecars else None
+        self.last_prune = 0.0
 
     @contextmanager
     def transaction(self):
@@ -172,11 +310,11 @@ class Validator:
     def close(self):
         self.db.close()
 
-    def history(self, height):
+    def history(self, height, limit=-1):
         return [
             {"block": read_json(block), "votes": read_json(votes)}
             for block, votes in self.db.execute(
-                "SELECT block, votes FROM blocks WHERE height>? ORDER BY height", (height,)
+                "SELECT block, votes FROM blocks WHERE height>? ORDER BY height LIMIT ?", (height, limit)
             )
         ]
 
@@ -196,7 +334,13 @@ class Validator:
         return read_json(row[0]) if row else None
 
     def propose(self, transactions, now):
-        return make_block(self.world, self.chain, self.state(), transactions, self.head(), now, self.machine)
+        block = make_block(self.world, self.chain, self.state(), transactions, self.head(), now, self.machine)
+        try:
+            canonical(block)
+        except ValueError:
+            # Hybrid transactions are large: say so here, before any validator is asked to vote.
+            raise MarketRejected("block_too_large") from None
+        return block
 
     def validate(self, block):
         fields(block, "header transactions")
@@ -211,9 +355,32 @@ class Validator:
             self.machine,
         )
         require(block == expected, "invalid_block_commitments")
+        if self.sidecars is not None:
+            self.sidecars.check_new(self.machine.sidecars(block))
         return state
 
-    def prepare(self, block):
+    def prune_sidecars(self):
+        if self.sidecars is not None and time.monotonic() - self.last_prune >= 0.5:
+            self.sidecars.prune(clock_ms())
+            self.last_prune = time.monotonic()
+
+    def sidecar(self, digest):
+        require(self.sidecars is not None, "sidecars_disabled")
+        return self.sidecars.get(digest, clock_ms())
+
+    def sidecar_held(self, digest):
+        require(self.sidecars is not None, "sidecars_disabled")
+        return self.sidecars.held(digest, clock_ms())
+
+    def sidecar_status(self):
+        require(self.sidecars is not None, "sidecars_disabled")
+        return self.sidecars.status(clock_ms())
+
+    def store_sidecar(self, digest, data):
+        require(self.sidecars is not None, "sidecars_disabled")
+        return self.sidecars.store(digest, data, clock_ms())
+
+    def prepare(self, block, staged=None):
         with self.transaction():
             header = block["header"]
             old = self.db.execute(
@@ -221,11 +388,22 @@ class Validator:
             ).fetchone()
             if old:
                 require(read_json(old[0]) == block, "already_voted_for_different_block")
-                return old[1]
+                # The stored vote stands, also after the blob it attested has expired: a block
+                # that a quorum voted for must stay completable.
+                return old[1] if self.pq_key is None else read_json(old[1])
             require(abs(clock_ms() - header["time_ms"]) <= 5_000, "vote_clock_outside_bound")
             self.validate(block)
-            vote = sign(self.key, "block-vote", self.chain, header)
-            self.db.execute("INSERT INTO locks VALUES (?, ?, ?)", (header["height"], canonical(block), vote))
+            if self.sidecars is not None:
+                # A vote also attests that this validator holds every blob the block commits to.
+                self.sidecars.prepare(self.machine.sidecars(block), staged, header["height"], clock_ms())
+            if self.pq_key is None:
+                vote = stored = sign(self.key, "block-vote", self.chain, header)
+            else:
+                vote = sign_hybrid(self.key, self.pq_key, "block-vote", self.chain, header)
+                stored = canonical(vote).decode("ascii")
+            self.db.execute(
+                "INSERT INTO locks VALUES (?, ?, ?)", (header["height"], canonical(block), stored)
+            )
             return vote
 
     def commit(self, block, votes):
@@ -240,6 +418,8 @@ class Validator:
             self.db.execute(
                 "INSERT INTO blocks VALUES (?, ?, ?)", (height, canonical(block), canonical(votes))
             )
+            if self.sidecars is not None:
+                self.sidecars.commit(self.machine.sidecars(block), height, clock_ms())
             self.db.execute("UPDATE state SET data=? WHERE id=1", (canonical(state),))
             self.db.execute("DELETE FROM locks WHERE height=?", (height,))
             return True
@@ -257,7 +437,10 @@ def proof(block, index):
 
 def verify_proof(genesis, header, votes, inclusion):
     verify_certificate(genesis, {"header": header}, votes)
-    require(header["chain"] == digest(genesis), "wrong_chain")
+    return includes_transaction(header, inclusion)
+
+
+def includes_transaction(header, inclusion):
     return merkle.verify_inclusion(
         canonical(inclusion["transaction"]),
         inclusion["index"],
@@ -268,16 +451,29 @@ def verify_proof(genesis, header, votes, inclusion):
     )
 
 
-def worker(connection, db_path, world, genesis, name, private_key):
+def worker(connection, db_path, world, genesis, name, private_key, pq_seed=None):
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 
     try:
         validator = Validator(
-            db_path, world, genesis, name, Ed25519PrivateKey.from_private_bytes(private_key)
+            db_path,
+            world,
+            genesis,
+            name,
+            Ed25519PrivateKey.from_private_bytes(private_key),
+            MLDSA65PrivateKey.from_seed_bytes(pq_seed) if pq_seed is not None else None,
         )
-        operations = ("head", "history", "pending", "propose", "prepare", "commit", "state", "resource_usage")
+        operations = (
+            "head", "history", "pending", "propose", "prepare", "commit", "state", "resource_usage",
+            "sidecar", "sidecar_held", "sidecar_status", "store_sidecar",
+        )
         with connection:
             while True:
+                with suppress(sqlite3.OperationalError):
+                    validator.prune_sidecars()
+                if validator.sidecars is not None and not connection.poll(0.5):
+                    continue
                 method, args = connection.recv()
                 if method == "stop":
                     break
@@ -285,7 +481,11 @@ def worker(connection, db_path, world, genesis, name, private_key):
                     if method not in operations:
                         raise MarketRejected("unsupported_operation")
                     connection.send((True, getattr(validator, method)(*args)))
-                except (ValueError, KeyError, TypeError) as error:
+                except sqlite3.Error:
+                    # A full disk or a value SQLite cannot bind refuses this request. The
+                    # transaction was rolled back; the validator keeps serving the others.
+                    connection.send((False, "validator_storage_unavailable"))
+                except (ValueError, KeyError, TypeError, ArithmeticError) as error:
                     code = str(error) if isinstance(error, MarketRejected) else "invalid_protocol_input"
                     connection.send((False, code))
         validator.close()
@@ -317,6 +517,8 @@ class Network:
     def start(self, name):
         require(name not in self.nodes, "validator_already_running")
         parent, child = self.context.Pipe()
+        # A hybrid chain is started with an (Ed25519, ML-DSA-65) key pair per validator.
+        key, pq_key = self.keys[name] if type(self.keys[name]) is tuple else (self.keys[name], None)
         task = self.context.Process(
             target=worker,
             args=(
@@ -325,7 +527,8 @@ class Network:
                 self.world,
                 self.genesis,
                 name,
-                self.keys[name].private_bytes_raw(),
+                key.private_bytes_raw(),
+                None if pq_key is None else pq_key.private_bytes_raw(),
             ),
         )
         task.start()
@@ -366,14 +569,21 @@ class Network:
             require(self.call(name, "head") == tips[latest], "replica_tip_mismatch")
         return latest
 
-    def finalize(self, transactions, now=None):
+    def finalize(self, transactions, now=None, *, sidecars=None):
         coordinator = self.synchronize()
         pending = [self.call(name, "pending") for name in self.nodes]
         pending = [block for block in pending if block is not None]
         if pending:
             require(all(block == pending[0] for block in pending), "conflicting_prepared_proposals")
             block = pending[0]
-            require(block["transactions"] == transactions, "recover_prepared_block_first")
+            # The same transactions, whatever their signature bytes: an ML-DSA signature is
+            # randomized, so signing the same body again gives other bytes. The prepared block
+            # carries signatures that its voters already checked, and it is the one completed.
+            require(
+                type(transactions) is list
+                and [unsigned(tx) for tx in block["transactions"]] == [unsigned(tx) for tx in transactions],
+                "recover_prepared_block_first",
+            )
         else:
             last = self.call(coordinator, "head")[2]
             timestamp = max(clock_ms() if now is None else now, last + 1)
@@ -381,7 +591,8 @@ class Network:
         votes = {}
         for name in self.nodes:
             try:
-                votes[name] = self.call(name, "prepare", block)
+                args = (block, sidecars) if sidecars else (block,)
+                votes[name] = self.call(name, "prepare", *args)
             except MarketRejected:
                 continue
         verify_certificate(self.genesis, block, votes)
@@ -390,10 +601,36 @@ class Network:
             self.call(name, "commit", block, votes)
         return {"block": block, "votes": votes}
 
-    def state(self):
+    def repair_sidecars(self, limit=4):
+        """Copy only unexpired blobs named by certified history to validators that missed them.
+
+        A few per call: callers hold the client lock, and a validator that returns after a
+        long absence must not occupy it.
+        """
+        self.synchronize()
+        repaired = 0
+        for node in self.nodes:
+            for digest_ in self.call(node, "sidecar_status")["missing"]:
+                if repaired >= limit:
+                    return repaired
+                for holder in self.nodes:
+                    if holder == node:
+                        continue
+                    try:
+                        data = self.call(holder, "sidecar", digest_)
+                        self.call(node, "store_sidecar", digest_, data)
+                    except MarketRejected:
+                        continue
+                    repaired += 1
+                    break
+        return repaired
+
+    def certified_state(self):
+        """Read one coherent snapshot and the certificate for its state root."""
         node = self.synchronize()
         height, block_hash, _ = self.call(node, "head")
         state = self.call(node, "state")
+        certificate = None
         if height == 0:
             require(state == rules(self.genesis).initial_state(self.genesis), "genesis_state_mismatch")
         else:
@@ -407,4 +644,8 @@ class Network:
                 and header["state_root"] == digest(state),
                 "uncertified_state",
             )
-        return state
+            certificate = {"header": header, "votes": record["votes"]}
+        return {"certificate": certificate, "state": state}
+
+    def state(self):
+        return self.certified_state()["state"]

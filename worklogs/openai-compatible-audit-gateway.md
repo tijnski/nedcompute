@@ -1,0 +1,9 @@
+# OpenAI-compatible MVIA gateway
+
+Branch `hackathon/openai-compatible-audit-gateway` starts at cumulative integration `b413677dfaa3b2603b299a272a729a66f7b68adb`. The branch inventory, PRs #1 through #7 and the shared admission/backend/portal contracts were checked. The working tree is isolated under `Developer/onegov3-openai-audit-gateway`.
+
+This branch adds an optional gateway and a portal extension. It reuses fair-share receiving admission, the secure hybrid peer runtime, the audit outbox, the AES-GCM-SIV vault, the audit-genesis permissioned ledger and the existing Groth16 usage circuit. The dashboard snapshot and shared contracts retain their formats. New dependencies are confined to the optional profile.
+
+The validator sidecar branch and physical execution PR #6 provide integration seams. The live-profile PR #7 joins market and audit for fixed synthetic public workloads. The follow-up at `710319c2356b5d4baf52a5514b52f5068c54c382` settles aggregate certified audit invoices on the existing market ledger and replicates full encrypted evidence with validator expiry. The funded profile at `407c93b745b1f81120bc09dfc375c8fc720803e1` adds transactional private per-request holds backed by on-chain organisation funding, and provider payouts from proof-backed cohorts with a hybrid registrar attestation. Permanent settlement records contain organisation-level amounts.
+
+The funded revision passed `python -m pytest -q submissions/fairshare/openai-audit/tests`, the full `tooling/scripts/qualify.sh` and an official Python SDK and Dutch Chromium smoke run with validator replication enabled. The scope remains synthetic. For instructions, exact results and follow-up gates, see the [branch guide](../submissions/fairshare/openai-audit/README.md) and [evidence](../submissions/fairshare/openai-audit/EVIDENCE.md).

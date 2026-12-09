@@ -49,6 +49,10 @@ The verify command needs only the exported report and the prover binary. It repl
 | **Gone at expiry or erasure** | All of the private row above: records, receipts, content, openings, witness material, deduplication and job-linkage mappings. Access is refused at the deadline on every read; deletion follows at the next sweep; old backups cannot be decrypted once the hourly epoch key is destroyed. |
 | **Still verifiable afterwards** | Every accepted proof and its public statement, the registrar attestations, the accumulator chain, disclosed cumulative totals, and the key and policy governance history. |
 
+## Optional: encrypted replicas at the validators
+
+A chain can enable a blob ledger at genesis. The ledger then commits to one encrypted, fixed-size bundle of each finalized interval's private records; the validators hold the ciphertext as a sidecar of the block and delete it at the stated expiry, at most 720 hours later. The key stays in the organisation's vault and is destroyed with the records or on erasure. Nothing that must expire is written into a block. [Design, rules and limits](BLOB_LEDGER.md)
+
 ## Layout
 
 | Path | Role |

@@ -35,12 +35,13 @@ from ..onchain_market.protocol import (
     ident,
     integer,
     require,
-    verify,
+    verify_transaction,
 )
 from ..post_quantum.signing import HybridPublicKey, verify_signature
 from . import fieldhash as fh
 from . import prover
 from .profile import LEDGER, MIN_COHORT, PROFILE, circuit_policy, stream_domain
+from .replica import label
 
 VERSION = LEDGER
 ROLES = ("registrar", "prover", "auditor", "governor")
@@ -53,6 +54,13 @@ MAX_VK_TEXT = 4096
 PROPOSALS_PER_ORGANISATION = 4
 MAX_POLICY_SOURCE = 4096
 MAX_REVISION = 2**31 - 1
+# Encrypted replicas: at most 720 hours, the retention bound of the private records themselves.
+MAX_BLOB_RETENTION_MS = 30 * 24 * 3600 * 1000
+MIN_BLOB_LIFETIME_MS = 60_000
+MAX_BLOBS_PER_RETENTION = 4096
+BLOB_RULE_FIELDS = {"size", "retention_ms", "min_lifetime_ms", "max_per_retention"}
+MIN_BLOB = 1024
+MAX_BLOB = 1 << 20
 # Soft limit on the canonical state, well below the quorum log's hard 65,536 bytes, so that
 # no accepted transaction can leave the ledger unable to accept a corrective one.
 STATE_LIMIT = 56_000
@@ -162,7 +170,26 @@ def initial_state(genesis):
             "disclosures": 0,
         }
     require(len(circuits) <= MAX_CIRCUITS, "too_many_circuits")
+    # Optional and absent in existing genesis documents, so their state roots are unchanged.
+    features = {}
+    if "blob_ledger" in genesis:
+        features["blob_ledger"] = blob_rules(genesis)
+        for stream in streams.values():
+            stream.update(blobs=0, blob_epoch=0, blob_window=[0, 0])
+    require("provider_payouts" not in genesis or genesis.get("credit_invoices") is True,
+            "provider_payouts_require_credit_invoices")
+    if "credit_invoices" in genesis:
+        require(genesis["credit_invoices"] is True, "invalid_credit_invoices")
+        cohort = integer(genesis.get("min_cohort", MIN_COHORT), 1, 1_000_000)
+        require(cohort >= MIN_COHORT, "credit_invoice_cohort_too_small")
+        if "provider_payouts" in genesis:
+            require(genesis["provider_payouts"] is True, "invalid_provider_payouts")
+            features["provider_payouts"] = True
+        features["credit_invoices"] = True
+        for stream in streams.values():
+            stream["invoice"] = None
     return {
+        **features,
         "profile": PROFILE,
         "actors": deepcopy(genesis["actors"]),
         "nonces": {},
@@ -178,6 +205,84 @@ def initial_state(genesis):
         "streams": streams,
         "approvals": {},
     }
+
+
+def blob_rules(genesis):
+    """The optional replica rule of a chain.
+
+    One fixed blob size, a retention of at most 720 hours, the shortest lifetime a replica
+    may be committed with, and how many replicas one stream may commit per retention period.
+    """
+    rule = genesis["blob_ledger"]
+    require(
+        type(rule) is dict and {"size", "retention_ms"} <= rule.keys() <= BLOB_RULE_FIELDS, "invalid_fields"
+    )
+    retention = integer(rule["retention_ms"], 1, MAX_BLOB_RETENTION_MS)
+    return {
+        "size": integer(rule["size"], MIN_BLOB, MAX_BLOB),
+        "retention_ms": retention,
+        # Longer than the tolerated difference between block time and a validator's clock, so
+        # that a certified block cannot name a blob that was already due for deletion.
+        "min_lifetime_ms": integer(
+            rule.get("min_lifetime_ms", min(MIN_BLOB_LIFETIME_MS, max(1, retention // 2))), 1, retention
+        ),
+        "max_per_retention": integer(rule.get("max_per_retention", MAX_BLOBS_PER_RETENTION), 1, 1_000_000),
+    }
+
+
+def register_blob(state, actor, data, now):
+    """Commit to one encrypted replica of a finalized interval's private records.
+
+    The ledger holds the digest, the size and the expiry. The ciphertext is a sidecar that
+    every voting validator stores and deletes at the expiry. It never enters a block or
+    the state, because neither can be deleted.
+
+    The size is one constant per chain, so a replica does not reveal how many events its
+    interval holds. The expiry may not lie more than the governed retention, at most 720
+    hours, after the block that commits to it, and not so close to it that the blob could
+    be gone before the block is certified.
+    """
+    rule = state.get("blob_ledger")
+    require(rule is not None, "unsupported_transaction")
+    fields(data, "stream epoch digest size expires_ms")
+    stream = scoped(state, actor, "registrar", data)
+    epoch = integer(data["epoch"])
+    # Only a finalized interval, each at most once, in order. A skipped one stays without replica.
+    require(stream["blob_epoch"] <= epoch < stream["epoch"], "wrong_blob_epoch")
+    require(type(data["digest"]) is str and HEX64.fullmatch(data["digest"]) is not None, "invalid_digest")
+    require(integer(data["size"]) == rule["size"], "wrong_blob_size")
+    expires = integer(data["expires_ms"])
+    require(
+        now + rule["min_lifetime_ms"] <= expires <= now + rule["retention_ms"], "blob_retention_out_of_bounds"
+    )
+    # A bound on what one organisation can make every validator store: at most twice this
+    # many replicas of one stream are alive at any time.
+    started, used = stream["blob_window"]
+    if now >= started + rule["retention_ms"]:
+        started, used = now, 0
+    require(used < rule["max_per_retention"], "blob_quota_exceeded")
+    stream["blob_window"] = [started, used + 1]
+    stream["blob_epoch"] = epoch + 1
+    stream["blobs"] += 1
+
+
+def sidecars(block):
+    """The blobs a validator must hold before it votes for ``block``.
+
+    ``prefix`` binds the bytes to the chain, stream and interval of the transaction, so the
+    ciphertext of one interval cannot be committed again under another.
+    """
+    chain = block["header"]["chain"]
+    return [
+        {
+            "digest": tx["payload"]["digest"],
+            "size": tx["payload"]["size"],
+            "expires_ms": tx["payload"]["expires_ms"],
+            "prefix": label(chain, tx["payload"]["stream"], tx["payload"]["epoch"]).hex(),
+        }
+        for tx in block["transactions"]
+        if tx["kind"] == "blob"
+    ]
 
 
 def expire(state, now):
@@ -388,6 +493,59 @@ def disclose(state, actor, data):
     stream["disclosures"] += 1
 
 
+def credit_invoice(state, actor, data, world, chain, now, *, providers=False):
+    """Certify the aggregate charge already opened by the organisation's audit disclosure."""
+    require(state.get("credit_invoices") is True and bool(state.get("provider_payouts")) == providers,
+            "unsupported_transaction")
+    invoice_fields = "stream epoch cumulative"
+    if providers:
+        invoice_fields += " previous payouts attestation"
+    fields(data, invoice_fields)
+    stream = scoped(state, actor, "auditor", data)
+    epoch, charge = integer(data["epoch"]), integer(data["cumulative"], 1)
+    disclosure = stream["disclosure"]
+    require(disclosure and epoch == disclosure["epoch"] and (providers or epoch == stream["epoch"] - 1),
+            "invoice_requires_current_disclosure")
+    require(stream["incomplete"] == 0 and int(disclosure["totals"][fh.T["adjustments"]]) == 0,
+            "invoice_requires_complete_unadjusted_stream")
+    require(charge == int(disclosure["totals"][fh.T["charge"]]), "invoice_charge_mismatch")
+    previous = stream["invoice"]
+    require(previous is None or (epoch > previous["epoch"] and charge > previous["cumulative"]),
+            "invoice_already_certified")
+    if providers:
+        check_provider_allocation(state, world, chain, data, previous, now)
+    stream["invoice"] = {"epoch": epoch, "cumulative": charge}
+
+
+def check_provider_allocation(state, world, chain, data, previous, now):
+    prior = previous["cumulative"] if previous else 0
+    require(integer(data["previous"]) == prior, "invoice_predecessor_mismatch")
+    payouts = data["payouts"]
+    eligible = {site.owner for site in world.network.sites.values() if site.owner}
+    require(type(payouts) is dict and payouts and payouts.keys() <= eligible, "invalid_provider_payouts")
+    require(sum(integer(value, 1) for value in payouts.values()) == data["cumulative"] - prior,
+            "payout_total_mismatch")
+    org, epoch = data["stream"], data["epoch"]
+    registrar = state["actors"].get(f"registrar-{org}")
+    require(registrar and registrar["org"] == org and registrar["role"] == "registrar",
+            "payout_registrar_required")
+    key = registrar["attest_key"]
+    public = HybridPublicKey(org, bytes.fromhex(key["ed25519"]), bytes.fromhex(key["mldsa65"]))
+    wire = data["attestation"]
+    require(type(wire) is str and wire.isascii() and len(wire) <= 8192, "invalid_payout_attestation")
+    try:
+        envelope = verify_signature(wire.encode("ascii"), public, expected_kind="checkpoint",
+                                    expected_issuer=org, expected_audience="audit-payout/" + chain)
+    except ValueError:
+        raise MarketRejected("invalid_payout_attestation") from None
+    claim = {key: value for key, value in data.items() if key != "attestation"}
+    require(
+        envelope["message_id"] == f"{org}.{epoch}" and envelope["sequence"] == 0
+        and envelope["issued_at"] <= now // 1000 < envelope["expires_at"] and envelope["payload"] == claim,
+        "invalid_payout_attestation",
+    )
+
+
 def govern(state, actor, data, now):
     """Three distinct organisations change the key registry or the policy."""
     fields(data, "proposal action subject value")
@@ -460,11 +618,12 @@ def apply(state, world, chain, signed, now):
     actor = state["actors"].get(name)
     require(actor is not None, "unknown_actor")
     body = {key: value for key, value in signed.items() if key != "signature"}
-    verify(actor["key"], "transaction", chain, body, signed["signature"])
+    verify_transaction(actor, chain, body, signed["signature"])
     nonce = integer(body["nonce"], 1)
     require(nonce == state["nonces"].get(name, 0) + 1, "invalid_nonce")
     kind, data = body["kind"], body["payload"]
-    # A strict allowlist: nothing but these four record shapes can be replicated.
+    # A strict allowlist: nothing but these record shapes can be replicated. The fifth, ``blob``,
+    # exists only on a chain whose genesis enables it and carries a commitment, never the blob.
     require(type(kind) is str and type(data) is dict, "unsupported_transaction")
     before = len(canonical(state))
     if kind == "source":
@@ -475,6 +634,10 @@ def apply(state, world, chain, signed, now):
         disclose(state, actor, data)
     elif kind == "govern":
         govern(state, actor, data, now)
+    elif kind in {"credit_invoice", "provider_invoice"}:
+        credit_invoice(state, actor, data, world, chain, now, providers=kind == "provider_invoice")
+    elif kind == "blob":
+        register_blob(state, actor, data, now)
     else:
         raise MarketRejected("unsupported_transaction")
     state["nonces"][name] = nonce

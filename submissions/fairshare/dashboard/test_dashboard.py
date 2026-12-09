@@ -364,6 +364,35 @@ with sync_playwright() as pw:
             go(desktop, "/veiligheid")
             expect(fact_value(desktop, "#audit-integration", "Blokhoogte")).to_have_text("17")
             expect(desktop.locator("#audit-integration")).to_contain_text("los van de native receiptcheckpoints")
+            roster = desktop.locator("#mock-validatoren")
+            organisations = [
+                "Provincie Zuid-Holland (PZH)",
+                "Ministerie van Binnenlandse Zaken en Koninkrijksrelaties (MinBZK)",
+                "Vereniging van Nederlandse Gemeenten (VNG)",
+                "Belastingdienst",
+            ]
+            expect(roster.locator("dt")).to_have_text(organisations)
+            expect(roster.locator("dd code")).to_have_text(["provincie", "ministerie", "gemeenten", "uitvoering"])
+            expect(roster).to_contain_text("quorum van drie")
+            expect(roster).to_contain_text("geen bevestiging van daadwerkelijke deelname of goedkeuring")
+            assert desktop.request.get(base + "/api/market/v1").json() == MARKET
+            assert desktop.request.get(base + "/api/audit/v1").json() == AUDIT
+            for path in ("/markt", "/audit"):
+                desktop.goto(base + path)
+                if path == "/markt":
+                    row = desktop.get_by_role("row").filter(has_text="Validatoren (mock)")
+                    expect(row).to_have_count(1)
+                    for organisation in organisations:
+                        expect(row).to_contain_text(organisation)
+                    for validator_id in MARKET["validators"]:
+                        expect(row).to_contain_text(f"[{validator_id}]")
+                roster_link = desktop.get_by_role("link", name="Bekijk de vier mock-validatororganisaties")
+                expect(roster_link).to_have_attribute("href", "/veiligheid#mock-validatoren")
+                roster_link.click()
+                expect(roster).to_be_visible()
+                expect(roster.locator("dt")).to_have_text(organisations)
+                assert desktop.url.endswith("/veiligheid#mock-validatoren")
+            print("PASS four mock validator organisations match existing technical IDs; market/audit payloads unchanged", flush=True)
 
             # Saved inside qualify.sh's disposable browser export, never source evidence.
             # These screenshots are controlled synthetic inputs, not executed ledger evidence.
