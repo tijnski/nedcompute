@@ -302,6 +302,7 @@ def test_entire_demo(tmp_path):
                 with urlopen(base + "/markt", timeout=5) as response:
                     html = response.read().decode()
                     assert response.status == 200 and "Computemarkt" in html and "100000" in html
+                    assert html.count('tabindex="0"') == 3
                 assert request_json(base + "/api/snapshot")[0] == 200
             finally:
                 view.shutdown()

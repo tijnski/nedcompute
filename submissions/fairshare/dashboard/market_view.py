@@ -56,7 +56,7 @@ def table(caption, headings, rows):
         )
 
     return (
-        '<div class="table-wrap"><table><caption>'
+        f'<div class="table-wrap" role="region" aria-label="{escape(caption)}" tabindex="0"><table><caption>'
         + escape(caption)
         + "</caption><thead>"
         + row(headings, "th")
