@@ -25,7 +25,7 @@ The demo starts four gateways on free loopback ports. It runs local-only and pee
 
 ## Additional demo profiles
 
-Choose a profile after the same installation. Both commands below run synthetic inference through the existing secure gateways and open their own optional read-only portal page. Stop one demo before starting another.
+Choose a profile after the same installation. Both commands below run synthetic inference through the existing secure gateways and open the shared NetCompute portal. Its overview identifies the configured profile and links the available Computemarkt or Audit & privacy page; absent modules remain explicitly unavailable. Market and audit figures keep their recorded timestamps separately from the refreshed gateway snapshot. Stop one demo before starting another.
 
 ~~~sh
 export PYTHONPATH="$PWD/tooling:$PWD"

@@ -9,6 +9,7 @@ The integrator owns this directory. Agents propose changes in their own worklog 
 | `admission.md` | Pure scheduling/admission seam between agents 1 and 2 |
 | `backend.md` | Provider execution, lifecycle, budgets and sanitised live evidence |
 | `snapshot.schema.json` | Read-only dashboard response, JSON Schema Draft 2020-12 |
+| `portal.md` | Additive portal discovery, profile availability and data interpretation |
 | `fixtures/snapshot.mock.json` | Explicitly synthetic UI fixture, not runtime/test evidence |
 | `evaluation.md` | Offered workload, attempts, terminal outcomes and denominator semantics |
 

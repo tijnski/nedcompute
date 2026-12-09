@@ -14,6 +14,8 @@ Four synthetic government organisations keep their own gateway, classification p
 
 Use the [root quickstart](../../README.md#quickstart) for the environment and the [profile commands](../../README.md#additional-demo-profiles) for the portal views. Ordinary pages use the gateway snapshot; optional `/markt` and `/audit` routes mount the corresponding read-only views. The market, audit and native runtime ledgers are distinct stores. The audit profile does not make confidential jobs payable through the legacy per-job market; sealed classes are rejected on that route.
 
+The shared portal now discovers its supplied profile and validated optional summaries through `GET /api/config`. Overview, settlement and security presentation keep the refreshed gateway snapshot separate from the recorded market and confidential-audit observations. Navigation exposes only the mounted valid modules. The recorded pages share the NetCompute navigation and display their original observation times. This presentation adapter does not combine the underlying ledgers or create a missing backend module. [Portal discovery and interpretation contract](../../submissions/fairshare/contracts/portal.md)
+
 The GreenPT adapter belongs to the ordinary runtime and has [one recorded, bounded live EU request](../../submissions/fairshare/runtime/evidence/55d293f9-e311-4880-a052-34521d4a6efb.json). That receipt is separate evidence from the mock demonstrations. The market and audit flows do not establish live external-provider settlement or physical GPU savings.
 
 ## Cryptographic boundaries

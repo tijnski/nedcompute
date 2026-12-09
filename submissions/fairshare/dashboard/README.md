@@ -1,12 +1,14 @@
-# OneGov | Inferentienetwerk
+# NetCompute | Overheid Inferentie Netwerk
 
 **Independent Dutch-language hackathon prototype; not an official government service.**
 
 A local, read-only portal on the frozen snapshot contract 0.1.0. Four independent organisational gateways keep their own policy and capacity. The portal receives only sanitised operational metadata; it never schedules, submits requests or calls GreenPT.
 
-The portal has seven pages: Overzicht, Organisaties, Capaciteit, Routering, Verrekening, Veiligheid and Over dit netwerk.
+The portal has seven gateway pages: Overzicht, Organisaties, Capaciteit, Routering, Verrekening, Veiligheid and Over dit netwerk. The configured backend can additionally expose Computemarkt and Audit & privacy with the same navigation and identity. The overview discovers those capabilities through `/api/config` and reads their separate recorded summaries. [Discovery and interpretation contract](../contracts/portal.md)
 
-![Overview, synthetic fixture](evidence/portal/desktop-overzicht.png)
+The screenshots and measured UI checks below record the earlier seven-page presentation; new qualification records identify the revision they exercised.
+
+![Earlier overview, synthetic fixture](evidence/portal/desktop-overzicht.png)
 
 ## Start
 
@@ -34,9 +36,17 @@ python3 submissions/fairshare/dashboard/server.py --host 127.0.0.1 --port 8033 -
 
 Without these options the portal says "niet ingeladen" in the matching sections. It never substitutes other data.
 
-## What is inherited and unchanged
+## Backend profiles and current presentation
 
-The portal is a presentation layer stacked on Agent 3's dashboard (`hackathon/dashboard` at `0e766d3`, merged into this branch as its stack base). These parts are inherited and behave as before:
+Use the root [profile commands](../../../README.md#additional-demo-profiles) to start the real mock market or audit demonstration and its portal. The standalone fixture command above does not create either ledger. The main navigation adds only capabilities actually mounted by the server; Overview, Verrekening and Veiligheid use their recorded data rather than inferring it from gateway token/cost fields.
+
+Market figures are internal credits, and audit figures are approved aggregates/proof metadata. Their fixed observation times do not become current when runtime polling refreshes. An unavailable source has an explicit status; missing balances, proofs and usage remain unknown. The audit demo labels its injected retention clock and the managed vault scope.
+
+The capacity view separates outstanding reservations, the borrowed part of those reservations, and completed work in the accounting window. The network view labels chosen routes rather than implying completed execution. Aggregate runtime provenance is neutral; individual attempts distinguish mock execution, live configuration and completed provider-reported results. Source age also updates the status cards and evidence ladder.
+
+## Preserved gateway behaviour
+
+The portal originated as a presentation layer on Agent 3's dashboard (`0e766d3`). The following gateway and evidence boundaries remain in place:
 
 - The loopback server forwards only `GET /demo/v1/snapshot` of the configured origin, without redirects, credentials or environment proxy, with a three-second inactivity timeout. It validates against the frozen schema, fails closed on unknown schema keywords, and rejects additional fields, runtime fixtures, duplicate JSON keys, malformed UTC timestamps, invalid Unicode and integers outside the browser's safe range. The Host header must be the local origin. Non-GET methods return 405.
 - No silent fallback. A failed refresh keeps the last snapshot and labels it stale; a first-load failure shows "Onbekend", never zeros or fixture data.
@@ -45,7 +55,7 @@ The portal is a presentation layer stacked on Agent 3's dashboard (`hackathon/da
 - The optional `--evaluation-dir` adapter (`evaluation_view.py`) and `GET /api/evaluation` are Agent 3's, unchanged.
 - The response headers, including `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'`, are unchanged. The portal has no inline script or style, loads nothing from another origin and ships no font or image files apart from its own SVG favicon.
 
-Changes to `server.py` in this layer: a fixed allow-list of seven page paths that all return the same static shell, a fixed allow-list of six assets (`app.js`, `lib.js`, `network.js`, `views.js`, `style.css`, `favicon.svg`), and the optional security-evidence source described below. Any other path is still 404.
+`server.py` serves the seven gateway page paths from the static shell and a fixed asset allow-list. Configured market/audit views and their summary APIs are separate, validated read-only routes. `/api/config` advertises their availability, profile and recorded observation time. Unknown routes and unconfigured module routes remain 404.
 
 ## Design
 
@@ -106,7 +116,7 @@ Four organisation blocks sit inside a federation zone, each with its own gateway
 - Disclosure chevrons, selection and hover use 180 ms transitions.
 - `prefers-reduced-motion: reduce` turns all of this off, including when the preference changes during use.
 
-## Security evidence source (new)
+## Security evidence source
 
 `security_view.py` reads a local copy of Agent 6's `evidence/post_quantum` directory, named by the operator with `--security-evidence-dir`, and serves an allow-listed summary on `GET /api/security`.
 
@@ -117,7 +127,7 @@ Four organisation blocks sit inside a federation zone, each with its own gateway
 
 Matching hashes show that the files belong to the manifest. They do not authenticate the manifest, replay the tests, or say anything about a running gateway, GreenPT or production cryptography. The page states this, keeps "Geen quantumveilige status toegekend" visible in every state, and renders the secure mock gateway’s receipt and checkpoint summary in a separate runtime card when the snapshot supplies it.
 
-## Before / after
+## Historical before / after
 
 | | Before | After |
 | --- | --- | --- |
