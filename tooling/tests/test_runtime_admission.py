@@ -398,16 +398,27 @@ def test_peer_timeout_blocks_new_logical_attempt(cluster, monkeypatch):
     assert row["state"] == "unknown" and row["reserved_work_units"] is None
 
 
-def test_greenpt_gateway_end_to_end_with_transport_double(world, tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "model_id,input_price,output_price,cost",
+    [("gemma4", 0.50, 1.50, "0.000014"), ("glm-5.3-flash", 0.11, 0.44, "0.00000352")],
+)
+def test_greenpt_gateway_end_to_end_with_transport_double(
+    world, tmp_path, monkeypatch, model_id, input_price, output_price, cost
+):
     import yaml
 
     from inferentienet import gateway
 
-    transport = Transport()
-    live = backend(transport)
+    transport = Transport(model=model_id, price=input_price)
+    live = backend(
+        transport, model_id=model_id, input_eur_per_million=input_price, output_eur_per_million=output_price
+    )
     monkeypatch.setattr(gateway, "live_backend", lambda cfg, budget, org: live)
     root = Path(__file__).resolve().parents[2]
     cfg = yaml.safe_load((root / "data/providers.yaml").read_text())
+    cfg.update(
+        model_id=model_id, input_eur_per_million=str(input_price), output_eur_per_million=str(output_price)
+    )
     cfg["account_budget_eur"] = "0.14"
     cfg["verified_commercial_properties"] = ["eu_jurisdiction", "zdr"]
     cfg["commercial_assurance_reference"] = "synthetic-policy-fixture"
@@ -435,21 +446,27 @@ def test_greenpt_gateway_end_to_end_with_transport_double(world, tmp_path, monke
             "X-Demo-Profile": "greenpt-public",
             "X-Data-Class": "vertrouwelijk",
         }
-        body = {"model": "gemma4", "messages": request().messages, "max_tokens": 64}
+        body = {"model": model_id, "messages": request().messages, "max_tokens": 64}
         assert request_json(url + "/v1/chat/completions", body, headers)[0] == 403
         assert len(transport.calls) == 2  # discovery/pricing only
         headers.update(
             {"X-Data-Class": "openbaar", "X-Request-Id": str(uuid.uuid4()), "X-Attempt-Id": str(uuid.uuid4())}
         )
+        other_model = "gemma4" if model_id != "gemma4" else "glm-5.3-flash"
+        assert request_json(url + "/v1/chat/completions", {**body, "model": other_model}, headers)[0] == 400
+        assert len(transport.calls) == 2
+        headers.update({"X-Request-Id": str(uuid.uuid4()), "X-Attempt-Id": str(uuid.uuid4())})
         status, response, _ = request_json(url + "/v1/chat/completions", body, headers)
         assert status == 200 and response["simulated"] is False
+        assert response["model"] == model_id
         assert response["usage"]["usage_source"] == "provider_reported"
         assert request_json(url + "/v1/chat/completions", body, headers)[1] == response
         assert sum(p is not None for _, p in transport.calls) == 1
-        assert gw.runtime.cloud.remaining() == gw.runtime.cloud.budget - Decimal("0.000014")
+        assert gw.runtime.cloud.remaining() == gw.runtime.cloud.budget - Decimal(cost)
         _, snapshot, _ = request_json(url + "/demo/v1/snapshot")
         schema = json.loads((root / "submissions/fairshare/contracts/snapshot.schema.json").read_text())
         Draft202012Validator(schema, format_checker=FormatChecker()).validate(snapshot)
+        assert next(p for p in snapshot["providers"] if p["id"] == "greenpt-eu")["model_id"] == model_id
         row = next(r for r in snapshot["requests"] if r["attempt_id"] == headers["X-Attempt-Id"])
         assert row["execution_mode"] == "live" and row["usage"]["cost_eur"] is None
         assert "synthetic answer" not in json.dumps(snapshot)

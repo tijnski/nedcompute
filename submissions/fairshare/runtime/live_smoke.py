@@ -15,7 +15,7 @@ from pathlib import Path
 from inferentienet.gateway import Gateway, enable_runtime, make_server
 from inferentienet.httpjson import request_json
 from inferentienet.model import load_world
-from inferentienet.providers.backends import DEMO_MESSAGES, EU_BASE, PINNED_MODEL
+from inferentienet.providers.backends import DEMO_MESSAGES, EU_BASE
 from inferentienet.providers.config import ORGS
 from inferentienet.runtime_admission import utc
 
@@ -31,6 +31,7 @@ def main():
         [gateway], execution_mode="live", provider_config=args.provider_config
     )
     runtime = gateway.runtime
+    model_id = runtime.live.model_id
     server = make_server(gateway, port=0)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -40,7 +41,7 @@ def main():
         try:
             request_json(
                 url,
-                {"model": PINNED_MODEL, "messages": DEMO_MESSAGES, "max_tokens": 64},
+                {"model": model_id, "messages": DEMO_MESSAGES, "max_tokens": 64},
                 {
                     "Authorization": "Bearer " + runtime.client[args.org],
                     "X-Data-Class": "openbaar",
@@ -68,7 +69,7 @@ def main():
                 origin_org=args.org,
                 provider_id=result.provider_id,
                 base_url=EU_BASE,
-                configured_model_id=PINNED_MODEL,
+                configured_model_id=model_id,
                 returned_model_id=result.model_id
                 if result.state == "completed"
                 else None,

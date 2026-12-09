@@ -1,11 +1,11 @@
 # Operator ceilings; the regional pricing endpoint must confirm them at live startup.
 # Default mock only; a nonzero allocation requires explicit server configuration.
-version: greenpt-eu-ceilings-2026-12-09
+version: greenpt-eu-glm-5.3-flash-ceilings-2026-12-09
 provider_id: greenpt-eu
 base_url: https://api.eu.greenpt.ai/v1
-model_id: gemma4
-input_eur_per_million: '0.50'
-output_eur_per_million: '1.50'
+model_id: glm-5.3-flash
+input_eur_per_million: '0.11'
+output_eur_per_million: '0.44'
 verified_commercial_properties: []
 commercial_assurance_reference: ''
 account_budget_eur: '0'

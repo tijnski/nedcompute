@@ -7,12 +7,14 @@ import pytest
 import yaml
 
 from inferentienet.providers import BackendRequest, GreenPTBackend, MockBackend
-from inferentienet.providers.backends import DEMO_MESSAGES, EU_BASE, PINNED_MODEL
+from inferentienet.providers.backends import DEMO_MESSAGES, EU_BASE, GLM_FLASH_MODEL
 from inferentienet.providers.config import claim_allocation, load_config
+
+GEMMA_MODEL = "gemma4"
 
 
 class Transport:
-    def __init__(self, status=200, usage=True, model=PINNED_MODEL, error=None, price=0.5):
+    def __init__(self, status=200, usage=True, model=GEMMA_MODEL, error=None, price=0.5):
         self.status, self.usage, self.model, self.error, self.price = status, usage, model, error, price
         self.calls = []
 
@@ -21,20 +23,21 @@ class Transport:
         self.calls.append((url, payload))
         if url.endswith("/models"):
             return 200, {"data": [{"id": self.model}]}
-        if url.endswith("/pricing/gemma4"):
+        if url == EU_BASE + "/pricing/" + self.model:
+            flash = self.model == GLM_FLASH_MODEL
             return 200, {
-                "id": PINNED_MODEL,
+                "id": self.model,
                 "type": "LLM",
-                "contextWindowTokens": 256000,
-                "maxOutputTokens": 32000,
-                "pricing": {"promptToken": self.price, "completionToken": 1.5},
+                "contextWindowTokens": 1_000_000 if flash else 256000,
+                "maxOutputTokens": None if flash else 32000,
+                "pricing": {"promptToken": self.price, "completionToken": 0.44 if flash else 1.5},
             }
         assert url == EU_BASE + "/chat/completions"
         if self.error:
             raise self.error
         return self.status, {
             "id": "test-provider-id",
-            "model": PINNED_MODEL,
+            "model": self.model,
             "choices": [{"message": {"content": "synthetic answer"}}],
             **({"usage": {"prompt_tokens": 16, "completion_tokens": 4}} if self.usage else {}),
         }
@@ -43,7 +46,7 @@ class Transport:
 def backend(transport, **overrides):
     cfg = dict(
         key="test-key-not-real",
-        model_id=PINNED_MODEL,
+        model_id=GEMMA_MODEL,
         input_eur_per_million="0.5",
         output_eur_per_million="1.5",
         tariff_version="test-tariff",
@@ -55,7 +58,7 @@ def backend(transport, **overrides):
 
 def request(aid="a", messages=None):
     return BackendRequest(
-        "r", aid, "gemeenten", "greenpt-eu", PINNED_MODEL, DEMO_MESSAGES if messages is None else messages, 64
+        "r", aid, "gemeenten", "greenpt-eu", GEMMA_MODEL, DEMO_MESSAGES if messages is None else messages, 64
     )
 
 
@@ -178,7 +181,7 @@ def test_greenpt_dispatch_hold_survives_reopen_and_allocation_change(tmp_path):
     reopened.activate(org, "replacement", lambda: None)
     replacement.live_journal = reopened, org, "replacement"
     assert replacement.generate(request(aid="another"), 10).reason_code == "provider_unavailable"
-    fresh = BackendRequest("fresh", "unique", org, "greenpt-eu", PINNED_MODEL, DEMO_MESSAGES, 64)
+    fresh = BackendRequest("fresh", "unique", org, "greenpt-eu", GEMMA_MODEL, DEMO_MESSAGES, 64)
     assert replacement.generate(fresh, 10).http_status == 402
     assert reopened.pending(org) == []
 
@@ -202,3 +205,27 @@ def test_greenpt_assurance_uses_upstream_class_policy():
     )
     with pytest.raises(ValueError, match="verified GreenPT commercial assurances"):
         require_commercial_assurance({}, classes["openbaar"])
+
+
+def test_glm_flash_uses_eu_quote_and_its_own_context_ceiling():
+    transport = Transport(model=GLM_FLASH_MODEL, price=0.11)
+    provider = backend(
+        transport, model_id=GLM_FLASH_MODEL, input_eur_per_million="0.11", output_eur_per_million="0.44"
+    )
+    query = BackendRequest("r", "flash", "gemeenten", "greenpt-eu", GLM_FLASH_MODEL, DEMO_MESSAGES, 64)
+    assert provider.reserve_cost(query) == Decimal("0.11002816")
+    result = provider.generate(query, 1)
+    assert result.state == "completed" and result.model_id == GLM_FLASH_MODEL
+    assert provider.reconcile_cost(query, result) == Decimal("0.00000352")
+    assert transport.calls[-1] == (
+        EU_BASE + "/chat/completions",
+        {
+            "model": GLM_FLASH_MODEL,
+            "messages": DEMO_MESSAGES,
+            "max_tokens": 64,
+            "stream": False,
+            "reasoning_effort": "none",
+        },
+    )
+    assert provider.generate(request(), 1).reason_code == "policy_denied"
+    assert sum(payload is not None for _, payload in transport.calls) == 1

@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 
 from ..router import Request, RoutingError, SiteSnapshot, hard_exclusions, route
 from ..runtime_admission import CLASSES, TIERS, ReceiverRuntime, utc
-from .backends import DEMO_MESSAGES, PINNED_MODEL, BackendRequest, MockBackend
+from .backends import DEMO_MESSAGES, SUPPORTED_GREENPT_MODELS, BackendRequest, MockBackend
 from .config import ORGS
 
 
@@ -74,6 +74,10 @@ def credentials(environ=os.environ):
     if any(not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", v) for v in values) or len(set(values)) != len(values):
         raise ValueError("configure distinct server/client demo tokens (32-128 ASCII characters)")
     return client, peer, critical
+
+
+def is_greenpt_request(body, headers):
+    return headers.get("X-Demo-Profile") == "greenpt-public" or body.get("model") in SUPPORTED_GREENPT_MODELS
 
 
 class StrictGateway:
@@ -460,7 +464,7 @@ class StrictGateway:
         status, payload, _ = response
         payload.setdefault("request_id", reqid)
         payload.setdefault("attempt_id", aid)
-        cloud = headers.get("X-Demo-Profile") == "greenpt-public" or body.get("model") == PINNED_MODEL
+        cloud = is_greenpt_request(body, headers)
         with self.gw.lock:
             self.outgoing[aid] = (reqid, critical, response)
             route_record = self.gw.decisions.get(reqid) or {}
@@ -482,7 +486,8 @@ class StrictGateway:
                 data_class=dc,
                 tier=tier,
                 model_profile=task,
-                model_id=route_record.get("model") or (PINNED_MODEL if cloud else None),
+                model_id=route_record.get("model")
+                or (body["model"] if cloud and body.get("model") in SUPPORTED_GREENPT_MODELS else None),
                 input_tokens_estimate=est,
                 max_output_tokens=output,
                 reserved_work_units=None,
@@ -518,20 +523,25 @@ class StrictGateway:
     def dispatch(self, parsed, body, headers):
         dc, tier, task, messages, est, output, deadline, reqid, aid = parsed
         org = self.gw.org
-        if headers.get("X-Demo-Profile") == "greenpt-public" or body.get("model") == PINNED_MODEL:
+        if is_greenpt_request(body, headers):
             if dc != "openbaar" or tier == "kritiek" or messages != DEMO_MESSAGES or task != "chat":
                 return error(403, "policy_denied")
-            if headers.get("X-Demo-Profile") != "greenpt-public" or body.get("model") != PINNED_MODEL:
+            if (
+                headers.get("X-Demo-Profile") != "greenpt-public"
+                or body.get("model") not in SUPPORTED_GREENPT_MODELS
+            ):
                 return error(400, "invalid_request")
             if self.cloud is None:
                 return error(503, "provider_unavailable")
+            if body["model"] != self.live.model_id:
+                return error(400, "invalid_request")
             # Conservative reference-work estimate using the starter's medium model; not GPU telemetry.
             model = self.gw.world.network.default_model("middel")
             return self.receive(
                 parsed,
                 org,
                 "greenpt-eu",
-                PINNED_MODEL,
+                self.live.model_id,
                 self.cloud,
                 self.live,
                 model.ref_gpu_seconds(est, output),
@@ -574,7 +584,8 @@ class StrictGateway:
                 return error(503, "provider_unavailable")
             # The receiver owns the admission. No blind retry on HTTP 503 or disconnect.
             status, resp, out = self.peer_chat(
-                site.owner, url,
+                site.owner,
+                url,
                 {"model": decision.model, "messages": messages, "max_tokens": output},
                 {
                     "X-Origin-Org": org,
@@ -610,7 +621,7 @@ class StrictGateway:
         now = utc()
         orgs = []
         cloud_budget, cloud_count, cloud_running = Decimal(0), 0, 0
-        configured_cloud = False
+        cloud_model = None
         degraded_cloud = False
         for org, obj in self.gw.world.network.organisations.items():
             site_ids = [
@@ -665,7 +676,7 @@ class StrictGateway:
                     )
                 )
             if gw and gw.cloud:
-                configured_cloud = True
+                cloud_model = gw.live.model_id
                 r, d, _, c, budget = gw.cloud.metadata()
                 rows.extend(r)
                 decisions.extend(d)
@@ -679,10 +690,10 @@ class StrictGateway:
                 owner_org=None,
                 kind="commercial",
                 region="EU",
-                status="degraded" if degraded_cloud else "ready" if configured_cloud else "unconfigured",
-                observed_at=now if configured_cloud else None,
+                status="degraded" if degraded_cloud else "ready" if cloud_model else "unconfigured",
+                observed_at=now if cloud_model else None,
                 execution_mode="live",
-                model_id=PINNED_MODEL if configured_cloud else None,
+                model_id=cloud_model,
                 capacity=dict(
                     limit_work_units=None,
                     outstanding_work_units=None,
@@ -690,10 +701,10 @@ class StrictGateway:
                     measurement_source=None,
                     physical_gpu_count=None,
                 ),
-                queued_requests=cloud_count if configured_cloud else None,
-                in_flight_requests=cloud_running if configured_cloud else None,
+                queued_requests=cloud_count if cloud_model else None,
+                in_flight_requests=cloud_running if cloud_model else None,
                 budget_remaining_eur=float(cloud_budget)
-                if configured_cloud and len(groups) == len(ORGS)
+                if cloud_model and len(groups) == len(ORGS)
                 else None,
             )
         )
@@ -721,7 +732,7 @@ class StrictGateway:
                     message="Unknown or inconsistent live usage; reservations remain protected.",
                 )
             )
-        if not configured_cloud:
+        if not cloud_model:
             errors.append(
                 dict(
                     provider_id="greenpt-eu", code="not_configured", message="live connectivity not verified"

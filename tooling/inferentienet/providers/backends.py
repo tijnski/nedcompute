@@ -11,7 +11,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 EU_BASE = "https://api.eu.greenpt.ai/v1"
-PINNED_MODEL = "gemma4"
+GLM_FLASH_MODEL = "glm-5.3-flash"
+CONTEXT_CEILINGS = {"gemma4": 262_144, GLM_FLASH_MODEL: 1_000_000}
+SUPPORTED_GREENPT_MODELS = tuple(CONTEXT_CEILINGS)
 # Fixed synthetic text, not an assertion made by an untrusted client.
 DEMO_MESSAGES = [{"role": "user", "content": "Noem twee fictieve voordelen van gedeelde rekencapaciteit."}]
 
@@ -107,12 +109,13 @@ class GreenPTBackend:
         transport=_transport,
         timeout_s=10.0,
     ):
-        if base_url != EU_BASE or model_id != PINNED_MODEL or not key or not tariff_version:
+        if base_url != EU_BASE or model_id not in SUPPORTED_GREENPT_MODELS or not key or not tariff_version:
             raise ValueError("missing key, tariff or invalid EU/model configuration")
         if not 0 < timeout_s <= 60:
             raise ValueError("invalid timeout")
         self._key = key
         self.model_id = model_id
+        self.context_ceiling = CONTEXT_CEILINGS[model_id]
         self.tariff_version = tariff_version
         self.input_rate = Decimal(str(input_eur_per_million))
         self.output_rate = Decimal(str(output_eur_per_million))
@@ -135,18 +138,25 @@ class GreenPTBackend:
             out = Decimal(str(quote["pricing"]["completionToken"]))
             if not (0 < inp <= self.input_rate and 0 < out <= self.output_rate):
                 raise ValueError("price above configured ceiling")
-            if not 0 < quote["contextWindowTokens"] <= 262144 or quote["maxOutputTokens"] < 256:
-                raise ValueError("unexpected model limits")
+            context, output_limit = quote["contextWindowTokens"], quote["maxOutputTokens"]
+            if type(context) is not int or not 0 < context <= self.context_ceiling:
+                raise ValueError("unexpected context limit")
+            # GreenPT's GLM Flash quote currently leaves the provider output
+            # limit unspecified. The gateway still enforces its own token cap.
+            if not (model_id == GLM_FLASH_MODEL and output_limit is None):
+                if type(output_limit) is not int or output_limit < 256:
+                    raise ValueError("unexpected output limit")
         except Exception:
             raise ValueError("GreenPT EU pricing unavailable or exceeds configured ceilings") from None
 
     def reserve_cost(self, request):
-        # Upper bound using the full documented gemma4 context (256 Ki tokens),
-        # not a heuristic token estimate. The demo input is a single fixed fixture.
+        # Reserve at the configured model’s full approved context ceiling.
+        # The demo input is a single fixed fixture.
         if request.messages != DEMO_MESSAGES or not 1 <= request.max_output_tokens <= 256:
             raise ValueError("only bounded synthetic GreenPT demo fixture is permitted")
         return (
-            Decimal(262144) * self.input_rate + Decimal(request.max_output_tokens) * self.output_rate
+            Decimal(self.context_ceiling) * self.input_rate
+            + Decimal(request.max_output_tokens) * self.output_rate
         ) / Decimal(1_000_000)
 
     def reconcile_cost(self, request, result):
@@ -154,7 +164,7 @@ class GreenPTBackend:
         if result.usage_source != "provider_reported":
             return self.reserve_cost(request)
         a, b = result.input_tokens_actual, result.output_tokens_actual
-        if not (0 <= a <= 262144 and 0 <= b <= request.max_output_tokens):
+        if not (0 <= a <= self.context_ceiling and 0 <= b <= request.max_output_tokens):
             return None
         return (Decimal(a) * self.input_rate + Decimal(b) * self.output_rate) / Decimal(1_000_000)
 
@@ -172,8 +182,13 @@ class GreenPTBackend:
             journal.start(org, allocation, request, reserved)
         except (ValueError, sqlite3.Error):
             return BackendResult(
-                request.request_id, request.attempt_id, request.provider_id, self.model_id,
-                "live", "failed", "provider_unavailable",
+                request.request_id,
+                request.attempt_id,
+                request.provider_id,
+                self.model_id,
+                "live",
+                "failed",
+                "provider_unavailable",
             )
         result = self._generate(request, timeout_s)
         charge = None
@@ -213,24 +228,22 @@ class GreenPTBackend:
         except ValueError:
             return result("failed", "policy_denied")
         try:
-            status, body = self._transport(
-                EU_BASE + "/chat/completions",
-                self._key,
-                {
-                    "model": self.model_id,
-                    "messages": request.messages,
-                    "max_tokens": request.max_output_tokens,
-                    "stream": False,
-                },
-                timeout_s,
-            )
+            payload = {
+                "model": self.model_id,
+                "messages": request.messages,
+                "max_tokens": request.max_output_tokens,
+                "stream": False,
+            }
+            if self.model_id == GLM_FLASH_MODEL:
+                payload["reasoning_effort"] = "none"
+            status, body = self._transport(EU_BASE + "/chat/completions", self._key, payload, timeout_s)
             # 5xx, rate limits and unrecognised responses are ambiguous; never retry.
             if status in (400, 401, 402, 403, 404, 422):
                 return result("failed", "provider_error")
             if status != 200 or body.get("model") != self.model_id:
                 return result("unknown", "outcome_unknown")
             content = body["choices"][0]["message"]["content"]
-            if not isinstance(content, str):
+            if not isinstance(content, str) or not content.strip():
                 return result("unknown", "outcome_unknown")
             usage = body.get("usage") or {}
             a, b = usage.get("prompt_tokens"), usage.get("completion_tokens")
