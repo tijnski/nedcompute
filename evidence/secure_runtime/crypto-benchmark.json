@@ -1,0 +1,69 @@
+{
+  "backend_openssl": "OpenSSL 4.0.3 29 Sep 2026",
+  "cryptography": "50.0.2",
+  "iterations_per_operation": 500,
+  "limitations": [
+    "Local single-process microbenchmark; not a network or gateway throughput estimate.",
+    "Hybrid envelope timings include serialization and validation but not SQLite or TLS.",
+    "Seed sizes and expanded ML-DSA-65 private key size are specified, not serialized or logged."
+  ],
+  "machine": "arm64",
+  "message_bytes": 886,
+  "operations": {
+    "ed25519_keygen": {
+      "median_us": 23.875,
+      "p95_us": 24.166
+    },
+    "ed25519_sign": {
+      "median_us": 25.083,
+      "p95_us": 25.5
+    },
+    "ed25519_verify": {
+      "median_us": 70.917,
+      "p95_us": 75.625
+    },
+    "hybrid_envelope_sign": {
+      "median_us": 453.687,
+      "p95_us": 1175.0
+    },
+    "hybrid_envelope_verify": {
+      "median_us": 208.166,
+      "p95_us": 212.416
+    },
+    "hybrid_keygen": {
+      "median_us": 123.355,
+      "p95_us": 128.667
+    },
+    "mldsa65_keygen": {
+      "median_us": 97.458,
+      "p95_us": 138.625
+    },
+    "mldsa65_sign": {
+      "median_us": 389.437,
+      "p95_us": 1329.959
+    },
+    "mldsa65_verify": {
+      "median_us": 86.25,
+      "p95_us": 89.709
+    }
+  },
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "python": "3.15.3",
+  "sizes_bytes": {
+    "additional_json_bytes": 4425,
+    "counterfactual_without_pq_signature_not_valid": 973,
+    "ed25519_private_seed": 32,
+    "ed25519_public_key": 32,
+    "ed25519_signature": 64,
+    "hybrid_json_envelope": 5398,
+    "hybrid_public_keys_total": 1984,
+    "hybrid_raw_signatures": 3373,
+    "mldsa65_expanded_private_key_fips204": 4032,
+    "mldsa65_private_seed": 32,
+    "mldsa65_public_key": 1952,
+    "mldsa65_signature": 3309
+  },
+  "status": "measured_local_synthetic",
+  "utc": "2026-12-09T10:43:29.182638+00:00",
+  "warmup_iterations": 10
+}

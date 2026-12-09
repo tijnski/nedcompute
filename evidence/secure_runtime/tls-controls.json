@@ -1,0 +1,50 @@
+{
+  "authentication": "classical ECDSA P-256 server certificate pinned to local demo trust; no PQ TLS auth",
+  "classical_client_rejected_by_hybrid_server": {
+    "certificate_verified": false,
+    "elapsed_ms_including_process": 7.234,
+    "exit_code": 1,
+    "handshake_bytes_read": 7,
+    "handshake_bytes_written": 253,
+    "handshake_completed": false,
+    "handshake_failure_alert": true,
+    "negotiated_group": null,
+    "tls_1_3": false
+  },
+  "classical_control": {
+    "certificate_verified": true,
+    "elapsed_ms_including_process": 7.602,
+    "exit_code": 0,
+    "handshake_bytes_read": 747,
+    "handshake_bytes_written": 333,
+    "handshake_completed": true,
+    "handshake_failure_alert": false,
+    "negotiated_group": "X25519",
+    "tls_1_3": true
+  },
+  "extra_handshake_bytes": 2271,
+  "hybrid": {
+    "certificate_verified": true,
+    "elapsed_ms_including_process": 8.939,
+    "exit_code": 0,
+    "handshake_bytes_read": 1834,
+    "handshake_bytes_written": 1517,
+    "handshake_completed": true,
+    "handshake_failure_alert": false,
+    "negotiated_group": "X25519MLKEM768",
+    "tls_1_3": true
+  },
+  "hybrid_client_rejected_by_classical_server": {
+    "certificate_verified": false,
+    "elapsed_ms_including_process": 7.098,
+    "exit_code": 1,
+    "handshake_bytes_read": 7,
+    "handshake_bytes_written": 1437,
+    "handshake_completed": false,
+    "handshake_failure_alert": true,
+    "negotiated_group": null,
+    "tls_1_3": false
+  },
+  "openssl": "OpenSSL 4.1.0 23 Oct 2026 (Library: OpenSSL 4.1.0 23 Oct 2026)",
+  "status": "verified_loopback"
+}

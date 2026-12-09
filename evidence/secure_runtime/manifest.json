@@ -1,0 +1,44 @@
+{
+  "tested_source_commit": "9f6dd8ac8ac4d9382a8f206e7e2034d383d13340",
+  "integration_base": "cda9cf126b589ec2828fe137c5ff5c97f5c3f3fc",
+  "utc_date": "2026-12-09",
+  "environment": {
+    "host": "macOS 26.6.2 arm64",
+    "python": "3.15.3",
+    "tls_openssl": "3.5.10",
+    "cli_openssl": "4.1.0",
+    "cryptography": "50.0.2",
+    "browser": "external Playwright/Chromium interpreter for the existing runtime dashboard test"
+  },
+  "commands": [
+    "python -m inferentienet.secure_runtime demo",
+    "python -m pytest submissions/fairshare/secure_runtime/tests -vv -rs",
+    "python -m pytest tooling/tests submissions/fairshare/trust/tests submissions/fairshare/secure_runtime/tests submissions/fairshare/performance/test_performance.py submissions/fairshare/red-team/tests -q -rs",
+    "python -m inferentienet.post_quantum.benchmark --iterations 500",
+    "python -m inferentienet.post_quantum.tls_demo",
+    "ruff check tooling",
+    "ruff check --config tooling/pyproject.toml submissions/fairshare/secure_runtime",
+    "gitleaks git --log-opts='origin/hackathon/integration..HEAD' --redact --no-banner .",
+    "python -m inferentienet.demand --check",
+    "python -m inferentienet.litellm_config --check"
+  ],
+  "results": {
+    "combined_tests_passed": 361,
+    "combined_subtests_passed": 4367,
+    "secure_tests_passed": 15,
+    "skipped": 0,
+    "ruff": "pass",
+    "gitleaks_branch_diff": "pass",
+    "generated_catalogue_checks": "pass",
+    "paid_provider_calls": 0
+  },
+  "sha256": {
+    "combined-tests.txt": "84d12d259f13da1eb771c322be2ba511201a4bb354629b962a55ce89f19b61c2",
+    "crypto-benchmark.json": "fdec0be61b4b5f129236be403ff8111f200fd00f61625feb264d49fb7a419f80",
+    "four-organization-demo.json": "325880d7362896233ca7931527e0c8da9b6eafc2f164b220e2611e6ba2e4c406",
+    "negative-tests.txt": "a75287bd9361666f1e1562cc88a7683abe9aa517483786b4384a8cefd6717856",
+    "persistent-cli.json": "f28400392d0b408ac857e83bbe3bd51a69a540daf4b58d6dfcf10a2e1f4da7a7",
+    "tls-controls.json": "324974f12fa045640708d5235c34f43a2957c90f9f0847c23fa62eb039bef236",
+    "unsupported-tls.txt": "40143fc8973698ce844d4e33a2f792d8487e68e02ae52575a68c2360a47c1bd5"
+  }
+}
