@@ -50,9 +50,36 @@ The parts are in one codebase and one portal, and they pass one gate. They are n
 
 1. Which blob design is wanted: the commitment-plus-sidecar design here, or ciphertext inside blocks. See `submissions/fairshare/zk-audit/BLOB_LEDGER.md`.
 2. #5 names four real public organisations as illustrative mock validators and replaces the sentence that the portal shows no real organisations. That is a presentation decision.
-3. Evidence and documents of #6 and #10 contain machine, instance and account identifiers, an SSH host alias and billing observations. See the release check below before the repository is made public.
-4. The hosted workflows do not run: the account's payment or spending limit stops them before the first step.
+3. Evidence and documents of #6 and #10 contain machine, instance and account identifiers, an SSH host alias and billing observations. See [Before publication](#before-publication).
+4. **Hosted CI does not start.** The account's payment or spending limit stops every hosted `validate` job before its first step; a re-run on 9 December at 21:14 CET ([run 48385948163](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48385948163)) was refused the same way. Only the account owner can lift that. A draft pull request for this branch starts `validate` by itself once it is lifted.
+5. **Self-hosted CI has not seen this branch.** The Google Cloud workflow runs only on a push to `hackathon/integration`, and nothing was pushed there. Its last run, on `b413677`, passed. Both workflow files now install the gateway's requirements, which the gate needs. The self-hosted job keeps its limit of 18 minutes because that bounds paid runner time; the gate itself now takes about eleven minutes on the integrator's machine against under six before, so the limit may be too tight for the combined version.
+
+## Before publication
+
+The history of this branch was scanned with Gitleaks (143 commits, no leaks found). That scan finds credentials, not private material. Before the repository is made public, the owner decides on the following; none of it was changed here.
+
+- **Publish the release branch only.** Three other branches hold internal review notes, an internal scoring rehearsal and third-party presentation references. Making the whole repository public publishes them too.
+- **Commit metadata.** Author e-mail addresses in the history include a personal domain. A fresh export of the release tree avoids publishing the history; rewriting it is the alternative.
+- **Identifiers and billing.** `evidence/dual-gpu-vllm/`, `submissions/fairshare/dual-gpu-vllm/workers.json` and `docs/integration/DUAL_GPU_VLLM.md` contain rented instance, machine and GPU identifiers and observations about an account balance. `docs/integration/PHYSICAL_COMPUTE.md` names an SSH host alias.
+- **Local paths.** `worklogs/portal-backend.md` and `worklogs/portal-tests.md` contain absolute home-directory paths.
+- **Organisation names.** See open point 2.
 
 ## Observed results
 
-RESULTS
+`tooling/scripts/qualify.sh` on `38257951ed12d2d911f8dace09833c444d4e3970`, from a clean detached checkout on the integrator's macOS machine (Python 3.15.2), finished on 9 December 2026 at 21:13 CET with exit status 0.
+
+| Stage | Observed |
+|---|---|
+| Static checks | Ruff on both source sets, `gofmt`, `go vet` and `go mod verify` passed |
+| History and dependencies | Gitleaks scanned 143 commits and found no leaks; pip-audit found no known vulnerabilities |
+| Python suite | 552 passed, none failed, none skipped |
+| Gateway suite | 14 passed, none skipped |
+| Trust suite | 22 passed |
+| Scenario replay | All comparison scores and evaluation artifacts reproduced byte for byte |
+| Browser checks | Contract, portal, security evidence, audit view, live view and evaluation view checks passed |
+| Audit demo | 7 certified blocks and 3 proofs verified |
+| Live selftest | An open and a sealed job each finished with a verified proof; the replica was held by 4 validators |
+
+The earlier head `9f0fe4b` passed the same gate with 546 Python tests. No Linux run of this branch exists; see open points 4 and 5.
+
+Observed by hand with `python -m inferentienet.netcompute --api`, outside the gate: a request through the OpenAI SDK and one through OpenCode 2.4.2, both against the local API, returned the mock answer. Each was registered and proven on the gateway's audit ledger within about 18 seconds, its credits were reserved in provider escrow, and its replica was held by 4 validators. A payout needs a cohort of five requests and was not observed. A live job completed next to it in the same portal. The answers are simulated: no model ran.
