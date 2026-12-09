@@ -18,6 +18,12 @@ def execute(network, gateway, audit, token, reservation, body):
     state = network.state()
     job = state["jobs"].get(reservation)
     require(job and job["state"] == "DISPATCHED" and job["org"] == gateway.gw.org, "dispatch_not_authorized")
+    # A gateway under the confidential-audit profile does not route its sealed classes
+    # through this per-job settlement path.
+    sink = gateway.registry.audit_sink
+    require(
+        sink is None or job["class"] not in sink.sealed_classes, "confidential_profile_requires_audit_path"
+    )
     world = gateway.gw.world
     check_dispatch(state, world, job, clock_ms())
     site = world.network.sites[job["site"]]

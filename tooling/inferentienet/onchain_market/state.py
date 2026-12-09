@@ -16,7 +16,10 @@ CHILD = {"org_admin": "department_admin", "department_admin": "team_manager", "t
 
 def initial_state(genesis):
     allocations = genesis["allocations"]
+    # Optional and absent in existing genesis documents, so their state roots are unchanged.
+    sealed = {"sealed_classes": sorted(genesis["sealed_classes"])} if "sealed_classes" in genesis else {}
     return {
+        **sealed,
         "issued": sum(allocations.values()),
         "period": genesis.get("period_ms", DEFAULT_PERIOD),
         "balances": {
@@ -210,6 +213,11 @@ def apply(state, world, chain, signed, now):
         govern(state, actor, args)
     elif kind == "bid":
         require(actor["role"] == "employee", "bid_forbidden")
+        # A class sealed to the confidential-audit profile never becomes a per-job transaction.
+        require(
+            type(args) is not dict or args.get("class") not in state.get("sealed_classes", ()),
+            "confidential_profile_requires_audit_path",
+        )
         demand = prepare_bid(state, world, actor, args, now)
         selection = pick(state, world, demand, now)
         if selection["state"] == "RESERVED":

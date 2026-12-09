@@ -8,6 +8,7 @@ import sqlite3
 import sys
 import time
 from contextlib import contextmanager, suppress
+from typing import NamedTuple
 
 from ..post_quantum import merkle
 from .protocol import (
@@ -27,6 +28,32 @@ from .state import apply, expire, initial_state
 
 QUORUM = 3
 BLOCK_LIMIT = 12
+AUDIT_VERSION = "onegov-audit/v1"
+
+
+class Rules(NamedTuple):
+    """One ledger profile: its header version and deterministic state machine."""
+
+    version: str
+    initial_state: object
+    apply: object
+    expire: object
+
+
+MARKET = Rules(VERSION, initial_state, apply, expire)
+
+
+def rules(genesis):
+    """Select the state machine by the genesis profile. The v1 market stays the default.
+
+    The confidential-audit profile has its own genesis, so its chain identifier,
+    transactions and votes can never be replayed on a market chain or vice versa.
+    """
+    if genesis.get("version") == AUDIT_VERSION:
+        from ..confidential_audit import ledger
+
+        return Rules(ledger.VERSION, ledger.initial_state, ledger.apply, ledger.expire)
+    return MARKET
 
 
 def clock_ms():
@@ -39,21 +66,21 @@ def verify_certificate(genesis, block, votes):
     require(QUORUM <= len(votes) <= len(roster) and votes.keys() <= roster.keys(), "invalid_quorum")
     chain = digest(genesis)
     header = block["header"]
-    require(header["chain"] == chain and header["version"] == VERSION, "wrong_chain")
+    require(header["chain"] == chain and header["version"] == rules(genesis).version, "wrong_chain")
     for node, signature in votes.items():
         verify(roster[node], "block-vote", chain, header, signature)
 
 
-def make_block(world, chain, state, transactions, head, now):
+def make_block(world, chain, state, transactions, head, now, machine=MARKET):
     height, parent, prior = head
     integer(now, prior + 1)
     require(type(transactions) is list and len(transactions) <= BLOCK_LIMIT, "block_limit")
-    expire(state, now)
+    machine.expire(state, now)
     for tx in transactions:
-        apply(state, world, chain, tx, now)
+        machine.apply(state, world, chain, tx, now)
     return {
         "header": {
-            "version": VERSION,
+            "version": machine.version,
             "chain": chain,
             "height": height + 1,
             "parent": parent,
@@ -69,12 +96,16 @@ def make_block(world, chain, state, transactions, head, now):
 def audit_chain(world, genesis, records, trusted_genesis):
     chain = digest(genesis)
     require(chain == trusted_genesis and genesis["world"] == world_commitment(world), "untrusted_genesis")
-    state = initial_state(genesis)
+    machine = rules(genesis)
+    state = machine.initial_state(genesis)
     head = (0, chain, genesis["time_ms"])
     for record in records:
         block = record["block"]
         require(
-            block == make_block(world, chain, state, block["transactions"], head, block["header"]["time_ms"]),
+            block
+            == make_block(
+                world, chain, state, block["transactions"], head, block["header"]["time_ms"], machine
+            ),
             "invalid_block_commitments",
         )
         verify_certificate(genesis, block, record["votes"])
@@ -87,6 +118,7 @@ class Validator:
     def __init__(self, path, world, genesis, identity, key):
         self.world, self.genesis, self.identity, self.key = world, genesis, identity, key
         self.chain = digest(genesis)
+        self.machine = rules(genesis)
         require(genesis.get("world") == world_commitment(world), "world_commitment_mismatch")
         require(
             len(genesis["validators"]) == 4 and len(set(genesis["validators"].values())) == 4,
@@ -109,7 +141,9 @@ class Validator:
             )
             self.db.execute("CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, data BLOB)")
             self.db.execute("INSERT OR IGNORE INTO metadata VALUES (1, ?)", (self.chain,))
-            self.db.execute("INSERT OR IGNORE INTO state VALUES (1, ?)", (canonical(initial_state(genesis)),))
+            self.db.execute(
+                "INSERT OR IGNORE INTO state VALUES (1, ?)", (canonical(self.machine.initial_state(genesis)),)
+            )
             require(
                 self.db.execute("SELECT genesis FROM metadata WHERE id=1").fetchone()[0] == self.chain,
                 "genesis_mismatch",
@@ -160,13 +194,19 @@ class Validator:
         return read_json(row[0]) if row else None
 
     def propose(self, transactions, now):
-        return make_block(self.world, self.chain, self.state(), transactions, self.head(), now)
+        return make_block(self.world, self.chain, self.state(), transactions, self.head(), now, self.machine)
 
     def validate(self, block):
         fields(block, "header transactions")
         state = self.state()
         expected = make_block(
-            self.world, self.chain, state, block["transactions"], self.head(), block["header"]["time_ms"]
+            self.world,
+            self.chain,
+            state,
+            block["transactions"],
+            self.head(),
+            block["header"]["time_ms"],
+            self.machine,
         )
         require(block == expected, "invalid_block_commitments")
         return state
@@ -353,7 +393,7 @@ class Network:
         height, block_hash, _ = self.call(node, "head")
         state = self.call(node, "state")
         if height == 0:
-            require(state == initial_state(self.genesis), "genesis_state_mismatch")
+            require(state == rules(self.genesis).initial_state(self.genesis), "genesis_state_mismatch")
         else:
             (record,) = self.call(node, "history", height - 1)
             block = record["block"]

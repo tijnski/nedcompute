@@ -177,16 +177,22 @@ class SecureGateway(StrictGateway):
 
     def dispatch(self, parsed, body, headers):
         classification, tier, task, _, _, _, _, job, attempt = parsed
+        sink = self.registry.audit_sink
         try:
+            # Content staging, if any, happens before and outside the registry transaction.
+            staged = sink.stage_request(self.gw.org, parsed) if sink is not None else None
             self.registry.start_outgoing(self.gw.org, job, attempt, self.key_id,
-                                         workload=(classification, tier, task))
+                                         workload=(classification, tier, task), audit=staged)
         except Rejected as exc:
             if str(exc) == "duplicate_job_or_attempt":
                 return error(409, "duplicate_attempt")
             return error(403, "security_rejected")
         response = super().dispatch(parsed, body, headers)
-        if response[1].get("state") == "rejected":
+        state = response[1].get("state")
+        if state == "rejected":
             self.registry.reject_outgoing(self.gw.org, attempt)
+        elif state in {"failed", "cancelled", "unknown"}:
+            self.registry.note_outcome(self.gw.org, attempt, state, response[1].get("routing"))
         return response
 
     def federation(self, body, headers):
@@ -242,7 +248,13 @@ class SecureGateway(StrictGateway):
             "invalid_receipt_packet",
         )
         payload = {**binding, "result_digest": digest(packet["data"], packet["salt"])}
-        return self.registry.accept_receipt(packet["wire"].encode("ascii"), payload, fingerprint, self.key_id)
+        sink = self.registry.audit_sink
+        # The result digest above binds this response to the executor's signature, so the
+        # usage counters taken from it here are the ones the receipt authenticates.
+        staged = sink.stage_result(binding, packet["data"]) if sink is not None else None
+        return self.registry.accept_receipt(
+            packet["wire"].encode("ascii"), payload, fingerprint, self.key_id, audit=staged
+        )
 
     def peer_ingress(self, path, origin, fingerprint, packet):
         org = self.gw.org

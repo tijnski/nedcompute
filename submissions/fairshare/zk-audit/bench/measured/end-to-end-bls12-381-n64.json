@@ -1,0 +1,84 @@
+{
+  "block_cadence": {
+    "idle": {
+      "blocks": 10,
+      "finality": {
+        "max_ms": 29.687,
+        "p50_ms": 23.58,
+        "p95_ms": 29.687,
+        "samples": 10
+      },
+      "mean_interval_ms": 500.78,
+      "target_interval_ms": 500.0
+    },
+    "while_proving": {
+      "blocks": 10,
+      "finality": {
+        "max_ms": 141.04,
+        "p50_ms": 20.606,
+        "p95_ms": 141.04,
+        "samples": 10
+      },
+      "mean_interval_ms": 498.67,
+      "target_interval_ms": 500.0
+    }
+  },
+  "circuit_id": "usage-batch-v1.bls12-381.groth16.n64.t64",
+  "concurrent_proofs_during_busy_phase": 7,
+  "constraints": 172653,
+  "environment": {
+    "cpus": 12,
+    "machine": "arm64",
+    "prover": {
+      "github.com/consensys/gnark": "v0.16.5",
+      "github.com/consensys/gnark-crypto": "v0.22.1-0.20261109214502-1b28c4e97311",
+      "go": "go1.26.8"
+    },
+    "python": "3.15.2",
+    "system": "Darwin 25.6.0"
+  },
+  "execution": "secure_loopback_mock",
+  "full_batch": {
+    "of_which_cryptographic_ms": {
+      "prover_self_verify": 1.052,
+      "solve_and_prove": 871.496,
+      "witness_preparation": 5.43
+    },
+    "records": 64,
+    "registration_ms_per_record": 4.77,
+    "registration_to_finalized_ms": 1358.9,
+    "stage_ms": {
+      "attest_on_ledger": 46.5,
+      "close_interval": 9.2,
+      "prove": 967.6,
+      "registration": 305.3,
+      "submit_and_finalize": 30.2
+    }
+  },
+  "gateway_request_latency": {
+    "with_audit_intake": {
+      "max_ms": 91.118,
+      "p50_ms": 24.392,
+      "p95_ms": 27.381,
+      "samples": 40
+    },
+    "with_audit_intake_while_proving": {
+      "max_ms": 146.226,
+      "p50_ms": 48.221,
+      "p95_ms": 61.226,
+      "samples": 40
+    },
+    "without_audit_intake": {
+      "max_ms": 47.41,
+      "p50_ms": 23.19,
+      "p95_ms": 27.546,
+      "samples": 40
+    }
+  },
+  "notes": [
+    "registration_to_finalized_ms starts after the last receipt of the batch was accepted and includes delivery, registration, closing, ledger attestation, proving and ledger admission.",
+    "prove stage includes Python witness assembly from the vault and native recomputation of the expected statement; of_which_cryptographic_ms is reported by the prover process.",
+    "One development setup; synthetic mock inference; single host; not a saturation benchmark."
+  ],
+  "proving_key_load_ms": 176.0
+}

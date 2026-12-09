@@ -32,7 +32,7 @@ OUTPUT = 256
 SYNTHETIC_MESSAGES = [{"role": "user", "content": MESSAGE}]
 
 
-def provision(world, allocations=None, receipt_keys=None, period_ms=DEFAULT_PERIOD):
+def provision(world, allocations=None, receipt_keys=None, period_ms=DEFAULT_PERIOD, sealed_classes=None):
     if allocations is None:
         allocations = DEFAULT_ALLOCATIONS
     require(
@@ -76,6 +76,8 @@ def provision(world, allocations=None, receipt_keys=None, period_ms=DEFAULT_PERI
         "validators": {name: key.public_key().public_bytes_raw().hex() for name, key in validators.items()},
         "actors": actors,
     }
+    if sealed_classes is not None:
+        genesis["sealed_classes"] = sorted(sealed_classes)
     return genesis, keys, validators
 
 
