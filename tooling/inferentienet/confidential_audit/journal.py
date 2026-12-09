@@ -32,6 +32,7 @@ import json
 import os
 import secrets
 import sqlite3
+import threading
 import time
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -39,7 +40,7 @@ from pathlib import Path
 from ..post_quantum.signing import HybridPublicKey, canonical, verify_signature
 from . import fieldhash as fh
 from . import records
-from .outbox import compact
+from .outbox import compact, content_manifest
 from .profile import (
     MAX_RETENTION_S,
     PROFILE,
@@ -97,6 +98,8 @@ class Registrar:
         authorize_adjustment=None,
     ):
         self.org, self.registry, self.world, self.vault = org, registry, world, vault
+        self.replica_lock = threading.RLock()
+        self.revoke_replica = None
         self.chain, self.curve, self.rows = chain, curve, rows
         self.field = fh.field(curve)
         self.domain = stream_domain(chain, org, curve)
@@ -299,16 +302,7 @@ class Registrar:
         content = json.loads(content) if content else None
         if content:
             purpose = content["purpose"]
-            manifest = hashlib.sha256(
-                compact(
-                    {
-                        "schema": "onegov-audit-content/v1",
-                        "purpose": purpose,
-                        "request_sha256": content["request_sha256"],
-                        "result_sha256": content.get("result_sha256"),
-                    }
-                ).encode()
-            ).digest()
+            manifest = content_manifest(purpose, content["request_sha256"], content.get("result_sha256"))
         return {
             "network": self.registry.network,
             "origin": self.org,
@@ -349,6 +343,8 @@ class Registrar:
         now = self.clock()
         if kind == "intent":
             deadline = body["at"] + self.retention_s
+            if body["content"] and "derived_record_deadline" in body["content"]:
+                deadline = min(deadline, body["content"]["derived_record_deadline"])
             with self.tx() as db:
                 if deadline <= now:
                     # The retention clock started at intent and has already run out. Nothing is
@@ -401,11 +397,6 @@ class Registrar:
                 wire, key_id, claim = self.verify_receipt(attempt, body)
                 receipt = {"wire": wire, "key_id": key_id, "claim": claim, "accepted_at": body["accepted_at"]}
                 outcome, extra = OUTCOME["completed"], {"receipt": receipt, "metering": body["metering"]}
-                if body["content"]:
-                    merged = compact({**json.loads(row[4] or "{}"), **body["content"]})
-                    row = (*row[:4], merged, *row[5:])
-                    with self.tx() as db:
-                        db.execute("UPDATE attempts SET content=? WHERE attempt=?", (merged, attempt))
             else:
                 require(
                     body["state"] in ("rejected", "failed", "cancelled", "unknown"), "unsupported_outcome"
@@ -414,6 +405,11 @@ class Registrar:
                     OUTCOME[body["state"]],
                     {"site": body.get("site"), "model": body.get("model")},
                 )
+            if body.get("content"):
+                merged = compact({**json.loads(row[4] or "{}"), **body["content"]})
+                row = (*row[:4], merged, *row[5:])
+                with self.tx() as db:
+                    db.execute("UPDATE attempts SET content=? WHERE attempt=?", (merged, attempt))
             # Everything that can refuse the event is checked before a sequence number exists,
             # so a refused event never pins the stream.
             records.validate(self.normalize(row, outcome, first=False, **extra))
@@ -765,6 +761,22 @@ class Registrar:
 
     # --- retention ---------------------------------------------------------------
     def erase(self, attempt):
+        # A concurrent publisher must finish before the replica key is revoked.
+        with self.replica_lock:
+            if self.revoke_replica:
+                # Every sequence position of the attempt: its own and those of its adjustments,
+                # which may sit in other intervals and so in other replicas.
+                with self.tx() as db:
+                    rows = db.execute("SELECT seq FROM journal WHERE attempt=?", (attempt,))
+                    positions = {row[0] for row in rows}
+                    row = db.execute("SELECT seq FROM attempts WHERE attempt=?", (attempt,)).fetchone()
+                if row and row[0] is not None:
+                    positions.add(row[0])
+                for position in sorted(positions):
+                    self.revoke_replica(position)
+            return self._erase(attempt)
+
+    def _erase(self, attempt):
         """Earlier erasure of one attempt: access is revoked at once, purge follows.
 
         The event keeps its place in the sequence. An attempt that was still in flight

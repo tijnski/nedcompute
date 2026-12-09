@@ -208,7 +208,7 @@ def portal_configuration(source, market=None, audit=None, *, live=False):
 
 
 def make_handler(source, endpoint, evaluation=None, security=None, *, market=None, audit=None, live=None,
-                 compute=None, compute_token=None):
+                 compute=None, compute_token=None, inference=None):
     import audit_view
     import live_view
     import market_view
@@ -392,6 +392,8 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                 self.send_bytes(200, live_pages[self.path], "text/html; charset=utf-8")
             elif live is not None and self.path.startswith(LIVE_API):
                 self.live_read(self.path[len(LIVE_API):])
+            elif inference is not None and inference.get(self, config):
+                return
             elif self.path == "/api/snapshot":
                 try:
                     snap = load_snapshot(source, endpoint)
@@ -414,8 +416,12 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
             self.json(405, {"error": "Dashboard is uitsluitend lezend"})
 
         def do_POST(self):
+            # Three writable routes, each only when its backend is mounted: the live job request,
+            # the content request of the inference-audit page and the local compute run.
             if live is not None and self.path == LIVE_SUBMIT:
                 self.live_submit()
+                return
+            if inference is not None and inference.post(self):
                 return
             if compute is None or self.path != "/demo/compute/v1":
                 self.read_only()

@@ -135,6 +135,7 @@ def install(
     orgs=None,
     content=None,
     retention_s=None,
+    sink_factory=AuditSink,
     **options,
 ):
     """Attach one audit pipeline per organisation to the runtime registry and the audit ledger."""
@@ -168,7 +169,7 @@ def install(
         intake = Intake(org=org, vault=vault, clock=clock, content=(content or {}).get(org))
         intakes.append(intake)
         result[org] = [vault, registrar, intake]
-    sink = AuditSink(state.registry, intakes)
+    sink = sink_factory(state.registry, intakes)
     for org, (vault, registrar, intake) in result.items():
         pipeline = Pipeline(
             org=org,
@@ -186,6 +187,9 @@ def install(
                 for key in ("max_unproven", "gate_ttl_s", "generation_limit_s", "cadence_s")
                 if key in options
             },
+            # A profile that installs its own sink publishes its own replicas, with what that
+            # sink retains. The pipeline then leaves the chain's blob transactions to it.
+            replicate=options.get("replicate", sink_factory is AuditSink),
         )
         intake.unavailable = pipeline.unavailable
         pipeline.refresh_gate()

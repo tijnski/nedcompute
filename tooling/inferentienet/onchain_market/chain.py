@@ -11,7 +11,6 @@ the expiry the transaction states. The block keeps the commitment for good.
 
 from __future__ import annotations
 
-import hashlib
 import multiprocessing as mp
 import resource
 import sqlite3
@@ -38,6 +37,7 @@ from .protocol import (
     verify_hybrid,
     world_commitment,
 )
+from .sidecars import Sidecars
 from .state import apply, expire, initial_state
 
 QUORUM = 3
@@ -75,7 +75,13 @@ def rules(genesis):
     if version == AUDIT_VERSION:
         from ..confidential_audit import ledger
 
-        return Rules(ledger.VERSION, ledger.initial_state, ledger.apply, ledger.expire, ledger.sidecars)
+        return Rules(
+            ledger.VERSION,
+            ledger.initial_state,
+            ledger.apply,
+            ledger.expire,
+            ledger.sidecars if "blob_ledger" in genesis else None,
+        )
     if version in (WORKER_VERSION, NODE_VERSION):
         return MARKET._replace(version=version)
     require(
@@ -154,13 +160,25 @@ def unsigned(tx):
 
 
 def verify_certificate(genesis, block, votes):
+    verify_header(
+        genesis["validators"],
+        digest(genesis),
+        rules(genesis).version,
+        block["header"],
+        votes,
+        pq=pq_roster(genesis),
+    )
+
+
+def verify_header(roster, chain, version, header, votes, *, pq=None):
+    """Check a 3-of-4 certificate over one header against a pinned roster.
+
+    ``pq`` is the ML-DSA-65 half of the roster of a chain with hybrid votes. Such a chain
+    accepts no classical vote, and a chain without it accepts no hybrid one.
+    """
     require(type(votes) is dict, "invalid_certificate")
-    roster = genesis["validators"]
     require(QUORUM <= len(votes) <= len(roster) and votes.keys() <= roster.keys(), "invalid_quorum")
-    chain = digest(genesis)
-    header = block["header"]
-    require(header["chain"] == chain and header["version"] == rules(genesis).version, "wrong_chain")
-    pq = pq_roster(genesis)
+    require(header["chain"] == chain and header["version"] == version, "wrong_chain")
     for node, signature in votes.items():
         if pq is None:
             verify(roster[node], "block-vote", chain, header, signature)
@@ -197,6 +215,7 @@ def audit_chain(world, genesis, records, trusted_genesis):
     machine = rules(genesis)
     state = machine.initial_state(genesis)
     head = (0, chain, genesis["time_ms"])
+    seen_sidecars = set()
     for record in records:
         block = record["block"]
         require(
@@ -207,6 +226,9 @@ def audit_chain(world, genesis, records, trusted_genesis):
             "invalid_block_commitments",
         )
         verify_certificate(genesis, block, record["votes"])
+        for blob in machine.sidecars(block) if machine.sidecars else ():
+            require(blob["digest"] not in seen_sidecars, "duplicate_sidecar")
+            seen_sidecars.add(blob["digest"])
         header = block["header"]
         head = (header["height"], digest(header), header["time_ms"])
     return head, state
@@ -216,7 +238,6 @@ class Validator:
     def __init__(self, path, world, genesis, identity, key, pq_key=None):
         self.world, self.genesis, self.identity, self.key = world, genesis, identity, key
         self.pq_key = pq_key
-        self.pruned_at = 0.0
         self.chain = digest(genesis)
         self.machine = rules(genesis)
         require(genesis.get("world") == world_commitment(world), "world_commitment_mismatch")
@@ -253,11 +274,6 @@ class Validator:
                 "CREATE TABLE IF NOT EXISTS locks (height INTEGER PRIMARY KEY, block BLOB, vote TEXT)"
             )
             self.db.execute("CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, data BLOB)")
-            # A sidecar row without data is one this validator knows of but does not hold.
-            self.db.execute(
-                "CREATE TABLE IF NOT EXISTS sidecars (digest TEXT PRIMARY KEY, data BLOB, "
-                "size INTEGER NOT NULL, expires_ms INTEGER NOT NULL, height INTEGER NOT NULL)"
-            )
             self.db.execute("INSERT OR IGNORE INTO metadata VALUES (1, ?)", (self.chain,))
             self.db.execute(
                 "INSERT OR IGNORE INTO state VALUES (1, ?)", (canonical(self.machine.initial_state(genesis)),)
@@ -266,6 +282,8 @@ class Validator:
                 self.db.execute("SELECT genesis FROM metadata WHERE id=1").fetchone()[0] == self.chain,
                 "genesis_mismatch",
             )
+        self.sidecars = Sidecars(self.db, self.transaction) if self.machine.sidecars else None
+        self.last_prune = 0.0
 
     @contextmanager
     def transaction(self):
@@ -295,13 +313,6 @@ class Validator:
                 "SELECT block, votes FROM blocks WHERE height>? ORDER BY height", (height,)
             )
         ]
-
-    def housekeeping(self):
-        """Run before every request: an expired sidecar is deleted by the validator's next
-        activity of any kind, at most once a second."""
-        if self.machine.sidecars is not None and time.monotonic() - self.pruned_at >= 1:
-            self.pruned_at = time.monotonic()
-            self.prune()
 
     def head(self):
         tip = self.db.execute("SELECT height, block FROM blocks ORDER BY height DESC LIMIT 1").fetchone()
@@ -340,71 +351,32 @@ class Validator:
             self.machine,
         )
         require(block == expected, "invalid_block_commitments")
+        if self.sidecars is not None:
+            self.sidecars.check_new(self.machine.sidecars(block))
         return state
 
-    def required_sidecars(self, block):
-        return self.machine.sidecars(block) if self.machine.sidecars else []
-
-    def prune(self):
-        """Delete every sidecar whose stated expiry has passed. Returns the number removed."""
-        if self.machine.sidecars is None:
-            return 0
-        with self.transaction():
-            removed = self.db.execute("DELETE FROM sidecars WHERE expires_ms<=?", (clock_ms(),)).rowcount
-        if removed:
-            # Deleted pages may still sit in the write-ahead log until it is folded back.
-            self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        return removed
+    def prune_sidecars(self):
+        if self.sidecars is not None and time.monotonic() - self.last_prune >= 0.5:
+            self.sidecars.prune(clock_ms())
+            self.last_prune = time.monotonic()
 
     def sidecar(self, digest):
-        """Return a held sidecar. Expiry is checked here even if no prune ran."""
-        self.prune()
-        row = self.db.execute(
-            "SELECT data FROM sidecars WHERE digest=? AND expires_ms>? AND data IS NOT NULL",
-            (digest if type(digest) is str else "", clock_ms()),
-        ).fetchone()
-        require(row is not None, "sidecar_unavailable_or_expired")
-        return bytes(row[0])
+        require(self.sidecars is not None, "sidecars_disabled")
+        return self.sidecars.get(digest, clock_ms())
 
-    def holds(self, digest):
-        """True while this validator holds the unexpired sidecar. Does not return it."""
-        row = self.db.execute(
-            "SELECT 1 FROM sidecars WHERE digest=? AND expires_ms>? AND data IS NOT NULL",
-            (digest if type(digest) is str else "", clock_ms()),
-        ).fetchone()
-        return row is not None
+    def sidecar_held(self, digest):
+        require(self.sidecars is not None, "sidecars_disabled")
+        return self.sidecars.held(digest, clock_ms())
 
     def sidecar_status(self):
-        """Counts only: what this validator holds and what it knows of but lacks."""
-        self.prune()
-        held, size = self.db.execute(
-            "SELECT COUNT(*), COALESCE(SUM(size), 0) FROM sidecars WHERE data IS NOT NULL"
-        ).fetchone()
-        missing = [
-            {"digest": row[0], "size": row[1]}
-            for row in self.db.execute("SELECT digest, size FROM sidecars WHERE data IS NULL ORDER BY height")
-        ]
-        return {"held": held, "bytes": size, "missing": missing}
+        require(self.sidecars is not None, "sidecars_disabled")
+        return self.sidecars.status(clock_ms())
 
     def store_sidecar(self, digest, data):
-        """Accept a sidecar that a committed block names and this validator did not receive in time."""
-        self.prune()
-        require(type(digest) is str and type(data) is bytes, "sidecar_mismatch")
-        with self.transaction():
-            row = self.db.execute("SELECT size, data FROM sidecars WHERE digest=?", (digest,)).fetchone()
-            require(row is not None, "sidecar_unknown_or_expired")
-            if row[1] is None:
-                require(
-                    type(data) is bytes
-                    and len(data) == row[0]
-                    and hashlib.sha256(data).hexdigest() == digest,
-                    "sidecar_mismatch",
-                )
-                self.db.execute("UPDATE sidecars SET data=? WHERE digest=?", (data, digest))
-        return True
+        require(self.sidecars is not None, "sidecars_disabled")
+        return self.sidecars.store(digest, data, clock_ms())
 
-    def prepare(self, block, sidecars=None):
-        self.prune()
+    def prepare(self, block, staged=None):
         with self.transaction():
             header = block["header"]
             old = self.db.execute(
@@ -417,29 +389,9 @@ class Validator:
                 return old[1] if self.pq_key is None else read_json(old[1])
             require(abs(clock_ms() - header["time_ms"]) <= 5_000, "vote_clock_outside_bound")
             self.validate(block)
-            # A vote also attests that this validator holds every blob the block commits to.
-            for item in self.required_sidecars(block):
-                data = (sidecars or {}).get(item["digest"]) if type(sidecars) is dict else None
-                require(
-                    type(data) is bytes
-                    and len(data) == item["size"]
-                    and hashlib.sha256(data).hexdigest() == item["digest"]
-                    # The bytes say which transaction they belong to; they fit no other one.
-                    and data.startswith(bytes.fromhex(item.get("prefix", "")))
-                    and item["expires_ms"] > clock_ms(),
-                    "sidecar_unavailable",
-                )
-                known = self.db.execute(
-                    "SELECT data FROM sidecars WHERE digest=?", (item["digest"],)
-                ).fetchone()
-                if known is None:
-                    self.db.execute(
-                        "INSERT INTO sidecars VALUES (?, ?, ?, ?, ?)",
-                        (item["digest"], data, item["size"], item["expires_ms"], header["height"]),
-                    )
-                elif known[0] is None:
-                    # Known from a committed block, not held yet. Its expiry is never rewritten.
-                    self.db.execute("UPDATE sidecars SET data=? WHERE digest=?", (data, item["digest"]))
+            if self.sidecars is not None:
+                # A vote also attests that this validator holds every blob the block commits to.
+                self.sidecars.prepare(self.machine.sidecars(block), staged, header["height"], clock_ms())
             if self.pq_key is None:
                 vote = stored = sign(self.key, "block-vote", self.chain, header)
             else:
@@ -462,13 +414,8 @@ class Validator:
             self.db.execute(
                 "INSERT INTO blocks VALUES (?, ?, ?)", (height, canonical(block), canonical(votes))
             )
-            # A validator that did not vote learns here which blobs it still lacks.
-            for item in self.required_sidecars(block):
-                if item["expires_ms"] > clock_ms():
-                    self.db.execute(
-                        "INSERT OR IGNORE INTO sidecars VALUES (?, NULL, ?, ?, ?)",
-                        (item["digest"], item["size"], item["expires_ms"], height),
-                    )
+            if self.sidecars is not None:
+                self.sidecars.commit(self.machine.sidecars(block), height, clock_ms())
             self.db.execute("UPDATE state SET data=? WHERE id=1", (canonical(state),))
             self.db.execute("DELETE FROM locks WHERE height=?", (height,))
             return True
@@ -486,7 +433,10 @@ def proof(block, index):
 
 def verify_proof(genesis, header, votes, inclusion):
     verify_certificate(genesis, {"header": header}, votes)
-    require(header["chain"] == digest(genesis), "wrong_chain")
+    return includes_transaction(header, inclusion)
+
+
+def includes_transaction(header, inclusion):
     return merkle.verify_inclusion(
         canonical(inclusion["transaction"]),
         inclusion["index"],
@@ -510,25 +460,30 @@ def worker(connection, db_path, world, genesis, name, private_key, pq_seed=None)
             Ed25519PrivateKey.from_private_bytes(private_key),
             MLDSA65PrivateKey.from_seed_bytes(pq_seed) if pq_seed is not None else None,
         )
-        operations = ("head", "history", "pending", "propose", "prepare", "commit", "state", "resource_usage",
-                      "sidecar", "sidecar_status", "store_sidecar", "holds")  # fmt: skip
+        operations = (
+            "head", "history", "pending", "propose", "prepare", "commit", "state", "resource_usage",
+            "sidecar", "sidecar_held", "sidecar_status", "store_sidecar",
+        )
         with connection:
             while True:
+                with suppress(sqlite3.OperationalError):
+                    validator.prune_sidecars()
+                if validator.sidecars is not None and not connection.poll(0.5):
+                    continue
                 method, args = connection.recv()
                 if method == "stop":
                     break
                 try:
                     if method not in operations:
                         raise MarketRejected("unsupported_operation")
-                    validator.housekeeping()
                     connection.send((True, getattr(validator, method)(*args)))
-                except (ValueError, KeyError, TypeError, ArithmeticError) as error:
-                    code = str(error) if isinstance(error, MarketRejected) else "invalid_protocol_input"
-                    connection.send((False, code))
                 except sqlite3.Error:
                     # A full disk or a value SQLite cannot bind refuses this request. The
                     # transaction was rolled back; the validator keeps serving the others.
-                    connection.send((False, "validator_storage_error"))
+                    connection.send((False, "validator_storage_unavailable"))
+                except (ValueError, KeyError, TypeError, ArithmeticError) as error:
+                    code = str(error) if isinstance(error, MarketRejected) else "invalid_protocol_input"
+                    connection.send((False, code))
         validator.close()
     except EOFError:
         return
@@ -610,30 +565,7 @@ class Network:
             require(self.call(name, "head") == tips[latest], "replica_tip_mismatch")
         return latest
 
-    def repair_sidecars(self, limit=4):
-        """Give validators unexpired sidecars they lack, from one that holds them, a few per call.
-
-        Like every use of the sequencer connection, callers serialize it with their client lock.
-        The limit keeps a validator that returns after a long absence from occupying that lock.
-        """
-        repaired = 0
-        for name in self.nodes:
-            for item in self.call(name, "sidecar_status")["missing"]:
-                if repaired >= limit:
-                    return repaired
-                for holder in self.nodes:
-                    if holder == name:
-                        continue
-                    try:
-                        data = self.call(holder, "sidecar", item["digest"])
-                        self.call(name, "store_sidecar", item["digest"], data)
-                    except MarketRejected:
-                        continue
-                    repaired += 1
-                    break
-        return repaired
-
-    def finalize(self, transactions, now=None, sidecars=None):
+    def finalize(self, transactions, now=None, *, sidecars=None):
         coordinator = self.synchronize()
         pending = [self.call(name, "pending") for name in self.nodes]
         pending = [block for block in pending if block is not None]
@@ -655,11 +587,8 @@ class Network:
         votes = {}
         for name in self.nodes:
             try:
-                votes[name] = (
-                    self.call(name, "prepare", block, sidecars)
-                    if sidecars
-                    else self.call(name, "prepare", block)
-                )
+                args = (block, sidecars) if sidecars else (block,)
+                votes[name] = self.call(name, "prepare", *args)
             except MarketRejected:
                 continue
         verify_certificate(self.genesis, block, votes)
@@ -667,6 +596,30 @@ class Network:
         for name in self.nodes:
             self.call(name, "commit", block, votes)
         return {"block": block, "votes": votes}
+
+    def repair_sidecars(self, limit=4):
+        """Copy only unexpired blobs named by certified history to validators that missed them.
+
+        A few per call: callers hold the client lock, and a validator that returns after a
+        long absence must not occupy it.
+        """
+        self.synchronize()
+        repaired = 0
+        for node in self.nodes:
+            for digest_ in self.call(node, "sidecar_status")["missing"]:
+                if repaired >= limit:
+                    return repaired
+                for holder in self.nodes:
+                    if holder == node:
+                        continue
+                    try:
+                        data = self.call(holder, "sidecar", digest_)
+                        self.call(node, "store_sidecar", digest_, data)
+                    except MarketRejected:
+                        continue
+                    repaired += 1
+                    break
+        return repaired
 
     def certified_state(self):
         """Read one coherent snapshot and the certificate for its state root."""

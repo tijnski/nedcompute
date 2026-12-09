@@ -189,6 +189,8 @@ class SecureGateway(StrictGateway):
         except Rejected as exc:
             if str(exc) == "duplicate_job_or_attempt":
                 return error(409, "duplicate_attempt")
+            if str(exc) == "insufficient_credits":
+                return error(429, "insufficient_credits")
             return error(403, "security_rejected")
         response = super().dispatch(parsed, body, headers)
         state = response[1].get("state")
@@ -202,9 +204,21 @@ class SecureGateway(StrictGateway):
         # The existing HTTP ingress serves local clients and the snapshot only.
         return error(403, "hybrid_peer_transport_required")
 
+    def _receive_with_retention(self, parsed, origin, provider_id, model_id, rt, backend, work, eligible):
+        status, response, headers = super().receive(
+            parsed, origin, provider_id, model_id, rt, backend, work, eligible
+        )
+        if getattr(self.registry.audit_sink, "discard_receiver_payloads", False):
+            timing = rt.discard_payload(parsed[-1], origin)
+            if timing is not None:
+                response["receiver_timing"] = timing
+        return status, response, headers
+
     def receive(self, parsed, origin, provider_id, model_id, rt, backend, work, eligible):
         if origin != self.gw.org:
-            return super().receive(parsed, origin, provider_id, model_id, rt, backend, work, eligible)
+            return self._receive_with_retention(
+                parsed, origin, provider_id, model_id, rt, backend, work, eligible
+            )
         classification, tier, task, _, _, _, _, job, attempt = parsed
         binding = self.binding(
             origin,
@@ -220,7 +234,7 @@ class SecureGateway(StrictGateway):
         with self.registry._transaction() as db:
             self.registry._active(db, origin, key_id=self.key_id)
             self.registry.reserve_execution(db, binding)
-        status, response, headers = super().receive(
+        status, response, headers = self._receive_with_retention(
             parsed,
             origin,
             provider_id,

@@ -240,7 +240,10 @@ def test_a_chain_without_the_option_has_no_blob_transaction_and_no_replica(tmp_p
         with pytest.raises(MarketRejected, match="unsupported_transaction"):
             audit.pipeline.ledger.send("registrar-" + ORG, "blob", commitment(0, blob), sidecars=attached)
         assert transactions(d, "blob") == []
-        assert all(d.network.call(name, "sidecar_status")["held"] == 0 for name in d.network.nodes)
+        # Without the option a validator has no sidecar store at all.
+        for name in d.network.nodes:
+            with pytest.raises(MarketRejected, match="sidecars_disabled"):
+                d.network.call(name, "sidecar_status")
 
 
 def test_validators_delete_the_blob_at_its_expiry_and_the_commitment_stays(tmp_path):
@@ -260,7 +263,7 @@ def test_validators_delete_the_blob_at_its_expiry_and_the_commitment_stays(tmp_p
             client.sidecar(payload["digest"])
         for name in d.network.nodes:
             status = d.network.call(name, "sidecar_status")
-            assert payload["digest"] not in [item["digest"] for item in status["missing"]]
+            assert payload["digest"] not in status["missing"] and status["held"] == 0
             # An expired blob cannot be put back by hand ...
             with pytest.raises(MarketRejected, match="sidecar_unknown_or_expired"):
                 d.network.call(name, "store_sidecar", payload["digest"], blob)
@@ -360,7 +363,7 @@ def test_a_validator_that_missed_the_blob_gets_it_from_its_peers(tmp_path):
         d.network.start("provincie")
         d.network.synchronize()
         missing = d.network.call("provincie", "sidecar_status")["missing"]
-        assert missing == [{"digest": payload["digest"], "size": payload["size"]}]
+        assert missing == [payload["digest"]]
         with pytest.raises(MarketRejected, match="sidecar_unavailable_or_expired"):
             d.network.call("provincie", "sidecar", payload["digest"])
         # Only the committed bytes are accepted, and only for a digest a block names. A
@@ -373,7 +376,7 @@ def test_a_validator_that_missed_the_blob_gets_it_from_its_peers(tmp_path):
                 d.network.call("provincie", "store_sidecar", name, b"x")
             with pytest.raises(MarketRejected):
                 d.network.call("provincie", "sidecar", name)
-            assert d.network.call("provincie", "holds", name) is False
+            assert d.network.call("provincie", "sidecar_held", name) is False
         with pytest.raises(MarketRejected, match="sidecar_unknown_or_expired"):
             d.network.call("provincie", "store_sidecar", "11" * 32, os.urandom(payload["size"]))
         assert d.network.call("provincie", "head")[0] == len(history(d))  # still alive
@@ -414,7 +417,8 @@ def test_a_failed_round_is_completed_with_the_same_bytes_and_never_blocks_provin
         row = audit.registrar.replica(0)
         assert row["state"] == "sealed" and row["blob_item"] and transactions(d, "blob") == []
         assert audit.pipeline.unavailable() is None  # intake stays open
-        assert audit.pipeline.ledger.holders(row["digest"]) == 2
+        # The two voters keep the bytes, but nothing counts as held before a block commits to it.
+        assert audit.pipeline.ledger.holders(row["digest"]) == 0
 
         # The next pass offers exactly the same bytes, which completes the block two validators voted for.
         assert "replica_replicated" in audit.pipeline.tick()["stages"]

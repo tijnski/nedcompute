@@ -171,13 +171,25 @@ def initial_state(genesis):
         }
     require(len(circuits) <= MAX_CIRCUITS, "too_many_circuits")
     # Optional and absent in existing genesis documents, so their state roots are unchanged.
-    replicas = {}
+    features = {}
     if "blob_ledger" in genesis:
-        replicas = {"blob_ledger": blob_rules(genesis)}
+        features["blob_ledger"] = blob_rules(genesis)
         for stream in streams.values():
             stream.update(blobs=0, blob_epoch=0, blob_window=[0, 0])
+    require("provider_payouts" not in genesis or genesis.get("credit_invoices") is True,
+            "provider_payouts_require_credit_invoices")
+    if "credit_invoices" in genesis:
+        require(genesis["credit_invoices"] is True, "invalid_credit_invoices")
+        cohort = integer(genesis.get("min_cohort", MIN_COHORT), 1, 1_000_000)
+        require(cohort >= MIN_COHORT, "credit_invoice_cohort_too_small")
+        if "provider_payouts" in genesis:
+            require(genesis["provider_payouts"] is True, "invalid_provider_payouts")
+            features["provider_payouts"] = True
+        features["credit_invoices"] = True
+        for stream in streams.values():
+            stream["invoice"] = None
     return {
-        **replicas,
+        **features,
         "profile": PROFILE,
         "actors": deepcopy(genesis["actors"]),
         "nonces": {},
@@ -212,7 +224,7 @@ def blob_rules(genesis):
         # Longer than the tolerated difference between block time and a validator's clock, so
         # that a certified block cannot name a blob that was already due for deletion.
         "min_lifetime_ms": integer(
-            rule.get("min_lifetime_ms", min(MIN_BLOB_LIFETIME_MS, retention)), 1, retention
+            rule.get("min_lifetime_ms", min(MIN_BLOB_LIFETIME_MS, max(1, retention // 2))), 1, retention
         ),
         "max_per_retention": integer(rule.get("max_per_retention", MAX_BLOBS_PER_RETENTION), 1, 1_000_000),
     }
@@ -481,6 +493,59 @@ def disclose(state, actor, data):
     stream["disclosures"] += 1
 
 
+def credit_invoice(state, actor, data, world, chain, now, *, providers=False):
+    """Certify the aggregate charge already opened by the organisation's audit disclosure."""
+    require(state.get("credit_invoices") is True and bool(state.get("provider_payouts")) == providers,
+            "unsupported_transaction")
+    invoice_fields = "stream epoch cumulative"
+    if providers:
+        invoice_fields += " previous payouts attestation"
+    fields(data, invoice_fields)
+    stream = scoped(state, actor, "auditor", data)
+    epoch, charge = integer(data["epoch"]), integer(data["cumulative"], 1)
+    disclosure = stream["disclosure"]
+    require(disclosure and epoch == disclosure["epoch"] and (providers or epoch == stream["epoch"] - 1),
+            "invoice_requires_current_disclosure")
+    require(stream["incomplete"] == 0 and int(disclosure["totals"][fh.T["adjustments"]]) == 0,
+            "invoice_requires_complete_unadjusted_stream")
+    require(charge == int(disclosure["totals"][fh.T["charge"]]), "invoice_charge_mismatch")
+    previous = stream["invoice"]
+    require(previous is None or (epoch > previous["epoch"] and charge > previous["cumulative"]),
+            "invoice_already_certified")
+    if providers:
+        check_provider_allocation(state, world, chain, data, previous, now)
+    stream["invoice"] = {"epoch": epoch, "cumulative": charge}
+
+
+def check_provider_allocation(state, world, chain, data, previous, now):
+    prior = previous["cumulative"] if previous else 0
+    require(integer(data["previous"]) == prior, "invoice_predecessor_mismatch")
+    payouts = data["payouts"]
+    eligible = {site.owner for site in world.network.sites.values() if site.owner}
+    require(type(payouts) is dict and payouts and payouts.keys() <= eligible, "invalid_provider_payouts")
+    require(sum(integer(value, 1) for value in payouts.values()) == data["cumulative"] - prior,
+            "payout_total_mismatch")
+    org, epoch = data["stream"], data["epoch"]
+    registrar = state["actors"].get(f"registrar-{org}")
+    require(registrar and registrar["org"] == org and registrar["role"] == "registrar",
+            "payout_registrar_required")
+    key = registrar["attest_key"]
+    public = HybridPublicKey(org, bytes.fromhex(key["ed25519"]), bytes.fromhex(key["mldsa65"]))
+    wire = data["attestation"]
+    require(type(wire) is str and wire.isascii() and len(wire) <= 8192, "invalid_payout_attestation")
+    try:
+        envelope = verify_signature(wire.encode("ascii"), public, expected_kind="checkpoint",
+                                    expected_issuer=org, expected_audience="audit-payout/" + chain)
+    except ValueError:
+        raise MarketRejected("invalid_payout_attestation") from None
+    claim = {key: value for key, value in data.items() if key != "attestation"}
+    require(
+        envelope["message_id"] == f"{org}.{epoch}" and envelope["sequence"] == 0
+        and envelope["issued_at"] <= now // 1000 < envelope["expires_at"] and envelope["payload"] == claim,
+        "invalid_payout_attestation",
+    )
+
+
 def govern(state, actor, data, now):
     """Three distinct organisations change the key registry or the policy."""
     fields(data, "proposal action subject value")
@@ -569,6 +634,8 @@ def apply(state, world, chain, signed, now):
         disclose(state, actor, data)
     elif kind == "govern":
         govern(state, actor, data, now)
+    elif kind in {"credit_invoice", "provider_invoice"}:
+        credit_invoice(state, actor, data, world, chain, now, providers=kind == "provider_invoice")
     elif kind == "blob":
         register_blob(state, actor, data, now)
     else:

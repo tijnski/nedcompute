@@ -101,7 +101,7 @@ class LedgerClient:
         with self.lock:
             for name in self.network.nodes:
                 try:
-                    held += bool(self.network.call(name, "holds", digest))
+                    held += bool(self.network.call(name, "sidecar_held", digest))
                 except MarketRejected:
                     failed += 1
         return held, failed
@@ -126,6 +126,7 @@ class Pipeline:
         generation_limit_s=MAX_RETENTION_S,
         staged_grace_s=900,
         cadence_s=None,
+        replicate=True,
     ):
         self.org, self.registrar, self.sink, self.vault = org, registrar, sink, vault
         self.ledger, self.worker, self.signer, self.circuit = ledger, worker, signer, circuit
@@ -145,7 +146,8 @@ class Pipeline:
         self.gate = (None, "audit_pipeline_not_started")
         # Set by the chain's genesis: one fixed replica size and a retention of at most 720 hours.
         genesis = ledger.network.genesis
-        self.blob_rule = blob_rules(genesis) if "blob_ledger" in genesis else None
+        # One publisher per chain: this pipeline, unless a profile brings its own.
+        self.blob_rule = blob_rules(genesis) if replicate and "blob_ledger" in genesis else None
         # A finalized interval is kept in the journal until its replica has been decided.
         registrar.replicating = self.blob_rule is not None
         # A replica that could not be placed is reported here. It never blocks proving or intake:

@@ -610,3 +610,7 @@ tr.is-target>:first-child{box-shadow:inset 4px 0 0 var(--focus)}
 .compute-answer { min-height: 7rem; background: #e8f1f7; border-left: 4px solid #01689b; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 #compute-form { display: grid; gap: .5rem; max-width: 24rem; }
 #compute-token { padding: .45rem; }
+.gateway-detail {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
