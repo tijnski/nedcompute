@@ -61,6 +61,9 @@ This is a new genesis profile and key domain. The v1 market, the older three-tie
 The confidential-audit Groth16 profile stays available independently. V2 can seal classes out of per-job bids through genesis and uses the existing encrypted vault and native hybrid receipt registry. End-to-end Groth16 settlement through this priority API and external provider clearing require separate integration. GreenPT, HELD and physical GPU providers are excluded from demo offers until their authorization, capacity measurement, usage and settlement adapters are qualified. No hidden mock fallback or paid calls are configured.
 
 ```sh
+uv pip install --python .venv-secure/bin/python -e 'tooling[dev]' \
+  -r tooling/requirements-qualification.txt \
+  -r submissions/fairshare/openai-audit/requirements.txt
 export PYTHONPATH="$PWD/tooling:$PWD"
 .venv-secure/bin/python -m pytest tooling/tests/test_block_market.py -q
 .venv-secure/bin/python -m inferentienet.block_market.benchmark --stage-seconds 20 --out /tmp/market-benchmark.json
