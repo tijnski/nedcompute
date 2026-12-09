@@ -63,7 +63,7 @@ def thousands(value):
 class Auction:
     """One synthetic employee's opening into the block-driven market."""
 
-    def __init__(self, service, profile, *, wait_s=20):
+    def __init__(self, service, profile, *, wait_s=20, engine=None):
         from ..block_market.policy import SERVICES
         from ..block_market.state import budget
 
@@ -75,6 +75,12 @@ class Auction:
         world = service.world
         self.owner = {site.id: site.owner for site in world.network.sites.values()}
         self.validators = len(self.seq.network.genesis["validators"])
+        # A demonstration engine writes the text in the place of the mock sentence, for the
+        # gateways of this market only. Receipts and settlement stay the mock runtime's.
+        self.engine = engine
+        if engine is not None:
+            for gateway in service.gateways.values():
+                gateway.mock = engine
 
     # --- the API side -------------------------------------------------------------------
     def models(self):
@@ -109,6 +115,15 @@ class Auction:
         within the waiting time; a bid that is still open then stays in the market.
         """
         body = {"model": "auto", "messages": messages, "max_tokens": max_tokens}
+        if self.engine is not None:
+            self.engine.hint(messages, priority)
+        try:
+            return self.bid(body, priority)
+        finally:
+            if self.engine is not None:
+                self.engine.forget(messages)
+
+    def bid(self, body, priority):
         try:
             handle = self.service.submit(self.profile, body, {"X-Priority": priority})
         except MarketRejected as error:
@@ -127,8 +142,22 @@ class Auction:
             raise Refused("still_waiting" if state not in FINAL else state.lower(), view)
         return view["completion"], view
 
-    def footer(self, view):
-        """One Dutch line that says what the auction decided for this request."""
+    @staticmethod
+    def source(completion):
+        """What wrote the answer: the demonstration engine's own account, or None for the mock."""
+        measured = (completion or {}).get("measurements") or {}
+        return measured.get("demo_engine")
+
+    def footer(self, view, completion=None):
+        """What the auction decided for this request, and which engine wrote the answer."""
+        engine = self.source(completion)
+        lead = ""
+        if engine:
+            took = f" in {comma(engine['elapsed_ms'] / 1000)} s" if engine.get("elapsed_ms") else ""
+            wrote = (
+                f" · {engine['completion_tokens']} tokens{took}" if engine.get("completion_tokens") else ""
+            )
+            lead = f"Antwoord · {engine['model']} op een {engine['gpu']} ({engine['location']}){wrote}\n"
         requested, tier = view.get("requested"), view.get("tier")
         service = self.services.get(tier)
         label = service.label if service else str(tier)
@@ -150,7 +179,7 @@ class Auction:
             f"nog {thousands(account['remaining_spendable'])} van {thousands(account['allocation'])}"
             " credits binnen de limiet"
         )
-        return "Veiling · " + " · ".join(parts)
+        return lead + "Veiling · " + " · ".join(parts)
 
     # --- the portal side ----------------------------------------------------------------
     def snapshot(self):
@@ -230,25 +259,51 @@ class Auction:
                 {"kind": row["kind"], "height": row["height"], "id": str(row["id"])[:12]}
                 for row in summary["transactions"]
             ],
+            "engines": [
+                {**row, "sites": ", ".join(row["sites"])}
+                for row in (self.engine.status() if self.engine else [])
+            ],
         }
 
 
 @contextmanager
 def auction_profile(
-    directory, *, organisation="ministerie", interval_ms=500, wait_s=20, period_days=7, log=None
+    directory,
+    *,
+    organisation="ministerie",
+    interval_ms=500,
+    wait_s=20,
+    period_days=7,
+    budget=None,
+    engines=None,
+    log=None,
 ):
     """Start the block-driven market. Yields an ``Auction``; stops everything on exit.
 
     The employee is the public-class worker of ``organisation``. The ministry's may also
     ask for Spoed, which the market grants to enrolled actors only. Its limits count per day
-    and per budget period of ``period_days``.
+    and per budget period of ``period_days``; ``budget`` sets the employee's limit in credits
+    (2,000 without it). ``engines`` names the operator's private file of
+    demonstration engines; without it every answer is the mock runtime's sentence.
     """
     from ..block_market.__main__ import demo
 
     log = log or (lambda message: None)
     log(f"Starting the block-driven market (a block every {interval_ms} ms) ...")
     period_ms = period_days * 86_400_000
-    with demo(directory, interval_ms=interval_ms, serve=False, period_ms=period_ms) as (_, service):
+    # A public demonstration shares one employee among its visitors: room for a day of them.
+    budgets = None if budget is None else {organisation: (budget + budget // 2, budget + budget // 4, budget)}
+    with demo(directory, interval_ms=interval_ms, serve=False, period_ms=period_ms, budgets=budgets) as (
+        _,
+        service,
+    ):
         actor = f"worker-{organisation}-public"
         profile = next(profile for profile in service.profiles.values() if profile.actor == actor)
-        yield Auction(service, profile, wait_s=wait_s)
+        engine = None
+        if engines is not None:
+            from .engine import DemoEngine, load
+
+            rows, location = load(engines)
+            engine = DemoEngine(rows, location, log=log)
+            log(f"Demonstration engine: {len(rows)} engine(s) write the answers of the auction's requests.")
+        yield Auction(service, profile, wait_s=wait_s, engine=engine)

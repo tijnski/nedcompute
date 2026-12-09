@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SITES = {"min-rc1": 40, "uvo-rc1": 25, "prov-dc1": 45, "gem-shared": 30}
 
 
-def configure(root, world, runtime, period_ms=None):
+def configure(root, world, runtime, period_ms=None, budgets=None):
     config = root / "enrollment.json"
     if not config.exists():
         native_keys = {org: runtime.identity(org)[0].public_key for org in world.network.organisations}
@@ -47,7 +47,11 @@ def configure(root, world, runtime, period_ms=None):
             for classification, side in (("openbaar", "public"), ("bijzonder", "local")):
                 parent = "admin-" + org
                 tiers = sorted(SERVICES) if org == "ministerie" else sorted(SERVICES.keys() - {"kritiek"})
-                for level, amount in (("dept", 10_000), ("team", 4_000), ("worker", 2_000)):
+                # Department, team and employee limits; an operator may name other ones per
+                # organisation for a new enrollment. Each stays within its parent's.
+                dept, team, worker = (budgets or {}).get(org, (10_000, 4_000, 2_000))
+                require(worker <= team <= dept, "invalid_budget_lineage")
+                for level, amount in (("dept", dept), ("team", team), ("worker", worker)):
                     name = f"{level}-{org}-{side}"
                     key = Ed25519PrivateKey.generate()
                     pq_key = MLDSA65PrivateKey.generate()
@@ -123,7 +127,7 @@ def offer_payload(world, site_id, now, version=1, *, status="available", capacit
 
 
 @contextmanager
-def demo(root, *, interval_ms=500, port=0, serve=True, period_ms=None):
+def demo(root, *, interval_ms=500, port=0, serve=True, period_ms=None, budgets=None):
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     require(not root.is_symlink() and not root.stat().st_mode & 0o077, "owner_only_state_required")
     world = load_world()
@@ -134,7 +138,7 @@ def demo(root, *, interval_ms=500, port=0, serve=True, period_ms=None):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         path = root / "runtime"
         runtime = ClusterState(path) if path.exists() else ClusterState.provision(path)
-        config = configure(root, world, runtime, period_ms)
+        config = configure(root, world, runtime, period_ms, budgets)
 
         def keys(group):
             result = {}

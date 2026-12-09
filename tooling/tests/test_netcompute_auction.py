@@ -94,6 +94,14 @@ def test_only_the_public_chat_profile_sends_its_own_text_and_a_priority_needs_it
         assert job["state"] == "SETTLED" and completion["choices"][0]["message"]["role"] == "assistant"
 
 
+def test_a_public_demonstration_gives_its_one_employee_room_for_a_day_of_visitors(tmp_path):
+    with auction_profile(tmp_path / "market", interval_ms=100, budget=20_000) as auction:
+        account = auction.account()
+        assert account["allocation"] == 20_000 and account["remaining_spendable"] == 20_000
+        _, job = auction.complete(QUESTION, "laag")
+        assert job["state"] == "SETTLED" and auction.snapshot()["employee"]["limit"] == 20_000
+
+
 def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
     zk = toolchain()
     with (
@@ -115,6 +123,7 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
         status, completion, headers = request_json(api + "/v1/chat/completions", body, auth, timeout=60)
         assert status == 200 and completion["object"] == "chat.completion"
         assert completion["model"] == PREFIX + "spoed"
+        assert completion["simulated"] is True  # no demonstration engine: the mock sentence
         text = completion["choices"][0]["message"]["content"]
         assert text.startswith("[gesimuleerd]") and "\n\nVeiling · prioriteit Spoed (1,5×)" in text
         assert headers["x-nedcompute-provenance"] == "secure_mock"

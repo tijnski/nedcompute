@@ -43,7 +43,7 @@ Copy this integration package's `runtime.py`, `patch_upstream.py`, `adapter.ts`,
 
 ## Demo behavior and limits
 
-The UI identifies itself as **NEDcompute** and shows **“OneGov hackathon-demo · Gesimuleerde modelantwoorden”**. The current audited backend is `secure_mock`: a successful conversation demonstrates the integration and audit flow, not a live model inference.
+The UI identifies itself as **NEDcompute** and shows **“OneGov hackathon-demo · synthetische demo · voer geen persoonsgegevens in · antwoorden gesimuleerd of van een gehuurde GPU buiten de EU”**. The audited model `nedcompute-auto` runs the `secure_mock` backend: its conversation demonstrates the integration and audit flow, not a live model inference. The auction models answer with a demonstration engine when the operator configured one (`--demo-engines`): real model text from a rented GPU outside the EU, with the mock runtime's accounting and receipts unchanged; without it, or when it is unreachable, their answers are simulated too and say so.
 
 The patch maintains the gateway's narrow contract:
 

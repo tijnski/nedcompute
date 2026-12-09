@@ -24,6 +24,8 @@ const TX_KINDS = {bid: "Bod", allocate: "Toewijzing", dispatch: "Vrijgave voor u
   offer: "Capaciteitsaanbod", delegate: "Delegatie"};
 const PROVIDER_STATUS = {available: ["Beschikbaar", "good"], unavailable: ["Niet beschikbaar", "bad"]};
 const SOURCES = {configured_mock: "geconfigureerde mock"};
+const ENGINE_STATUS = {online: ["Bereikbaar", "good"], paused: ["Gepauzeerd na een fout", "warn"], offline: ["Niet bereikbaar", "bad"],
+  unknown: ["Nog niet gebruikt", "info"]};
 const UNITS = [[86400000, "dag", "dagen"], [3600000, "uur", "uur"], [60000, "minuut", "minuten"], [1000, "seconde", "seconden"]];
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -181,6 +183,14 @@ function render(state) {
         known ? tag(...known) : words(provider.status), number(provider.base_price), named(SOURCES, provider.source)];
     })));
 
+  rows($("auction-engines"), state.engines, "Geen demo-engine in deze sessie: alle antwoorden zijn gesimuleerd.", engines => table("Demo-engines achter de antwoorden",
+    ["Model", "GPU", "Staat in voor", "Status", "Antwoorden", "Mislukt", "Laatste antwoord"], engines.map(engine => {
+      const known = pick(ENGINE_STATUS, engine.status);
+      const last = typeof engine.last_ms === "number" ? `${String(Math.round(engine.last_ms / 10) / 100).replace(".", ",")} s` : UNKNOWN;
+      return [words(engine.label), words(engine.gpu), words(engine.sites), known ? tag(...known) : words(engine.status),
+        number(engine.served), number(engine.failed), last];
+    })));
+
   rows($("auction-jobs"), state.jobs, "Nog geen opdrachten in deze sessie.", jobs => table("Recente opdrachten, nieuwste eerst",
     ["Gevraagde prioriteit", "Bediende klasse", "Status", "Blok van toewijzing", "Kosten (credits)", "Terug (credits)", "Locatie"], jobs.map(job => {
       const known = pick(JOB_STATES, job.state), raw = text(job.state);
@@ -193,7 +203,7 @@ function render(state) {
     ["Soort", "Blokhoogte", "Kenmerk (ingekort)"], transactions.map(tx => [
       pick(TX_KINDS, tx.kind) ?? (text(tx.kind) ? el("code", tx.kind) : UNKNOWN), number(tx.height), el("code", shorten(tx.id))])));
 }
-const HOSTS = ["block", "services", "queue", "employee", "providers", "jobs", "transactions"];
+const HOSTS = ["block", "services", "queue", "employee", "providers", "engines", "jobs", "transactions"];
 // On a failure nothing of the last answer stays on the page.
 function clear() {
   for (const name of HOSTS) rebuild($("auction-" + name), "cleared", () => el("p", CLEARED, "empty"));

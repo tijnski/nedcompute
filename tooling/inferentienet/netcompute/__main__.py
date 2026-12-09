@@ -137,6 +137,16 @@ def main():
         help="also start the block-driven market: a block every 500 ms, one API model per priority",
     )
     parser.add_argument(
+        "--auction-budget",
+        type=int,
+        help="credit limit of the auction's synthetic employee per budget period (default 2000)",
+    )
+    parser.add_argument(
+        "--demo-engines",
+        type=Path,
+        help="private file of demonstration engines that write the answers of the auction's requests",
+    )
+    parser.add_argument(
         "--public-portal",
         action="store_true",
         help="omit private inference-administration routes from the public demo portal",
@@ -144,6 +154,8 @@ def main():
     args = parser.parse_args()
     if args.api_key_file and not args.api:
         parser.error("--api-key-file requires --api")
+    if args.demo_engines and not args.auction:
+        parser.error("--demo-engines requires --auction")
 
     def log(text):
         print(text, file=sys.stderr, flush=True)
@@ -167,7 +179,11 @@ def main():
                 return
             gateway = auction = None
             if args.auction:
-                auction = stack.enter_context(auction_profile(scratch / "auction", log=log))
+                auction = stack.enter_context(
+                    auction_profile(
+                        scratch / "auction", engines=args.demo_engines, budget=args.auction_budget, log=log
+                    )
+                )
                 log("Block-driven market: see /veiling in the portal.")
             if args.api:
                 gateway, base, key = stack.enter_context(

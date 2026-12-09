@@ -61,6 +61,13 @@ REFUSALS = {
     "expired": (409, "opdracht_verlopen_zonder_toewijzing"),
 }
 ROLES = {"system": "system", "developer": "system", "user": "user", "assistant": "assistant"}
+# What a visitor of the chat reads when the shared employee's limit is used up. An API client
+# gets the refusal as a status; a conversation is better served by a sentence.
+LIMIT_REACHED = (
+    "Creditlimiet bereikt. De synthetische medewerker van deze demo heeft het budget van deze periode "
+    "verbruikt, dus de veiling neemt geen nieuw bod aan. Zo werkt de harde limiet per medewerker. "
+    "Kies het model nedcompute-auto om zonder veiling verder te chatten."
+)
 
 
 def front(gateway, auction):
@@ -153,15 +160,34 @@ def front(gateway, auction):
             try:
                 completion, job = auction.complete(messages, MODELS[value["model"]], max_tokens=limit)
             except Refused as refusal:
+                metadata = value.get("metadata")
+                chat = type(metadata) is dict and str(metadata.get("userID", "")).startswith("nedchat_")
+                if refusal.code == "budget_limit" and chat:
+                    said = {"role": "assistant", "content": LIMIT_REACHED}
+                    self.answer(
+                        {
+                            "id": "chatcmpl-limit",
+                            "object": "chat.completion",
+                            "created": int(time.time()),
+                            "model": value["model"],
+                            "simulated": True,
+                            "choices": [{"index": 0, "message": said, "finish_reason": "stop"}],
+                        },
+                        {"x-nedcompute-auction-refusal": refusal.code},
+                        stream,
+                    )
+                    return
                 status, code = REFUSALS.get(refusal.code, (409, "veiling_geweigerd_" + refusal.code[:48]))
                 raise APIError(status, code) from None
             choice = completion["choices"][0]
-            text = choice["message"]["content"] + "\n\n" + auction.footer(job)
+            text = choice["message"]["content"] + "\n\n" + auction.footer(job, completion)
             response = {
                 **completion,
                 "id": completion.get("id") or "chatcmpl-" + job["id"],
                 "created": completion.get("created") or int(time.time()),
                 "model": value["model"],
+                # True for the mock sentence, false when the demonstration engine wrote the text.
+                "simulated": auction.source(completion) is None,
                 "choices": [{**choice, "message": {**choice["message"], "content": text}}],
             }
             headers = {
@@ -170,6 +196,9 @@ def front(gateway, auction):
                 "x-nedcompute-auction-job": job["id"],
                 "x-nedcompute-auction-block": str(job.get("allocation_height")),
             }
+            self.answer(response, headers, stream)
+
+        def answer(self, response, headers, stream):
             if not stream:
                 self.send_json(200, response, headers)
                 return

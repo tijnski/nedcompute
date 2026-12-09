@@ -69,6 +69,12 @@ def main():
         action="store_true",
         help="also start the block-driven market: priority models in the API, /veiling in the portal",
     )
+    parser.add_argument("--auction-budget", type=int, help="credit limit of the auction's employee")
+    parser.add_argument(
+        "--demo-engines",
+        type=Path,
+        help="private file of demonstration engines for the auction's requests",
+    )
     args = parser.parse_args()
     if args.remote_host is not None and not args.remote_directory:
         parser.error("--remote-directory is required with --remote-host")
@@ -121,6 +127,8 @@ def main():
                     "--no-browser",
                     *(["--public-portal"] if args.public_portal else []),
                     *(["--auction"] if args.auction else []),
+                    *(["--demo-engines", str(args.demo_engines)] if args.demo_engines else []),
+                    *(["--auction-budget", str(args.auction_budget)] if args.auction_budget else []),
                 ],
                 cwd=args.repo,
                 env=environment,

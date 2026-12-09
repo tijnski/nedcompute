@@ -33,7 +33,8 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'se
        "base-uri 'none'; frame-ancestors 'none'")
 LEAD = ("Elke 500 ms sluit een blok. Elk blok is een veiling: het hoogste bod binnen de regels krijgt de rekenkracht, "
         "de rest wacht op het volgende blok.")
-NOTE = "Synthetische demo: gesimuleerde modelantwoorden, fictieve credits, lokale validators."
+NOTE = ("Synthetische demo: fictieve credits en lokale validators. De antwoorden zijn gesimuleerd, of komen van een "
+        "demo-engine op gehuurde GPU's buiten de EU. Voer geen persoonsgegevens of vertrouwelijke informatie in.")
 UNREACHABLE = "De veiling is nu niet bereikbaar."
 # Planted by the fake outside the contract. Matched case-insensitively, in every body and in the DOM.
 MARKERS = [b"geheim", b"worker-x", b"synthetic-exception"]
@@ -71,6 +72,10 @@ SNAPSHOT = {
     "transactions": [{"kind": "settle", "height": 1232, "id": "9f3a61c0d2e4"},
                      {"kind": "allocate", "height": 1231, "id": "0b7c"},
                      {"kind": "govern", "height": 1229, "id": "77aa51e09c3b44d1"}],
+    "engines": [{"label": "Qwen3-8B", "gpu": "RTX 5070 Ti", "sites": "min-rc1, prov-dc1", "status": "online",
+                 "served": 12, "failed": 1, "last_ms": 2460},
+                {"label": "Qwen2.5-Coder-7B", "gpu": "RTX 5070 Ti", "sites": "uvo-rc1, gem-shared", "status": "paused",
+                 "served": 0, "failed": 2, "last_ms": None}],
 }  # fmt: skip
 SERVED_JOBS = list(reversed(SNAPSHOT["jobs"]))
 
@@ -82,7 +87,7 @@ def planted(snapshot):
     value.update(copy.deepcopy(extra))
     for name in ("block", "queue", "totals", "employee"):
         value[name].update(copy.deepcopy(extra))
-    for name in ("services", "providers", "jobs", "transactions"):
+    for name in ("services", "providers", "jobs", "transactions", "engines"):
         for row in value[name]:
             row.update(copy.deepcopy(extra))
     return value
@@ -370,6 +375,7 @@ def browser_checks():
             expect(page.locator(".read-only")).to_have_text("Dashboard · alleen lezen")
             expect(page.get_by_role("heading", level=2)).to_have_text([
                 "Blokstatus", "Prioriteiten", "Wachtrij", "Creditlimiet van de synthetische medewerker", "Aanbieders",
+                "Rekenkracht achter de antwoorden",
                 "Recente opdrachten", "Recente grootboektransacties"])  # fmt: skip
             assert page.locator("main form, main button, main input, main select, main textarea").count() == 0
             print("PASS /veiling: reached through the navigation link, Dutch title and landmarks, the lead and the "
@@ -400,6 +406,9 @@ def browser_checks():
             assert cells(page, "providers") == [
                 ["ministerie", "min-rc1", "4000", "120", "Beschikbaar", "40", "geconfigureerde mock"],
                 ["provincie", "prov-dc1", "2500", "80", "draining", "55", "measured"]]  # fmt: skip
+            assert cells(page, "engines") == [
+                ["Qwen3-8B", "RTX 5070 Ti", "min-rc1, prov-dc1", "Bereikbaar", "12", "1", "2,46 s"],
+                ["Qwen2.5-Coder-7B", "RTX 5070 Ti", "uvo-rc1, gem-shared", "Gepauzeerd na een fout", "0", "2", "onbekend"]]  # fmt: skip
             assert cells(page, "jobs") == [
                 ["Spoed", "Spoed", "Verrekend SETTLED", "1230", "31", "97", "min-rc1"],
                 ["Automatisch", "Laag", "Gereserveerd RESERVED", "1228", "onbekend", "onbekend", "prov-dc1"],
@@ -530,7 +539,7 @@ def browser_checks():
             main = page.locator("main").inner_text()
             assert main.count(UNREACHABLE) == 1 and not re.search(r"[0-9]", main.replace(LEAD, "")), main
             assert page.locator("main table, main .auction-height, main dl").count() == 0
-            assert page.locator("main .auction-host").all_text_contents() == ["Geen actuele gegevens."] * 7
+            assert page.locator("main .auction-host").all_text_contents() == ["Geen actuele gegevens."] * 8
             page.wait_for_timeout(1500)
             expect(page.locator("#auction-status p")).to_have_count(1)
             fake.failing = False
@@ -541,7 +550,7 @@ def browser_checks():
             assert page.locator("main table").count() == 0
             fake.change(lambda snap: snap.update(contract="netcompute-auction/v1"))
             expect(page.locator("#auction-status p")).to_have_count(0)
-            expect(page.locator("main table")).to_have_count(4)
+            expect(page.locator("main table")).to_have_count(5)
             settled(503)
             print("PASS backend failure: one status message 'De veiling is nu niet bereikbaar.', every section cleared (no "
                   "digit of the last answer left on the page), the message is not repeated while it lasts and goes away "
@@ -605,9 +614,9 @@ def browser_checks():
                 expect(scan.locator("#auction-transactions tbody tr")).to_have_count(3)
                 scans += 2
             regions = scan.locator("main .table-wrap")
-            expect(regions).to_have_count(4)
+            expect(regions).to_have_count(5)
             assert scan.locator('main .table-wrap:not([role="region"][tabindex="0"][aria-label])').count() == 0
-            assert len(set(regions.evaluate_all("els => els.map(e => e.getAttribute('aria-label'))"))) == 4
+            assert len(set(regions.evaluate_all("els => els.map(e => e.getAttribute('aria-label'))"))) == 5
             wide = sum(regions.evaluate_all("els => els.map(e => e.scrollWidth > e.clientWidth)"))
             assert wide >= 2, wide
             # Keyboard only: the skip link, then every table region is a Tab stop and scrolls with the arrow keys.
@@ -618,7 +627,7 @@ def browser_checks():
             # The pointer to the chat demo, where a visitor places a bid, comes first.
             scan.keyboard.press("Tab")
             expect(scan.locator('main a[href="/chat"]')).to_be_focused()
-            for index in range(4):
+            for index in range(5):
                 scan.keyboard.press("Tab")
                 expect(regions.nth(index)).to_be_focused()
             jobs = scan.locator("#auction-jobs .table-wrap")
