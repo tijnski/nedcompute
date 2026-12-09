@@ -23,7 +23,7 @@ MARKET = {
     "height": 9,
     "validators": ["gemeenten", "ministerie", "provincie", "uitvoering"],
     "finalized_by": ["gemeenten", "ministerie", "provincie"],
-    "tx_root": "12" * 32,
+    "tx_root": "12" * 48,
     "state_root": "34" * 32,
     "pressure": {
         "borrowing_observed": True,
@@ -212,3 +212,25 @@ def test_safe_integer_timestamp_outside_calendar_range_remains_available(portal)
         rendered = RecordedTimes()
         rendered.feed(body.decode())
         assert not any(rendered.values), "A raw millisecond fallback must not claim a calendar timestamp"
+
+
+@pytest.mark.parametrize(
+    ("transaction_root", "state_root", "expected_status"),
+    [
+        ("12" * 48, "34" * 32, 200),  # SHA-384 Merkle root; SHA-256 state commitment
+        ("12" * 32, "34" * 32, 502),
+        ("12" * 48, "34" * 48, 502),
+    ],
+)
+def test_market_commitments_keep_their_distinct_widths(portal, transaction_root, state_root, expected_status):
+    market = copy.deepcopy(MARKET)
+    market.update(tx_root=transaction_root, state_root=state_root)
+    with portal("fixture", market=market) as base:
+        _, body = get(base + "/api/config")
+        advertised = json.loads(body)["capabilities"]["market"]
+        assert advertised["available"] is (expected_status == 200)
+        assert advertised["status"] == ("available" if expected_status == 200 else "error")
+        status, body = get(base + "/api/market/v1")
+        assert status == get(base + "/markt")[0] == expected_status
+        expected = market if expected_status == 200 else {"error": "Marktsamenvatting geweigerd"}
+        assert json.loads(body) == expected
