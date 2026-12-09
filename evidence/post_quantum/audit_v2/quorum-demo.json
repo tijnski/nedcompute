@@ -1,0 +1,38 @@
+{
+  "cases": {
+    "clock_rollback_rejected": true,
+    "duplicate_votes_rejected": true,
+    "durable_vote_reused_after_restart": true,
+    "expired_votes_rejected": true,
+    "fourth_replica_offline": true,
+    "hybrid_anchor_certificate_valid": true,
+    "hybrid_three_of_four_valid": true,
+    "invalid_prefix_proof_rejected": true,
+    "legacy_anchor_preserved": true,
+    "legacy_certificate_still_valid": true,
+    "legacy_semantic_replay_checked_separately": true,
+    "missing_pq_rejected": true,
+    "old_vote_rejected": true,
+    "tampered_leaf_rejected": true,
+    "two_votes_rejected": true,
+    "v2_inclusion_verified": true
+  },
+  "configured_audit_nodes": 4,
+  "consistency_proof_hashes": 1,
+  "inclusion_proof_hashes": 1,
+  "legacy_anchor_size": 1,
+  "limitations": [
+    "Four local logical replicas, not a distributed deployment or BFT consensus.",
+    "Legacy semantic replay checked separately, not enforced by the hybrid vote profile.",
+    "Certificates attest the root, not inference correctness or external metering.",
+    "One illustrative local timing sample; not a throughput estimate."
+  ],
+  "new_checkpoint_size": 2,
+  "participating_audit_nodes": 3,
+  "quorum_verification_ms": 1.147,
+  "root_profile": "onegov-merkle-sha384-v2",
+  "status": "verified_local_synthetic",
+  "three_sequential_vote_generation_ms": 4.736,
+  "total_vote_wire_bytes": 16866,
+  "vote_profile": "onegov-hybrid-checkpoint-v1"
+}

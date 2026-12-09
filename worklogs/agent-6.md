@@ -39,3 +39,17 @@ All file links above are relative to the repository root except short implementa
 6. No changes to shared contracts, Agent 5 code, README or gateway. No public release, no deployment, no merge. Independent review, production performance and compliance remain pending.
 
 Suggested jury language: "We independently demonstrated a crypto-agile hybrid signing profile and strict hybrid TLS key establishment on synthetic local peers, with receipt tamper/replay rejection and an explicitly versioned audit-root bridge. Integration into the runtime and production trust/PKI governance remains future work." Not "quantum-secure government network" or "proof of inference."
+
+## Continuation: hybrid audit quorum and SHA-384 proofs
+
+Source qualification commit: 2bcb2f0218339e5b8821198cc0f99f95571ce39f.
+Agent 5 read-only source revision: 5a05ee5f571ea25aee6c952432419fc8cf1a5388.
+This supersedes the earlier pending status for SHA-384 compact proofs and fixed-roster hybrid quorum/last-vote persistence.
+
+- Implemented versioned compact inclusion and consistency proofs without changing existing v1 or v2 root bytes. Exercised 2,080 inclusion and 2,145 prefix-consistency cases over trees of 0–64 leaves, including malformed/tampered proof rejection.
+- Added immutable, epoch/anchor-bound public audit roster of four distinct Ed25519 + ML-DSA-65 key pairs; three or four unique current dual-signature votes required. No legacy fallback.
+- Each replica verifies its local dual-root prefix, migration anchor and signed durable prior vote; SQLite serializes vote creation and reuses an identical current vote. Rejects conflicting/truncated history, corrupted persisted vote, backwards signing time and cross-epoch substitution.
+- Actual Agent 5 legacy certificate and separately executed registrar-bound semantic replay verified in the synthetic migration demo; legacy roots remain unchanged. Three hybrid replicas produced the next checkpoint with the fourth offline.
+- Local demo: 16/16 checks true; 3-vote bundle 16,866 bytes; sequential vote generation 4.736 ms; quorum verification 1.147 ms. Single illustrative timing sample, not a production benchmark.
+- Qualification: 81 focused tests passed in 1.31 s; 137 full tooling tests passed in 15.80 s; no skips; Ruff passed. See evidence/post_quantum/audit_v2/manifest.json and associated outputs.
+- Remaining: atomic hybrid business acceptance with Agent 5, semantic replay bound to the hybrid vote profile, client-side retained checkpoint/non-regression, production epoch/revocation governance, rollback-resistant storage, live gateway transport and independent review. The certificate authenticates a log root, not model execution or consensus. Agent 5 and shared files remain untouched.
