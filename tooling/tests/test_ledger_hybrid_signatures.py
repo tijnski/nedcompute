@@ -123,6 +123,9 @@ def test_hybrid_chain_refuses_classical_partial_and_foreign_votes(chain, tmp_pat
     refused({**votes, "ministerie": forged})
     flipped = good["mldsa65"][:-2] + ("00" if good["mldsa65"][-2:] != "00" else "01")
     refused({**votes, "ministerie": {**good, "mldsa65": flipped}})
+    # One encoding only: the same signature in upper-case hexadecimal is another string and is refused.
+    refused({**votes, "ministerie": {**good, "mldsa65": good["mldsa65"].upper()}})
+    refused({**votes, "ministerie": {**good, "ed25519": good["ed25519"].upper()}})
     # A hybrid vote for another header, another scope or another chain does not transfer.
     later = {**header, "time_ms": header["time_ms"] + 1}
     with pytest.raises(MarketRejected, match="invalid_signature"):
@@ -280,6 +283,8 @@ def test_hybrid_actor_cannot_sign_classically_or_with_another_key(signed_chain):
         [],
     ):
         refused(bad)
+    for part in ("ed25519", "mldsa65", "pq_key"):
+        refused({**signature, part: signature[part].upper()})  # one encoding only
     # A stranger's key with the stranger's valid signature does not match the fingerprint.
     stranger = MLDSA65PrivateKey.generate()
     refused(transaction((ed, stranger), genesis, "admin-ministerie", 1, "issue_vote", VOTE)["signature"])
@@ -396,3 +401,43 @@ def test_a_prepared_block_is_completed_although_a_hybrid_signature_never_repeats
         assert len(record["votes"]) == 4 and net.state()["nonces"]["admin-ministerie"] == 1
         net.finalize([op.sign("admin-ministerie", "issue_vote", {**VOTE, "proposal": "p2"})])
         assert net.state()["nonces"]["admin-ministerie"] == 2
+
+
+def test_a_block_that_would_exceed_the_canonical_limit_is_refused_before_any_vote(signed_chain, tmp_path):
+    world, classical, genesis, keys, actor_keys, pairs = signed_chain
+    with Network(tmp_path, world, genesis, pairs) as net:
+        admins = [name for name in actor_keys if name.startswith("admin-")]
+        providers = [name for name in actor_keys if name.startswith("provider-")]
+        start = clock_ms()
+        signed = (
+            [
+                transaction(
+                    actor_keys[name], genesis, name, 1, "issue_vote", {**VOTE, "proposal": f"p-{name}"}
+                )
+                for name in admins
+            ]
+            + [
+                transaction(
+                    actor_keys[name],
+                    genesis,
+                    name,
+                    1,
+                    "offer",
+                    {
+                        "site": name.removeprefix("provider-"),
+                        "capacity": 10,
+                        "price": 5,
+                        "start": start,
+                        "expires": start + 60_000,
+                    },
+                )  # fmt: skip
+                for name in providers[:3]
+            ]
+        )
+        # Seven hybrid transactions do not fit the 64 KiB canonical limit of a block; six just do.
+        assert len(signed) == 7 and sum(len(canonical(tx)) for tx in signed) > 65_536
+        with pytest.raises(MarketRejected, match="block_too_large"):
+            net.finalize(signed)
+        # Nothing was voted on, so nothing is left to recover.
+        assert all(net.call(name, "pending") is None for name in net.nodes)
+        assert len(net.finalize(signed[:6])["votes"]) == 4

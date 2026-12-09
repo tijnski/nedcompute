@@ -287,7 +287,13 @@ class Validator:
         return read_json(row[0]) if row else None
 
     def propose(self, transactions, now):
-        return make_block(self.world, self.chain, self.state(), transactions, self.head(), now, self.machine)
+        block = make_block(self.world, self.chain, self.state(), transactions, self.head(), now, self.machine)
+        try:
+            canonical(block)
+        except ValueError:
+            # Hybrid transactions are large: say so here, before any validator is asked to vote.
+            raise MarketRejected("block_too_large") from None
+        return block
 
     def validate(self, block):
         fields(block, "header transactions")

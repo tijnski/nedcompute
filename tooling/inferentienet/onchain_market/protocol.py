@@ -17,6 +17,7 @@ VERSION = "onegov-market/v1"
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\Z")
 HEX32 = re.compile(r"[0-9a-f]{64}\Z")
 MAX_AMOUNT = 2**53 - 1
+LOWER_HEX = re.compile(r"[0-9a-f]*\Z")
 ED25519_SIGNATURE = 64
 MLDSA65_PUBLIC_KEY = 1952
 MLDSA65_SIGNATURE = 3309
@@ -112,7 +113,10 @@ def verify_hybrid(key, pq_key, scope, chain, body, signature):
         and type(signature["ed25519"]) is str
         and len(signature["ed25519"]) == 2 * ED25519_SIGNATURE
         and type(signature["mldsa65"]) is str
-        and len(signature["mldsa65"]) == 2 * MLDSA65_SIGNATURE,
+        and len(signature["mldsa65"]) == 2 * MLDSA65_SIGNATURE
+        # One encoding per signature: lower-case hexadecimal only.
+        and LOWER_HEX.fullmatch(signature["ed25519"])
+        and LOWER_HEX.fullmatch(signature["mldsa65"]),
         "invalid_signature",
     )
     data = signing_bytes(scope, chain, body)
@@ -157,7 +161,8 @@ def verify_transaction(actor, chain, body, signature):
         type(signature) is dict
         and signature.keys() == {"ed25519", "mldsa65", "pq_key"}
         and type(signature["pq_key"]) is str
-        and len(signature["pq_key"]) == 2 * MLDSA65_PUBLIC_KEY,
+        and len(signature["pq_key"]) == 2 * MLDSA65_PUBLIC_KEY
+        and LOWER_HEX.fullmatch(signature["pq_key"]),
         "invalid_signature",
     )
     try:
