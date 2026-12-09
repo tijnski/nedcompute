@@ -34,7 +34,7 @@ class Policy:
     quantum: float = 300.0
 
 
-RECOMMENDED = "deadline-pack"
+RECOMMENDED = "deadline-spread"
 CONFIGS = {p.name: p for p in (
     Policy("weighted-fifo", order="fifo", routing="native", hold=0),
     Policy("deadline-local", routing="native", hold=0),
