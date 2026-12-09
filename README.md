@@ -2,6 +2,8 @@
 
 > **Private development bootstrap, 9 December 2026.** The official starter and its history are preserved. Its 56 existing tests and Ruff checks passed during bootstrap; see [baseline evidence](evidence/bootstrap/BASELINE.md). The planned team fair-share implementation, GreenPT live connectivity, dashboard and GPU benchmarks have not yet been completed or verified.
 
+**Hosted CI:** the initial GitHub Actions job did not start because GitHub reported an account billing/spending restriction. Local test results above remain valid; no successful hosted CI run is claimed. See [the recorded run](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48269245943).
+
 ## Start the four workstreams
 
 Read [AGENTS.md](AGENTS.md), the [architecture](docs/team/ARCHITECTURE.md), [ownership](submissions/fairshare/OWNERSHIP.md) and [integration plan](submissions/fairshare/INTEGRATION.md). Each agent uses a separate branch and worktree or clone.

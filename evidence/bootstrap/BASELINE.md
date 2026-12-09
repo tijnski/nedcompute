@@ -29,3 +29,9 @@ The shared target dashboard JSON schema and its explicitly synthetic fixture wer
 - No physical GPU throughput, latency, energy or cost saving was measured.
 - Standalone scenario comparisons and final combined agent integration remain future work.
 - Four separate agent branch checks must not be presented as a combined-system test.
+
+## Hosted CI status
+
+The initial GitHub Actions run for team bootstrap `af4169d433af14ef0241244613c067c27865204e` completed with a failure annotation **before any job steps started**. GitHub reported an account billing/spending restriction. This is separate from the observed local validation above. No billing settings were changed.
+
+[Run and annotation](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48269245943).
