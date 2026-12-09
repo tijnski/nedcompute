@@ -616,3 +616,19 @@ tr.is-target>:first-child{box-shadow:inset 4px 0 0 var(--focus)}
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+/* ── Veiling (read-only auction page) ──── */
+.auction-note{background:var(--warnbg);border-inline-start-color:var(--warn);margin-block-start:var(--s4)}
+.auction-section{padding-block:var(--s6)}
+.auction-section+.auction-section{border-block-start:1px solid var(--line)}
+.auction-host{min-inline-size:0}
+.auction-host dd,.auction-host td{font-variant-numeric:tabular-nums}
+.auction-host th,.auction-host td{white-space:nowrap}
+.auction-host caption{text-align:start;white-space:normal}
+.auction-height{display:flex;flex-direction:column;gap:var(--s1);margin-block-end:var(--s4)}
+.auction-height-label{color:var(--muted);font-size:var(--step--1)}
+.auction-height strong{font:700 clamp(2.5rem,12vw,4.5rem)/1 var(--sans);color:var(--navy);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.auction-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));gap:var(--s4)}
+.auction-pair h3{margin-block-end:var(--s2)}
+.auction-state{display:inline-flex;flex-direction:column;align-items:flex-start;gap:var(--s1)}
+.auction-raw{color:var(--muted);font-size:.75rem}

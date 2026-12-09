@@ -3,6 +3,7 @@
 A caller that mounts a backend adds its pages and at most one writable route each: a live
 demonstration (``live=``) accepts one synthetic job request, the inference audit
 (``inference=``) one content request, the compute page (``compute=``) one local run.
+The auction page (``auction=``) is read-only: one page, one script and one GET route.
 """
 import argparse
 import datetime as dt
@@ -209,7 +210,8 @@ def portal_configuration(source, market=None, audit=None, *, live=False):
 
 
 def make_handler(source, endpoint, evaluation=None, security=None, *, market=None, audit=None, live=None,
-                 compute=None, compute_token=None, inference=None):
+                 compute=None, compute_token=None, inference=None, auction=None):
+    import auction_view
     import audit_view
     import live_view
     import market_view
@@ -236,6 +238,11 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
         config["capabilities"]["compute"] = {"available": True}
     if inference is not None:
         config["capabilities"]["inference"] = {"available": True}
+    if auction is not None:
+        # Accept the view or the bare backend; either way every answer passes the view's allowlist.
+        if not isinstance(auction, auction_view.AuctionView):
+            auction = auction_view.AuctionView(auction)
+        config["capabilities"]["auction"] = dict(auction_view.CAPABILITY)
     config_bytes = json.dumps(config, ensure_ascii=False).encode("utf-8")
     reports = {}
     for name, data, view in (("market", market, market_view), ("audit", audit, audit_view)):
@@ -249,6 +256,10 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
     if live is not None:
         assets = {**ASSETS, "/live.js": "text/javascript"}
         live_pages = {"/demo": live_view.demo_page(config), "/verkenner": live_view.explorer_page(config)}
+    auction_page = None
+    if auction is not None:
+        assets = {**assets, auction_view.SCRIPT: "text/javascript"}
+        auction_page = auction_view.page(config)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
@@ -308,6 +319,15 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                 self.json(404, {"error": "Niet beschikbaar"})
             else:
                 self.send_bytes(200, body, "application/json; charset=utf-8")
+
+        def auction_read(self):
+            """Serve the auction snapshot in its closed shape; a failure is the fixed 503, never earlier numbers."""
+            try:
+                status, value = auction.state()
+                body = json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            except Exception:
+                status, body = 503, json.dumps(auction_view.UNAVAILABLE).encode("utf-8")
+            self.send_bytes(status, body, "application/json; charset=utf-8")
 
         def live_submit(self):
             """The live route: one synthetic job request, every check failing closed."""
@@ -395,6 +415,10 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                 self.send_bytes(200, live_pages[self.path], "text/html; charset=utf-8")
             elif live is not None and self.path.startswith(LIVE_API):
                 self.live_read(self.path[len(LIVE_API):])
+            elif auction is not None and self.path == auction_view.ENDPOINT:
+                self.auction_read()
+            elif auction is not None and self.path == auction_view.PAGE:
+                self.send_bytes(200, auction_page, "text/html; charset=utf-8")
             elif inference is not None and inference.get(self, config):
                 return
             elif self.path == "/api/snapshot":
