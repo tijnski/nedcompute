@@ -374,7 +374,7 @@ with sync_playwright() as pw:
             stops.append(page.evaluate("""(() => { const e = document.activeElement;
                 return [e.getAttribute('aria-label') || e.textContent.trim(), getComputedStyle(e).outlineStyle]; })()"""))
         assert stops == [[name, "solid"] for name in names + [
-            "Samenvatting als JSON", "Bekijk de zeven mock-validatorvertegenwoordigers",
+            "Samenvatting als JSON", "Bekijk de vier mock-validatororganisaties",
         ]], stops
         for width in (390, 320):
             page.set_viewport_size({"width": width, "height": 700})

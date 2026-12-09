@@ -199,7 +199,7 @@
         <li><a href="/routering">Routering</a><span>Waarom een aanvraag deze route kreeg, of geweigerd werd.</span></li>
         <li><a href="/verrekening">Verrekening</a><span>Gemeld verbruik en kosten; aparte creditafwikkeling als de computemarkt is gestart.</span></li>
         <li><a href="/veiligheid">Veiligheid</a><span>Receipts, checkpointstatus en het afzonderlijke auditprofiel.</span></li>
-        <li><a href="/veiligheid#mock-validatoren">Mock-validatoren</a><span>De zeven challenge-betrokkenen als illustratieve vertegenwoordigers.</span></li>
+        <li><a href="/veiligheid#mock-validatoren">Mock-validatoren</a><span>De vier organisaties in het mock-validatornetwerk.</span></li>
         <li><a href="/over">Over dit netwerk</a><span>Uitgangspunten, begrippen en grenzen van dit prototype.</span></li>
       </ul>
     </section>
@@ -412,7 +412,7 @@
           <div>
             <h3><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-block"/></svg>Niet</h3>
             <ul>
-              <li>Prompts, antwoorden of persoonsgegevens uit opdrachten</li>
+              <li>Prompts, antwoorden of persoonsgegevens</li>
               <li>Sleutels, tokens of providergegevens</li>
               <li>Schrijfrechten: het portaal plant niets in en roept geen provider aan</li>
             </ul>
@@ -452,19 +452,16 @@
         <h2 id="mock-validatoren-title">Mock-validatoren</h2>
         <div>
           <div class="prose">
-            <p><strong>Illustratief validatornetwerk · OneGov #3</strong></p>
-            <p>De zeven bij de challenge betrokken personen worden hieronder uitsluitend als mock-vertegenwoordigers van hun organisaties weergegeven. Guido Scheuerman is de hoofd-challenge-owner namens het GovTechNL-netwerk.</p>
+            <p><strong>Validatororganisaties · OneGov #3</strong></p>
+            <p>De vier organisaties uit de challenge worden in dit prototype gemodelleerd als validatoren.</p>
           </div>
-          <dl class="principles" aria-label="Mock-validatorvertegenwoordigers">
-            <div><dt>Guido Scheuerman</dt><dd>Provincie Zuid-Holland (PZH)<br>Hoofd-challenge-owner namens het GovTechNL-netwerk</dd></div>
-            <div><dt>Sahin Özaltun</dt><dd>Provincie Zuid-Holland (PZH)</dd></div>
-            <div><dt>Melior Hoekstra</dt><dd>Ministerie van Binnenlandse Zaken en Koninkrijksrelaties (MinBZK)</dd></div>
-            <div><dt>Lennart Marijs</dt><dd>Ministerie van Binnenlandse Zaken en Koninkrijksrelaties (MinBZK)</dd></div>
-            <div><dt>Lotte Schipper</dt><dd>Ministerie van Binnenlandse Zaken en Koninkrijksrelaties (MinBZK)</dd></div>
-            <div><dt>Bas Kooistra</dt><dd>Vereniging van Nederlandse Gemeenten (VNG)</dd></div>
-            <div><dt>Bas Nijhuis</dt><dd>Belastingdienst</dd></div>
+          <dl class="principles" aria-label="Mock-validatororganisaties">
+            <div><dt>Provincie Zuid-Holland (PZH)</dt><dd>Demo-ID: <code>provincie</code></dd></div>
+            <div><dt>Ministerie van Binnenlandse Zaken en Koninkrijksrelaties (MinBZK)</dt><dd>Demo-ID: <code>ministerie</code></dd></div>
+            <div><dt>Vereniging van Nederlandse Gemeenten (VNG)</dt><dd>Demo-ID: <code>gemeenten</code></dd></div>
+            <div><dt>Belastingdienst</dt><dd>Demo-ID: <code>uitvoering</code></dd></div>
           </dl>
-          <p class="note">Deze namen zijn afkomstig uit de challengebeschrijving. Dit is geen registratie van cryptografische validatoridentiteiten, geen bevestiging van daadwerkelijke deelname als validator, en geen verklaring van goedkeuring of onderschrijving. De bestaande vier lokale demovalidators en hun quorum van drie blijven ongewijzigd; de werkelijke demostemmen staan uitsluitend in de grootboekrapporten.</p>
+          <p class="note">Dit zijn illustratieve organisatielabels bij de vier bestaande lokale demovalidators met een quorum van drie. Het is geen bevestiging van daadwerkelijke deelname of goedkeuring door deze organisaties. De technische identiteiten en ondertekenaars komen uit de grootboekrapporten.</p>
         </div>
       </section>
 
@@ -543,7 +540,7 @@
         <div class="wrap prose-grid">
           <h2 id="colophon-title">Verantwoording</h2>
           <div class="prose">
-            <p><strong>Prototype.</strong> Dit portaal is gebouwd voor de OneGov-hackathon. Het is geen officiële dienst en geen beveiligingscertificering. De gemodelleerde netwerkorganisaties, vraag, capaciteit en tarieven zijn fictief. De namen bij Mock-validatoren komen uit de challengebeschrijving en zijn geen technische identiteiten.</p>
+            <p><strong>Prototype.</strong> Dit portaal is gebouwd voor de OneGov-hackathon. Het is geen officiële dienst en geen beveiligingscertificering. Vraag, capaciteit en tarieven zijn fictief. De vier organisatielabels bij Mock-validatoren zijn uitsluitend illustratief en geen bevestiging van daadwerkelijke deelname.</p>
             <p><strong>Vormgeving.</strong> De identiteit van NetCompute is origineel. Het portaal gebruikt geen Rijkswapen, geen logo van de Rijksoverheid en geen beschermde lettertypen, en is geen uiting in de Rijkshuisstijl.</p>
             <p><strong>Toegankelijkheid.</strong> Gebouwd naar WCAG 2.2 niveau AA: toetsenbordbediening, zichtbare focus, tekstalternatieven voor elke grafiek en ondersteuning voor verminderde beweging. Getest met geautomatiseerde browsercontroles; een handmatige audit met schermlezers is nog niet uitgevoerd.</p>
             <p><strong>Contract.</strong> Snapshotcontract 0.1.0, alleen lezen. Lokale demonstratie op <code>127.0.0.1</code>.</p>

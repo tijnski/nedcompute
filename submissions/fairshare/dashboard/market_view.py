@@ -13,6 +13,15 @@ HEX64 = re.compile(r"[0-9a-f]{64}")
 HEX96 = re.compile(r"[0-9a-f]{96}")
 SAFE_INTEGER = 2**53 - 1
 
+# Presentation labels for the four existing synthetic organisation IDs, not
+# a registry of actual organisations or additional consensus participants.
+MOCK_VALIDATOR_LABELS = {
+    "provincie": "Provincie Zuid-Holland (PZH)",
+    "ministerie": "Ministerie van Binnenlandse Zaken en Koninkrijksrelaties (MinBZK)",
+    "gemeenten": "Vereniging van Nederlandse Gemeenten (VNG)",
+    "uitvoering": "Belastingdienst",
+}
+
 
 def summary(result):
     tip = result["chain"][-1]
@@ -187,12 +196,17 @@ def page(data, portalconfig=None):
             for item in data["jobs"]
         ),
     )
+    mock_validator_names = [
+        f"{MOCK_VALIDATOR_LABELS[validator]} [{validator}]"
+        if validator in MOCK_VALIDATOR_LABELS else f"Onbekend organisatielabel [{validator}]"
+        for validator in data["validators"]
+    ]
     finality = table(
         "Laatste blok in het demoverslag",
         ("Metriek", "Waarde"),
         (
             ("Blokhoogte", data["height"]),
-            ("Validatoren", ", ".join(data["validators"])),
+            ("Validatoren (mock)", ", ".join(mock_validator_names) or "Geen"),
             ("Ondertekenaars", ", ".join(data["finalized_by"])),
             ("Transactiewortel", data["tx_root"]),
             ("Toestandscommitment", data["state_root"]),
@@ -252,7 +266,7 @@ def page(data, portalconfig=None):
       <p class="note">De transacties en validatorstemmen in dit marktprofiel gebruiken klassieke Ed25519-handtekeningen.
       Hybride uitvoeringsreceipts maken deze buitenste grootboeklaag niet post-quantumveilig.</p>
       <p><a href="/api/market/v1">Samenvatting als JSON</a></p>
-      <p class="note"><a href="/veiligheid#mock-validatoren">Bekijk de zeven mock-validatorvertegenwoordigers</a>. Deze lijst staat los van de technische validatoren en ondertekenaars hierboven.</p>
+      <p class="note"><a href="/veiligheid#mock-validatoren">Bekijk de vier mock-validatororganisaties</a>. De organisatielabels zijn illustratief; technische validatoren en ondertekenaars komen uit het demoverslag.</p>
     </section>
   </main>
   {footer()}
