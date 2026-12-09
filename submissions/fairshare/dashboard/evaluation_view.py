@@ -12,7 +12,7 @@ import math
 from pathlib import Path
 import re
 
-SCENARIOS = ("werkdag", "drukke-dag", "storing-ministerie", "piek-uitvoering", "netcongestie")
+SCENARIOS = ("werkdag", "drukke-dag", "storing-ministerie", "piek-uitvoering", "netcongestie", "handhaving")
 MODES = ("naive", "coordinated", "fair-share")
 ORGS = ("ministerie", "uitvoering", "provincie", "gemeenten")
 BUCKETS = ("on_time", "late", "rejected", "failed", "cancelled", "remaining", "unknown")

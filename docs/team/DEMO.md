@@ -1,23 +1,25 @@
-# Three-minute demo plan
+# Three-minute jury demonstration
 
-**Rehearsed components:** inherited federation mock demo and six scenario results; the complete timed pitch and new combined system have not been rehearsed. Use the already saved outputs or rerun locally. No new live or UI capability is claimed on this branch.
+Start the [canonical offline demo](../../README.md#quickstart) before the pitch. Keep the printed dashboard URL and the saved [native comparison](../../evidence/integration/1a9ed44/scenarios/comparison.json) available. Use ordinary browser zoom and select **Drukke dag** in the comparison. The dashboard identifies mock runtime and saved simulation evidence separately.
 
-| Time | Show | Status |
+| Time | Show | Say |
 |---|---|---|
-| 0:00–0:25 | Problem: isolated peaks vs idle capacity; four independent gateways, owner decides policy | Architecture proposal |
-| 0:25–1:05 | Run inherited federation mock demo: uitvoering bijzonder stays uvo-rc1, gemeenten vertrouwelijk routes to uitvoering, overload shifts route to ministry, forbidden bijzonder from gemeenten is HTTP 403 | Mock-tested; [actual log](../../evidence/evaluation/baseline/federation-demo.log) |
-| 1:05–1:45 | Open busy-day comparison and per-origin interactive shares; explain denominator includes all original work. Naive 53.28%, coordinated 51.71%; other members protected but uitvoering suffers | Simulated, evaluated; [reports](../../evidence/evaluation/scenarios/comparison.json) |
-| 1:45–2:10 | Show proposed weights/borrowing and future dispatch reclaim; compare fair-share only after a combined successful run | Not available here; label design explicitly |
-| 2:10–2:35 | GreenPT EU real public demo only if agent 2 has verified the pinned EU model and bounded live run; otherwise show a clearly marked offline mock and EU adapter design | Live not verified here; no simulated response presented as real |
-| 2:35–3:00 | Covenant + SLA, receiver control, priority and two-sided settlement, local-sensitive boundary, no physical GPU savings claim | Governance proposal |
+| 0:00–0:25 | Overzicht | Vier organisaties houden hun eigen beslisbevoegdheid. De demo draait echte lokale gateways die gesimuleerde inferentie uitvoeren. |
+| 0:25–1:05 | Routering and the terminal checks | Een bijzonder verzoek blijft lokaal. Een toegestaan verzoek gaat naar een andere organisatie voor een model dat lokaal ontbreekt. De ontvangende gateway weigert een bijzonder verzoek van een peer. Een gestopte gateway verdwijnt uit de capaciteit en keert na herstart terug. |
+| 1:05–1:45 | Capaciteit, Drukke dag | Ontvangers beschermen eigen en kritieke capaciteit en lenen ongebruikte ruimte uit. Op de drukke dag is 53,28% van het aangeboden referentiewerk op tijd met naïeve routering, 51,71% met gecoördineerde routering en 49,98% met fair-share. De cijfers maken de kosten van bescherming zichtbaar. |
+| 1:45–2:20 | Verrekening | Leg uit wie betaalt voor geverifieerd gebruik en wie krediet krijgt voor geleverde capaciteit. Toon de afzonderlijke synthetische proef voor ondertekende ontvangstbewijzen en drie-van-vier auditondertekening. |
+| 2:20–3:00 | Veiligheid and next pilot decision | Begin met synthetische of openbare data en leg bevoegdheden vast in een convenant met toetredingsafspraken en SLA's. Voor echte data zijn goedkeuring, afdwingbare identiteit, afgebakende diagnostiek en ondertekende runtimebewijzen nodig. |
 
-From repository root:
+If the dashboard is unavailable, use the saved [runtime screenshots](../../evidence/integration/8afb969/browser-fde8b85) and label their source revision. The current GreenPT smoke record ends at HTTP 402. Its EU discovery is provider evidence. The demo remains in mock mode.
 
-~~~bash
-cd tooling
-.venv/bin/python examples/federation_demo.py
-cd ..
-tooling/.venv/bin/python submissions/fairshare/evaluation/verify_reports.py evidence/evaluation/scenarios
-~~~
+## Alkemio explanation draft
 
-Both commands were executed (verification on evaluator revision, demo on baseline). Running the simulation instead of loading the saved report is optional. Offline fallback: open the saved [mock route log](../../evidence/evaluation/baseline/federation-demo.log), [naive busy-day report](../../evidence/evaluation/scenarios/drukke-dag/naive/report.json), [coordinated busy-day report](../../evidence/evaluation/scenarios/drukke-dag/coordinated/report.json) and [governance proposal](GOVERNANCE.md). If agent 3 later demonstrates the fixture UI, label fixture=true; do not treat it as an actual snapshot. Never show secrets, prompt/answer bodies or private government data. No separate pitch deck or submission is created by this branch.
+Overheden kunnen rekenruimte delen terwijl iedere organisatie haar eigen data- en capaciteitsbeleid toepast. De ontvangende gateway controleert identiteit, classificatie, model, prioriteit en beschikbare ruimte. In de demo blijft bijzonder werk bij de bron, wordt toegestaan werk naar een peer gerouteerd, en herstelt de routeplanning na een gatewaystoring. Tijdelijk ongebruikte capaciteit kan worden geleend, met beschermde ruimte voor lokaal en kritisch werk.
+
+Het voorstel is een tijdelijk samenwerkingsconvenant met toetredingsafspraken en SLA's. Leg rollen voor classificatie, capaciteit, tarieven, geschillen en incidenten vast. Een geverifieerd verbruik vormt de grondslag voor een debet bij de afnemer en een credit bij de aanbieder. Ondertekende ontvangstbewijzen en quorumcontrole zijn aangetoond op afzonderlijke synthetische logboeken.
+
+Alle demonstratieverzoeken, capaciteiten en tarieven zijn fictief. De simulaties tonen meetbare verschillen in tijdige afhandeling. Op de drukke dag levert fair-share minder tijdig behandeld referentiewerk op dan de twee basisvarianten. Live GreenPT-generatie, productie-identiteiten en juridische toestemming staan open. [Criteriabewijs](../integration/EVIDENCE_INDEX.md)
+
+## Deck draft
+
+Use six slides for an original deck: the allocation problem; local control and receiving policy; mock routing and recovery; busy-day results with denominator; covenant and settlement; conditions for a bounded pilot. The challenge permits up to ten slides. The public source link, approved deck and Alkemio entry are release gates.

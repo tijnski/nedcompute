@@ -321,7 +321,7 @@ async function refresh(){
   }finally{loading=false;$("refresh").disabled=false;updateFreshness();}
 }
 const evalModes=["naive","coordinated","fair-share"];
-const evalLabels={"werkdag":"Werkdag","drukke-dag":"Drukke dag","storing-ministerie":"Storing ministerie","piek-uitvoering":"Piek uitvoering","netcongestie":"Netcongestie"};
+const evalLabels={"werkdag":"Werkdag","drukke-dag":"Drukke dag","storing-ministerie":"Storing ministerie","piek-uitvoering":"Piek uitvoering","netcongestie":"Netcongestie","handhaving":"Tijdkritische handhaving"};
 const percent=new Intl.NumberFormat("nl-NL",{style:"percent",minimumFractionDigits:2,maximumFractionDigits:2});
 function evalMetric(row){
   if(row?.metrics?.on_time_share!=null)return percent.format(row.metrics.on_time_share);

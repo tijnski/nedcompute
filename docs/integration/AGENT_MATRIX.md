@@ -1,0 +1,20 @@
+# Agent integration matrix
+
+Remote branch inventory fetched 9 December 2026. A short commit identifies a revision in this repository. Branch-level evidence and combined evidence are linked separately in the [evidence index](EVIDENCE_INDEX.md).
+
+| Agent | Latest contribution | Integrated revision | Qualification and dependency |
+|---|---|---|---|
+| 1 · Fair-share scheduler | `cfce937` | `cfce937` via `2e85dcd` | Combined scheduler lifecycle, admission and simulation. Benchmark gaps under saturation remain open. |
+| 2 · Runtime and GreenPT | `c4fb2ee` | `c4fb2ee` via `8afb969`, strict status integration in `3a22f2a` | Real loopback HTTP with mock execution. EU discovery authenticated, generation returned HTTP 402. |
+| 3 · Dashboard | `0e766d3` | `0e766d3` via `d09e514` | Combined runtime snapshot and browser tests. Native report consumer supports current and historical formats. |
+| 4 · Evaluation | `ce12e01` | `ce12e01` via `8d1ae8c`, native history in `1a9ed44` | Original workload, request counts, native attempts and retry state reconciled. Governance proposal also integrated. |
+| 5 · Distributed trust | `5a05ee5` | `5a05ee5` via `0acbca7` | Synthetic Ed25519 enrollment, receipts, settlement and semantic replay. The alternative `7c9f89c` review branch has a competing layout and stays a reference. |
+| 6 · Post-quantum security | `71d798e` | `71d798e` via `94e13b8` | Synthetic atomic bridge, semantic quorum, replay/downgrade checks. TLS is a separate loopback proof. Gateway enforcement remains open. |
+| 7 · Government UI/UX | `39f8c1c` | `39f8c1c` via `fde8b85` | Chromium keyboard, reflow, reduced-motion and runtime source checks. Manual assistive-technology qualification remains open. |
+| 8 · Performance optimisation | No dedicated ref found | — | Agent 1 stress cases and simulation provide baseline. Needs a paired optimisation with unchanged invariants. |
+| 9 · Secure runtime integration | No dedicated ref found | — | Strict peer metadata authentication integrated. Signed discovery, receipt issuance and hybrid profile enforcement need an agreed gateway seam. |
+| 10 · Independent red team | No dedicated ref found | — | Component negative tests and integrator review exist. Independent findings and severity disposition remain open. |
+| 11 · Economics and sustainability | No dedicated ref found | — | Fictional tariff and settlement examples from Agents 4/5. Physical energy, GPU utilisation and savings remain unmeasured. |
+| 12 · Governance and compliance | No dedicated ref found | — | Agent 4 pilot covenant/SLA and decision rights integrated. Roles and classification remain proposals for participant approval. |
+| 13 · Jury and AI Techscan | No dedicated ref found | — | Official criterion mapping in [evidence index](EVIDENCE_INDEX.md). Independent scoring and review remain open. |
+| 14 · Demonstration and presentation | No dedicated implementation ref found | — | Canonical demo and pitch draft integrated. Private third-party slide reference `a65647e` stays on its private branch. |

@@ -25,7 +25,7 @@ from inferentienet.model import load_world
 from inferentienet.router import RoutingError
 
 ROOT = Path(__file__).resolve().parents[3]
-SCENARIOS = ("werkdag", "drukke-dag", "storing-ministerie", "piek-uitvoering", "netcongestie")
+SCENARIOS = ("werkdag", "drukke-dag", "storing-ministerie", "piek-uitvoering", "netcongestie", "handhaving")
 MODES = ("naive", "coordinated", "fair-share")
 RULE = "starter-default-model-v1: chunk tokens_in/1000*gpu_s_per_1k_in + tokens_out/1000*gpu_s_per_1k_out"
 SCHEMA_VERSION = "0.1.0"
