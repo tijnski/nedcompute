@@ -34,6 +34,8 @@ RECEIPT = {
 }
 EXAMPLES = {
     "organisation_identity": {"organisation": ISSUER, "registry_version": 1},
+    "capacity_query": {"policy": "demo-v1"},
+    "inference_request": {"job": "job-01", "attempt": "attempt-01", "policy": "demo-v1"},
     "capacity_announcement": {"available_work_units": 15, "policy_version": "demo-v1"},
     "inference_receipt": RECEIPT,
     "checkpoint": {
@@ -74,7 +76,7 @@ def accept(registry, wire, *, kind="inference_receipt", now=NOW + 1, **overrides
 
 
 @pytest.mark.parametrize("kind", sorted(KINDS))
-def test_four_message_types(environment, kind):
+def test_supported_message_types(environment, kind):
     signer, registry = environment
     result = accept(registry, sign(signer, kind=kind), kind=kind)
     assert result["payload"] == EXAMPLES[kind]

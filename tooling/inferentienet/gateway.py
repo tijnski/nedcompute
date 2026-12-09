@@ -430,6 +430,11 @@ def make_server(gateway: Gateway, host: str = "127.0.0.1", port: int = 0) -> Thr
         raise ValueError("strict demo binds only to 127.0.0.1")
 
     class Handler(JSONHandler):
+        def setup(self):
+            if gateway.runtime and not gateway.runtime.legacy_peer_status:
+                self.request.settimeout(5)
+            super().setup()
+
         def _read_body(self):
             if gateway.runtime and not 0 <= int(self.headers.get("Content-Length") or 0) <= 100_000:
                 raise ValueError("request body too large")
@@ -471,6 +476,8 @@ def make_server(gateway: Gateway, host: str = "127.0.0.1", port: int = 0) -> Thr
                     return 404, _error("unknown decision id", "not_found_error"), {}
                 return 200, decision, {}
             if method == "GET" and path == "/federation/v1/status":
+                if gateway.runtime and not gateway.runtime.legacy_peer_status:
+                    return 403, _error("hybrid peer transport required", "permission_error"), {}
                 if gateway.runtime and not gateway.runtime.peer_authorized(headers):
                     return 403, _error("unauthorized peer", "permission_error"), {}
                 return 200, gateway.status(), {}
@@ -500,6 +507,7 @@ def enable_runtime(
     creds=None,
     provider_config=None,
     admission_policy=None,
+    adapter_factory=StrictGateway,
 ):
     """Enable strict mode before listeners start; real admission required outside tests."""
     if api is None:
@@ -535,7 +543,7 @@ def enable_runtime(
                 if execution_mode == "live" and budgets[g.org] > 0
                 else None
             )
-            g.runtime = StrictGateway(
+            g.runtime = adapter_factory(
                 g,
                 api,
                 creds,

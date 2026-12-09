@@ -77,6 +77,9 @@ def credentials(environ=os.environ):
 
 
 class StrictGateway:
+    legacy_peer_status = True
+    return_cached_attempt = True
+
     def __init__(
         self,
         gateway,
@@ -240,14 +243,11 @@ class StrictGateway:
         # Local state is read directly; peer state comes from authenticated loopback HTTP.
         for sid, st in self.status()["sites"].items():
             result[sid] = self.site_snapshot(st)
-        headers = {"X-Origin-Org": self.gw.org, "Authorization": "Bearer " + self.peer[self.gw.org]}
         for org, url in self.gw.peers.items():
             if not self.loopback(url):
                 continue
             try:
-                status, body, _ = request_json(
-                    url + "/federation/v1/status", headers=headers, timeout=self.gw.timeout
-                )
+                status, body, _ = self.peer_status(org, url)
                 if (
                     status != 200
                     or body.get("org") != org
@@ -262,6 +262,10 @@ class StrictGateway:
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
                 continue
         return result
+
+    def peer_status(self, org, url):
+        headers = {"X-Origin-Org": self.gw.org, "Authorization": "Bearer " + self.peer[self.gw.org]}
+        return request_json(url + "/federation/v1/status", headers=headers, timeout=self.gw.timeout)
 
     @staticmethod
     def site_snapshot(st):
@@ -366,6 +370,9 @@ class StrictGateway:
         origin, target = headers.get("X-Origin-Org"), headers.get("X-Target-Site")
         if not self.peer_authorized(headers):
             return error(403, "unauthorized")
+        return self.receive_federated(body, headers, origin, target)
+
+    def receive_federated(self, body, headers, origin, target):
         try:
             parsed = self.parse(body, headers, federation=True)
         except (ValueError, TypeError):
@@ -409,7 +416,7 @@ class StrictGateway:
         with self.gw.lock:
             if aid in self.outgoing:
                 old_id, old_critical, response = self.outgoing[aid]
-                if old_id != reqid or old_critical != critical:
+                if not self.return_cached_attempt or old_id != reqid or old_critical != critical:
                     return error(409, "duplicate_attempt")
                 return response
             previous = self.logical_requests.get(reqid)
@@ -555,11 +562,10 @@ class StrictGateway:
             if not url or not self.loopback(url):
                 return error(503, "provider_unavailable")
             # The receiver owns the admission. No blind retry on HTTP 503 or disconnect.
-            status, resp, out = request_json(
-                url + "/federation/v1/chat/completions",
+            status, resp, out = self.peer_chat(
+                site.owner, url,
                 {"model": decision.model, "messages": messages, "max_tokens": output},
                 {
-                    "Authorization": "Bearer " + self.peer[org],
                     "X-Origin-Org": org,
                     "X-Target-Site": site.id,
                     "X-Data-Class": dc,
@@ -569,7 +575,6 @@ class StrictGateway:
                     "X-Attempt-Id": aid,
                     "X-Deadline": str(deadline),
                 },
-                timeout=40,
             )
             known_states = {"completed", "rejected", "failed", "cancelled", "unknown"}
             if (
@@ -583,6 +588,10 @@ class StrictGateway:
         resp.update(routing=routing, request_id=reqid, attempt_id=aid)
         out.update({"X-Route-Outcome": decision.outcome, "X-Route-Site": site.id, "X-Route-Decision": reqid})
         return status, resp, out
+
+    def peer_chat(self, org, url, body, headers):
+        headers = {**headers, "Authorization": "Bearer " + self.peer[self.gw.org]}
+        return request_json(url + "/federation/v1/chat/completions", body, headers, timeout=40)
 
     def snapshot(self):
         rows, decisions, shares, providers, errors = [], [], {}, [], []

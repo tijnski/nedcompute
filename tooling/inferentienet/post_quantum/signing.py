@@ -21,7 +21,16 @@ from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey, M
 
 HYBRID_V1 = "onegov-ed25519-mldsa65-v1"
 SCHEMA = "onegov-signing-envelope-v1"
-KINDS = frozenset({"organisation_identity", "capacity_announcement", "inference_receipt", "checkpoint"})
+KINDS = frozenset(
+    {
+        "organisation_identity",
+        "capacity_query",
+        "capacity_announcement",
+        "inference_request",
+        "inference_receipt",
+        "checkpoint",
+    }
+)
 DOMAIN = b"OneGov/federation/signing/v1\x00"
 KEY_DOMAIN = b"OneGov/federation/key-id/v1\x00"
 MAX_WIRE = 65536
