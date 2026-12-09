@@ -104,6 +104,17 @@ Every connection to `audit.db` sets `PRAGMA secure_delete=ON`, so deleted rows a
 | Unmanaged backups | Any copy of `audit.db`, `runtime.db`, replicas, validator stores, key files, or of the keystore | Not managed by this code | None | n/a | n/a |
 | The audit ledger itself | Commitments, proofs, attestations, governance, disclosed aggregates | Immutable and replicated to every validator | None, by design | n/a | n/a |
 
+### 4e. Validator sidecars: only on a chain with the blob ledger enabled
+
+| Tier | Holds | Rule | Enforced bound | On failure | Evidence |
+|---|---|---|---|---|---|
+| `sidecars` table in each validator store | Ciphertext of one encrypted bundle per finalized interval: the interval's private records, zero-padded to the chain's one replica size. No key | The expiry stated in the `blob` transaction: the earliest record deadline of the bundle, and never more than 720 hours after the block (ledger rule `blob_retention_out_of_bounds`) | A at the expiry, on every read, by the validator's wall clock. B at that validator's next request of any kind, at most once a second, with `secure_delete` and a truncating checkpoint of the write-ahead log. An honest validator is assumed for both | A validator that does not delete keeps ciphertext it cannot read once the key is destroyed. Nothing reports it | `test_validators_delete_the_blob_at_its_expiry_and_the_commitment_stays` |
+| Replica key: vault item of kind `replica_key` | The 256-bit key of one bundle | Formula of section 1 with the earliest record deadline of the bundle as source deadline | A, B and C as for any vault item. On erasure of any record of the interval: A in the same call | As for any vault item | `test_erasing_one_record_revokes_the_replica_of_its_interval` |
+| `replicas` table in `audit.db` | Per interval: sequence range, blob digest, key item reference, expiry, state | Row deleted at the expiry; the key reference is cleared on revocation | B: `Registrar.purge()` | As for the journal | Same test |
+| `blob` transaction | Stream, interval, digest, size, expiry | Immutable, as every transaction | None, by design | n/a | n/a |
+
+Details and limits: [BLOB_LEDGER.md](BLOB_LEDGER.md).
+
 ## 5. The runtime generation: an open deployment gate
 
 The pre-existing secure runtime keeps per-attempt rows and an append-only ledger of full receipts. The audit profile cannot delete from them.

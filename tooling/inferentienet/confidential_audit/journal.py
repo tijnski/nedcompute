@@ -139,6 +139,10 @@ class Registrar:
                 "CREATE TABLE IF NOT EXISTS opening (id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT)"
             )
             db.execute("CREATE TABLE IF NOT EXISTS counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL)")
+            # Encrypted replicas held by the validators: which interval, which blob, which key item.
+            db.execute("""CREATE TABLE IF NOT EXISTS replicas (
+                epoch INTEGER PRIMARY KEY, first_seq INTEGER NOT NULL, last_seq INTEGER NOT NULL,
+                digest TEXT, key_item TEXT, expires_ms INTEGER, state TEXT NOT NULL)""")
             db.execute("""CREATE TABLE IF NOT EXISTS access_log (
                 at INTEGER NOT NULL, role TEXT NOT NULL, action TEXT NOT NULL, status INTEGER NOT NULL)""")
             identity = compact({"org": org, "chain": chain, "curve": curve, "schema": RECORD_SCHEMA})
@@ -793,6 +797,9 @@ class Registrar:
         except sqlite3.OperationalError:
             pass
         revoked = self.vault.request_erasure(group=group)
+        # The copy of this record at the validators is ciphertext under the key of its
+        # interval's replica. That key goes too; the validators' copy becomes unreadable now.
+        revoked += self.revoke_replicas(seq)
         staged = [value for key, value in json.loads(content or "{}").items() if key in ("request", "result")]
         if staged:
             revoked += self.vault.request_erasure(item_ids=staged, reason="erasure_requested")
@@ -818,9 +825,103 @@ class Registrar:
                 (FINAL, now),
             )
             db.execute("DELETE FROM access_log WHERE at<=?", (now - MAX_RETENTION_S,))
+            db.execute("DELETE FROM replicas WHERE expires_ms IS NOT NULL AND expires_ms<=?", (now * 1000,))
             if removed:
                 self.count(db, "private_rows_purged", removed)
         return removed
+
+    # --- encrypted replicas at the validators --------------------------------------
+    def replica_next(self):
+        """The oldest finalized interval that has no replica decision yet, or one to submit again."""
+        with self.tx() as db:
+            row = db.execute(
+                "SELECT epoch FROM replicas WHERE state='sealed' ORDER BY epoch LIMIT 1"
+            ).fetchone()
+            if row is None:
+                row = db.execute(
+                    "SELECT i.epoch FROM intervals i LEFT JOIN replicas r ON r.epoch=i.epoch "
+                    "WHERE i.state=? AND r.epoch IS NULL ORDER BY i.epoch LIMIT 1",
+                    (FINAL,),
+                ).fetchone()
+            if row is None:
+                return None
+            interval = db.execute(
+                "SELECT epoch, first_seq, gap, count FROM intervals WHERE epoch=?", (row[0],)
+            ).fetchone()
+        return (
+            None
+            if interval is None
+            else dict(zip(("epoch", "first_seq", "gap", "count"), interval, strict=True))
+        )
+
+    def replica_entries(self, interval):
+        """The sealed records of an interval that still exist, and the earliest of their deadlines."""
+        start = interval["first_seq"] + interval["gap"]
+        with self.tx() as db:
+            rows = db.execute(
+                "SELECT seq, item, deadline FROM journal WHERE seq>=? AND seq<? AND item IS NOT NULL "
+                "ORDER BY seq",
+                (start, start + interval["count"]),
+            ).fetchall()
+        entries, deadline = [], None
+        for seq, item, limit in rows:
+            try:
+                entries.append((seq, self.vault.get(item, purpose="replication")))
+            except Unavailable:
+                continue
+            deadline = limit if deadline is None else min(deadline, limit)
+        return entries, deadline
+
+    def replica_put(self, interval, *, state, key_item=None, expires_ms=None):
+        """Record the decision for an interval. With a key item, erasure can revoke it from here on."""
+        first = interval["first_seq"]
+        with self.tx() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO replicas VALUES (?,?,?,NULL,?,?,?)",
+                (interval["epoch"], first, first + interval["gap"] + interval["count"] - 1, key_item,
+                 expires_ms, state),
+            )  # fmt: skip
+            self.count(db, "replicas_" + state)
+
+    def replica_update(self, epoch, *, state, digest=None):
+        """Advance a sealed replica. A replica that erasure revoked in the meantime stays revoked."""
+        with self.tx() as db:
+            changed = db.execute(
+                "UPDATE replicas SET state=?, digest=COALESCE(?, digest) WHERE epoch=? AND state='sealed'",
+                (state, digest, epoch),
+            ).rowcount
+            if changed and state != "sealed":
+                self.count(db, "replicas_" + state)
+        return bool(changed)
+
+    def replica(self, epoch):
+        with self.tx() as db:
+            row = db.execute(
+                "SELECT epoch, first_seq, last_seq, digest, key_item, expires_ms, state FROM replicas "
+                "WHERE epoch=?",
+                (epoch,),
+            ).fetchone()
+        keys = ("epoch", "first_seq", "last_seq", "digest", "key_item", "expires_ms", "state")
+        return None if row is None else dict(zip(keys, row, strict=True))
+
+    def revoke_replicas(self, seq):
+        """Destroy the key of every replica that covers sequence position ``seq``."""
+        if seq is None:
+            return 0
+        with self.tx() as db:
+            rows = db.execute(
+                "SELECT epoch, key_item FROM replicas WHERE first_seq<=? AND last_seq>=? "
+                "AND key_item IS NOT NULL",
+                (seq, seq),
+            ).fetchall()
+        # The key is destroyed first. Only then is the reference dropped, so a failure here
+        # leaves the reference in place and the erasure can be repeated.
+        revoked = sum(self.vault.request_erasure(item_ids=[item]) for _, item in rows)
+        with self.tx() as db:
+            for epoch, _ in rows:
+                db.execute("UPDATE replicas SET state='revoked', key_item=NULL WHERE epoch=?", (epoch,))
+                self.count(db, "replicas_revoked")
+        return revoked
 
     def log_access(self, role, action, status):
         """Security log of the audit API: time, role, action and outcome. No identifiers.

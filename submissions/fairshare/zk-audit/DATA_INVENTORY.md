@@ -80,6 +80,14 @@ Each validator keeps a SQLite file `<run>/<validator>.db` with tables `metadata`
 | `state.approvals`: proposal → `action`, digest of subject and value, voter organisations, opening organisation (`by`), `expires_ms` | Open governance proposals, at most 16 in total and 4 per opening organisation | V, CO | Voting behaviour per organisation | `proposal_ttl_ms` from the first vote, default seven days | Dropped from state when decided or expired; block history keeps the votes |
 | Validator private key (Ed25519; on a chain with hybrid votes also the ML-DSA-65 seed) | Vote signing | OP of that validator | Organisation identity | None | In process memory only in this prototype (`ca/deploy.py` generates it, `onchain_market/chain.py` passes raw bytes to the child process). No custody, rotation or destruction procedure exists |
 
+### 3a. Validator sidecars: only on a chain with the blob ledger enabled
+
+| Field group | Purpose | Audience | Linkage risk | Clock | Deletion |
+|---|---|---|---|---|---|
+| `blob` transaction: `stream`, `epoch`, `digest`, `size`, `expires_ms` | Commitment to one encrypted replica of a finalized interval's private records | V, CO; PD through an explorer | Organisation-level: that the interval has a replica, and when it expires. The size is one constant per chain and reveals no count | None | None: it is ledger history |
+| `state.streams.<org>.blobs`, `blob_epoch` and `state.blob_ledger` (`size`, `retention_ms`) | Counters and the chain's replica rule | V, CO | Number of replicated intervals per organisation | None | None |
+| `sidecars` table of each validator store: digest, ciphertext, size, expiry, block height | Replica of the organisation's evidence, so that it survives the loss of the organisation's own store during retention | OP of each validator, as ciphertext. Nobody without the key in the organisation's vault | None without the key. The bundle holds full private records: identifiers, classification, usage, charge and the native receipt | The expiry in the transaction: the earliest record deadline of the bundle, at most 720 hours after the block | By each validator at the expiry, at its next call. Not verifiable by the organisation. See [BLOB_LEDGER.md](BLOB_LEDGER.md) |
+
 ## 4. Native receipts
 
 A native receipt is the executor's hybrid-signed envelope (`post_quantum/signing.py`, `secure_runtime/runtime.py` `seal_result`). It exists in three places: the native runtime ledger and its replicas (section 7), the private record in the vault (section 5), and transiently in gateway memory.
