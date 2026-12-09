@@ -23,6 +23,7 @@ from .protocol import (
     digest,
     fields,
     integer,
+    pq_fingerprint,
     read_json,
     require,
     sign,
@@ -105,6 +106,29 @@ def hybrid_votes(genesis, validators):
     pq = {name: MLDSA65PrivateKey.generate() for name in validators}
     roster = {name: key.public_key().public_bytes_raw().hex() for name, key in pq.items()}
     return {**genesis, "validators_pq": roster}, {name: (validators[name], pq[name]) for name in validators}
+
+
+def hybrid_transactions(genesis, keys):
+    """Add a fresh ML-DSA-65 key per genesis actor. Returns the genesis and the signing key pairs.
+
+    The actor record stores only the key's fingerprint; the key itself travels with each
+    transaction. An actor registered this way can never sign with Ed25519 alone.
+    """
+    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+
+    actors = genesis["actors"]
+    require(
+        keys.keys() == actors.keys() and not any("pq" in row for row in actors.values()), "invalid_actors"
+    )
+    pairs = {name: (key, MLDSA65PrivateKey.generate()) for name, key in keys.items()}
+    signed = {name: {**row, "pq": pq_fingerprint(pairs[name][1])} for name, row in actors.items()}
+    return {**genesis, "actors": signed}, pairs
+
+
+def transaction_profile(genesis):
+    """How the actors of this chain sign: hybrid only when every genesis actor is registered hybrid."""
+    actors = genesis["actors"].values()
+    return VOTES_HYBRID if actors and all("pq" in row for row in actors) else VOTES_CLASSICAL
 
 
 def verify_certificate(genesis, block, votes):

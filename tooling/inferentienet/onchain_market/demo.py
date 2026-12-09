@@ -15,6 +15,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 
 from ..catalog import DATA_DIR
 from ..httpjson import request_json
@@ -22,7 +23,7 @@ from ..model import load_world
 from ..secure_runtime.cluster import ClusterState, cluster
 from .api import gateway_endpoint
 from .chain import Network, audit_chain, clock_ms, proof, verify_proof
-from .protocol import VERSION, digest, require, transaction, world_commitment
+from .protocol import VERSION, digest, pq_fingerprint, require, transaction, world_commitment
 from .runtime import execute, seal_settlement
 from .state import DAY, DEFAULT_PERIOD
 
@@ -94,10 +95,16 @@ class Operator:
 
     def enroll(self, admin, name, cap, tiers):
         key = self.keys[name] = Ed25519PrivateKey.generate()
+        extra = {}
+        if type(self.keys[admin]) is tuple:
+            # An actor that signs with both keys enrols actors that do so too.
+            pq_key = MLDSA65PrivateKey.generate()
+            self.keys[name], extra = (key, pq_key), {"pq": pq_fingerprint(pq_key)}
         return self.send(
             admin,
             "delegate",
             {
+                **extra,
                 "id": name,
                 "key": key.public_key().public_bytes_raw().hex(),
                 "limit": cap,

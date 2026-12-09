@@ -35,7 +35,7 @@ from ..onchain_market.protocol import (
     ident,
     integer,
     require,
-    verify,
+    verify_transaction,
 )
 from ..post_quantum.signing import HybridPublicKey, verify_signature
 from . import fieldhash as fh
@@ -460,7 +460,7 @@ def apply(state, world, chain, signed, now):
     actor = state["actors"].get(name)
     require(actor is not None, "unknown_actor")
     body = {key: value for key, value in signed.items() if key != "signature"}
-    verify(actor["key"], "transaction", chain, body, signed["signature"])
+    verify_transaction(actor, chain, body, signed["signature"])
     nonce = integer(body["nonce"], 1)
     require(nonce == state["nonces"].get(name, 0) + 1, "invalid_nonce")
     kind, data = body["kind"], body["payload"]

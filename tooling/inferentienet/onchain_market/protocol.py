@@ -127,6 +127,43 @@ def verify_hybrid(key, pq_key, scope, chain, body, signature):
         raise MarketRejected("invalid_signature") from None
 
 
+def pq_fingerprint(pq_key):
+    """What an actor record stores of an ML-DSA-65 key: its SHA-256, so that the state stays small."""
+    return hashlib.sha256(pq_key.public_key().public_bytes_raw()).hexdigest()
+
+
 def transaction(key, genesis, actor, nonce, kind, payload):
+    """Sign one transaction. An (Ed25519, ML-DSA-65) key pair signs with both and carries the public key."""
     body = {"actor": actor, "nonce": nonce, "kind": kind, "payload": payload}
-    return {**body, "signature": sign(key, "transaction", digest(genesis), body)}
+    chain = digest(genesis)
+    if type(key) is not tuple:
+        return {**body, "signature": sign(key, "transaction", chain, body)}
+    classical, pq_key = key
+    signature = sign_hybrid(classical, pq_key, "transaction", chain, body)
+    return {**body, "signature": {**signature, "pq_key": pq_key.public_key().public_bytes_raw().hex()}}
+
+
+def verify_transaction(actor, chain, body, signature):
+    """Verify a transaction under the keys registered for its actor.
+
+    An actor registered with a post-quantum key fingerprint (``pq``) signs with both keys,
+    always: a classical signature of that actor is refused. The ML-DSA-65 public key travels
+    with the transaction and must match the fingerprint.
+    """
+    if "pq" not in actor:
+        verify(actor["key"], "transaction", chain, body, signature)
+        return
+    require(
+        type(signature) is dict
+        and signature.keys() == {"ed25519", "mldsa65", "pq_key"}
+        and type(signature["pq_key"]) is str
+        and len(signature["pq_key"]) == 2 * MLDSA65_PUBLIC_KEY,
+        "invalid_signature",
+    )
+    try:
+        fingerprint = hashlib.sha256(bytes.fromhex(signature["pq_key"])).hexdigest()
+    except ValueError:
+        raise MarketRejected("invalid_signature") from None
+    require(fingerprint == actor["pq"], "invalid_signature")
+    pair = {"ed25519": signature["ed25519"], "mldsa65": signature["mldsa65"]}
+    verify_hybrid(actor["key"], signature["pq_key"], "transaction", chain, body, pair)

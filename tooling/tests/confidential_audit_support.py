@@ -22,7 +22,7 @@ from types import SimpleNamespace
 from inferentienet.confidential_audit import deploy, prover
 from inferentienet.httpjson import request_json
 from inferentienet.model import load_world
-from inferentienet.onchain_market.chain import Network
+from inferentienet.onchain_market.chain import Network, hybrid_transactions, hybrid_votes
 from inferentienet.secure_runtime.cluster import ClusterState, cluster
 
 CURVE = "bls12-381"
@@ -66,6 +66,10 @@ def deployment(directory, *, min_cohort=3, manifest=None, genesis_options=None, 
     genesis, keys, validators, signers = deploy.provision(
         world, [manifest], curve=manifest["curve"], min_cohort=min_cohort, **(genesis_options or {})
     )
+    if options.pop("hybrid", False):
+        # Every actor and every validator signs with Ed25519 and ML-DSA-65.
+        genesis, keys = hybrid_transactions(genesis, keys)
+        genesis, validators = hybrid_votes(genesis, validators)
     directory.mkdir(parents=True, exist_ok=True)
     state = ClusterState.provision(directory / "runtime")
     with (
