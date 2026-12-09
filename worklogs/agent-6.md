@@ -1,0 +1,41 @@
+# Agent 6 handoff: hybrid post-quantum security
+
+- Branch: hackathon/post-quantum-security
+- Source qualification commit: cd5c09b08cc7c61b6ca2d9447d7b2aa2424b36b8
+- Base: a8696101ffeba74c7d691ece448dc39360c573f3
+- Agent 5 source reviewed and exercised: c09a243038777c97bc7afbf9d6c8f5d36fe99477, independently extracted for read-only compatibility testing. No merge or cherry-pick.
+- Local RDC environment: arm64 macOS, Python 3.14.7, cryptography 50.0.2 (OpenSSL 4.0.3 backend); TLS CLI OpenSSL 4.1.0.
+
+## Observed qualification
+
+54/54 focused tests passed (0 skipped) in 0.79 s, including actual Agent 5 source compatibility and loopback TLS. Full tooling suite: 110 passed (0 skipped) in 16.43 s. Ruff passed. See evidence/post_quantum/manifest.json and referenced outputs.
+
+- Ed25519 + ML-DSA-65 dual signatures generated and verified, both required. Altered receipt, missing PQ signature, unknown profile, algorithm substitution, wrong key, malformed input, stale/replayed/revoked key and cross-context claims rejected.
+- Owner-only SQLite registry with durable replay state, proof-of-possession enrollment adapter, trusted operator rotation/revocation. Concurrent replay test accepted exactly one.
+- Adapter preserves Agent 5 receipt fields and reads actual legacy SHA-256 root for same immutable prefix; it never strips signatures to get legacy acceptance. SHA-384 v2 root and dual-root bridge verified against local entries.
+- Actual loopback TLS 1.3 X25519MLKEM768 negotiated; verified synthetic localhost certificate; both directions of no-common-group rejected. Successful classical control separately measured. Classical ECDSA server certificate; no PQ endpoint authentication claim.
+- Benchmark 500 repetitions per operation, warm-up 10. Median hybrid envelope signing 820.854 microseconds and verification 313.188 microseconds; p95 3068.167 and 884.958 microseconds respectively. Raw key pair public bytes 1,984; raw signatures 3,373. Example envelope 5,398 bytes. Extra JSON bytes from PQ signature field 4,425 vs an intentionally invalid counterfactual stripped envelope. Measured TLS hybrid handshake 3,349 bytes vs 1,079 bytes in classical control (+2,270). These are local synthetic measurements, not deployed throughput.
+
+## Agent 4 techscan evidence index
+
+| Claim | Implementation | Evidence |
+|---|---|---|
+| Hybrid signing and rejection of tampering/replay | tooling/inferentienet/post_quantum/signing.py and demo.py | evidence/post_quantum/focused-tests.txt, tampered-receipt.json |
+| Agent 5-compatible payloads, legacy root unchanged | agent5_adapter.py and merkle.py | tooling/tests/test_post_quantum_agent5.py, focused-tests.txt |
+| Hybrid TLS KEX verified; classical-only rejected | tls_demo.py | evidence/post_quantum/tls.json |
+| Measured key/signature/time/wire sizes | benchmark.py | evidence/post_quantum/benchmark.json |
+| Risk inventory, migration gates | submissions/fairshare/post_quantum/THREAT_MODEL.md | documentation, not a deployment claim |
+| Reproduction, limits and interfaces | submissions/fairshare/post_quantum/README.md | evidence/post_quantum/manifest.json |
+
+All file links above are relative to the repository root except short implementation/evidence filenames, which are in the named post_quantum directory. Full test and lint output in evidence/post_quantum/. Only synthetic demo data; no provider credentials, private keys or actual prompts.
+
+## Integrator decisions and remaining work
+
+1. Approve optional cryptography dependency and dedicated PQ CI qualification. The starter manifest and workflows are not changed; optional test modules explicitly skip absent dependencies; do not count skips as qualification.
+2. Integrate with Agent 5's TrustStore as an asynchronous worker: both signatures + semantic validation + globally unique attempt IDs + event/replay commit atomically (or crash-safe equivalent). The branch tests demonstrate payload compatibility, not this combined state machine. No legacy fallback on required peers. Existing payer confirmation, dispute, settlement and global duplicate protections must be preserved; hybrid receipt actions not implemented.
+3. Approve hybrid enrollment/rotation governance and independently managed keys; live certificates and production PKI not implemented. Bind a required profile to each peer out of band. Use one registry per network/ledger/receiver.
+4. Implement SHA-384 compact proofs, persistent hybrid last-vote checks and 3-of-4 hybrid quorum. Retain v1 certificates. The current branch verifies individual hybrid checkpoint attestations, not a hybrid quorum.
+5. The TLS demo is a local server/client with classical certificate authentication, not an integrated government gateway link. GreenPT is not verified for post-quantum transport or identity.
+6. No changes to shared contracts, Agent 5 code, README or gateway. No public release, no deployment, no merge. Independent review, production performance and compliance remain pending.
+
+Suggested jury language: "We independently demonstrated a crypto-agile hybrid signing profile and strict hybrid TLS key establishment on synthetic local peers, with receipt tamper/replay rejection and an explicitly versioned audit-root bridge. Integration into the runtime and production trust/PKI governance remains future work." Not "quantum-secure government network" or "proof of inference."

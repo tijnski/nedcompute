@@ -1,0 +1,18 @@
+{
+  "genuine_receipt": {
+    "accepted": true
+  },
+  "missing_pq_signature": {
+    "accepted": false,
+    "reason": "missing_or_unexpected_signature"
+  },
+  "replayed_receipt": {
+    "accepted": false,
+    "reason": "replayed_or_out_of_order_sequence"
+  },
+  "synthetic": true,
+  "tampered_receipt": {
+    "accepted": false,
+    "reason": "invalid_dual_signature"
+  }
+}
