@@ -73,7 +73,7 @@
                    "defer_when_no_capacity"],
       "additionalProperties": false,
       "properties": {
-        "mode": {"enum": ["naive", "coordinated"]},
+        "mode": {"enum": ["naive", "coordinated", "fair-share"]},
         "prefer_local": {"type": "boolean"},
         "min_gain": {
           "type": "object",
@@ -100,6 +100,31 @@
           }
         },
         "defer_when_no_capacity": {"type": "boolean"}
+      }
+    },
+    "fair_share": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_queue_requests", "max_request_work_units", "local_reserve_share",
+                   "critical_reserve_share", "org_weights", "borrow_idle", "window_seconds"],
+      "properties": {
+        "max_queue_requests": {"type": "integer", "minimum": 0},
+        "max_request_work_units": {"type": "number", "exclusiveMinimum": 0},
+        "local_reserve_share": {"type": "number", "minimum": 0, "maximum": 1},
+        "critical_reserve_share": {"type": "number", "minimum": 0, "maximum": 1},
+        "org_weights": {
+          "type": "object",
+          "required": ["ministerie", "uitvoering", "provincie", "gemeenten"],
+          "additionalProperties": false,
+          "properties": {
+            "ministerie": {"type": "number", "exclusiveMinimum": 0},
+            "uitvoering": {"type": "number", "exclusiveMinimum": 0},
+            "provincie": {"type": "number", "exclusiveMinimum": 0},
+            "gemeenten": {"type": "number", "exclusiveMinimum": 0}
+          }
+        },
+        "borrow_idle": {"type": "boolean"},
+        "window_seconds": {"type": "number", "exclusiveMinimum": 0}
       }
     },
     "settlement": {

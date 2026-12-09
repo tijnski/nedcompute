@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import catalog
+from .admission import ORGS, TIERS, AdmissionPolicy
 
 # Relation between a requesting organisation and a site, and the routing path that goes with it.
 RELATION_PATH = {
@@ -149,6 +150,38 @@ class Coordination:
 
 
 @dataclass(frozen=True)
+class FairShareConfig:
+    """Reference-work limits, not GPU utilisation or money budgets."""
+
+    max_queue_requests: int = 256
+    max_request_work_units: float = 1200.0
+    local_reserve_share: float = 0.15
+    critical_reserve_share: float = 0.10
+    org_weights: dict[str, float] = field(default_factory=lambda: dict.fromkeys(sorted(ORGS), 1.0))
+    borrow_idle: bool = True
+    window_seconds: float = 900.0
+
+    def admission_policy(self, capacity: float, version: str, site: Site) -> AdmissionPolicy:
+        """Translate policy shares into the receiver's absolute outstanding-work bounds.
+
+        The site's external cap is enforced even for critical work. Ownerless providers
+        have no local tenant reserve in this simulation; their data rules still apply.
+        """
+        local_share = max(self.local_reserve_share, 1 - site.max_external_share) if site.owner else 0
+        return AdmissionPolicy(
+            version=version,
+            max_queue_requests=self.max_queue_requests,
+            max_request_work_units=self.max_request_work_units,
+            local_reserved_work_units=capacity * local_share,
+            critical_reserved_work_units=capacity * self.critical_reserve_share,
+            org_weights=dict(self.org_weights),
+            tier_order=TIERS,
+            borrow_idle=self.borrow_idle,
+            window_seconds=self.window_seconds,
+        )
+
+
+@dataclass(frozen=True)
 class Policy:
     slot_seconds: int
     data_classes: dict[str, DataClass]
@@ -157,6 +190,8 @@ class Policy:
     coordination: Coordination
     currency: str
     tasks: tuple[str, ...] = field(default=())
+    fair_share: FairShareConfig = field(default_factory=FairShareConfig)
+    version: str = "0.1"
 
 
 def build_network(raw: dict) -> Network:
@@ -218,6 +253,8 @@ def build_policy(raw: dict) -> Policy:
         ),
         currency=raw["settlement"]["currency"],
         tasks=tuple(dict.fromkeys(r["task"] for r in raw["task_models"])),
+        fair_share=FairShareConfig(**raw.get("fair_share", {})),
+        version=raw.get("version", "0.1"),
     )
 
 
@@ -266,6 +303,9 @@ def cross_check(network_raw: dict, policy_raw: dict) -> list[str]:
     for rule in policy_raw["task_models"]:
         if rule["model_class"] not in model_classes:
             errors.append(f"task_models: unknown model class {rule['model_class']!r}")
+    fair = policy_raw.get("fair_share")
+    if fair is not None and set(fair["org_weights"]) != org_ids:
+        errors.append("fair_share.org_weights must cover exactly the network organisations")
     priorities = [t["priority"] for t in policy_raw["tiers"]]
     if len(priorities) != len(set(priorities)):
         errors.append("tier priorities must be unique")

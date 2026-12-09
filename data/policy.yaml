@@ -8,7 +8,7 @@
 # classification scheme; mapping them onto BIO2 / BBN levels, the AVG and fiscal secrecy is part of the
 # challenge.
 
-version: "0.1"
+version: "0.2"
 
 # Capacity is planned and settled in blocks of this many seconds (15 minutes).
 slot_seconds: 900
@@ -106,6 +106,23 @@ coordination:
     fixed_s: 5
     runtime_fraction: 0.10
   defer_when_no_capacity: true
+
+# Fair-share settings. Reserves overlap within the hard total; neither adds capacity.
+# Site max_external_share can impose a stricter local reserve.
+# The simulator uses a 15-minute work window; runtime supplies its own configured
+# outstanding capacity and must preserve reservations at window rollover.
+fair_share:
+  max_queue_requests: 256
+  max_request_work_units: 1200
+  local_reserve_share: 0.15
+  critical_reserve_share: 0.10
+  org_weights:
+    ministerie: 1.0
+    uitvoering: 1.0
+    provincie: 1.0
+    gemeenten: 1.0
+  borrow_idle: true
+  window_seconds: 900
 
 settlement:
   pricing: fixed_tariff

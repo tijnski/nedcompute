@@ -1,19 +1,91 @@
 # Agent 1 worklog
 
-Status: not started. This file is reserved for agent 1.
+**Status:** implemented and locally mock/simulator-tested; combined runtime integration and review remain pending.
+
+- Branch: `hackathon/scheduler`
+- Starting revision: `a8696101ffeba74c7d691ece448dc39360c573f3`
+- Executed code revision: `3141166ff4871338838253005315163ee4e43cf1`
+- Isolated clone: `/tmp/onegov-agent1.nOZ1fj` on MacBook Pro, via existing Git authentication. No other branch was checked out or modified. Worklog is a subsequent documentation-only commit; its own hash is deliberately not embedded in this file.
+- Repository privacy verified using `gh repo view tijnski/onegov3-inferentie-netwerk --json isPrivate --jq .isPrivate`: `true`.
 
 ## Implemented changes
 
-None yet.
+Only Agent 1 paths changed:
+
+- `tooling/inferentienet/admission.py`: frozen contract dataclasses, pure validation/admission/selection.
+- `tooling/inferentienet/model.py`: additive `FairShareConfig` and policy version; absolute per-site policy adapter.
+- `tooling/inferentienet/router.py`: additive attributed planning snapshot, admission reason/borrowed metadata, fair-share route and CLI mode. Hard data policy before fair-share scoring. No forced placement bypass in fair-share.
+- `tooling/inferentienet/simulate.py`: weighted offer interleaving and pure selection, separate offered/attempt/complete-settlement accounting, identical-input three-mode comparison and saved run metadata.
+- `data/policy.yaml`, `data/schemas/policy.schema.json`: policy 0.2 with explicit validated fair-share settings; default routing remains coordinated.
+- `tooling/tests/test_fairshare_admission.py`, `tooling/tests/test_fairshare_simulation.py`: 65 added tests (49 pure contract, 16 router/simulator).
+- This worklog.
+
+No gateway, runtime state, GreenPT, dashboard, shared contract, dependency, generated config, or original test edits. No merge or deployment.
+
+### Decision rules and assumptions
+
+1. Validate finite, non-negative snapshot/work quantities, positive work/weights/request bound, known organisation/tier/class, and reconciled outstanding reservations. Trusted auth and destination eligibility are checked before capacity scoring. Unknown classifications fail closed; bijzonder is owner-only even if the caller incorrectly sets policy_eligible=true. The router retains the starter's own/federation vertrouwelijk relation rule.
+2. Hard cap on outstanding work; queue cap and per-attempt work cap. External reservations cannot exceed capacity minus local reserve; noncritical reservations cannot exceed capacity minus critical reserve. Bounds overlap; critical work is not extra capacity and never bypasses the external cap.
+3. Prototype defaults (not measured or agreed production settings): 256 queued attempts, 1,200 reference-work units per attempt, local reserve floor 15%, critical reserve 10%, equal organisation weights 1.0, idle borrowing enabled, 900 s fairness window. The site-specific max_external_share may raise the local reserve above 15%. Ownerless synthetic sites have no local tenant reserve. These are conservative illustrative policy choices. No money-budget borrowing.
+4. Allocate local protected entitlement to the owner; allocate the remaining shared portion by relative organisation weights. Admission charges served plus outstanding by origin. Protected local headroom remains usable despite prior service. An under-entitled member with known same/higher-tier demand is not a source of idle share. Other idle shares may be borrowed; if no under-entitled competitor has demand, use spare outstanding capacity instead of treating historical service as an additional hard cap.
+5. For already admitted queued candidates, choose first eligible priority tier (kritiek, interactief, batch), then lowest (served + running/ambiguous reserved work) / org weight across tiers, then deadline, origin, request ID, attempt ID. Subtract accepted queued work from outstanding for dispatch ranking; never reserve twice. Returning demand gets the next eligible dispatch according to this ranking. Running work is not preempted. Expired/unregistered/unauthorized candidates are not selected.
+6. At window rollover, clear only historical served work; carry outstanding reservations into the next window. On confirmed completion transfer the charge from reserved to served once in the current window. A dispatch snapshot's pending map must represent accepted queued work, not running or speculative work; admission may use additional known pending demand hints, but do not feed those into the dispatch subtraction. For dispatch pending must not exceed the corresponding reserved amount.
+7. Simulation applies outstanding-style admission to the available work budget for each 15-minute slot. It interleaves original offers by tier and reference-work-weighted org order, and uses the pure dispatcher within each site's queue. A simulated chunk already started continues across slots before subsequent selection. Non-slot-aligned windows are approximated at slot boundaries. Simulated remaining work is not a live reservation; live running/unknown work retains its full reservation until confirmed terminal state.
+8. The legacy planning snapshot has no per-origin attribution. Fair-share can interpret purely local aggregate background load conservatively as noncritical; unattributed external/background work is not silently assigned to an arbitrary tenant. Ownerless sites use an origin receiver label only in the synthetic adapter with no local reserve, after relation policy. The authoritative runtime requires exact attributed state from Agent 2. Legacy naive/coordinated placement semantics are retained.
 
 ## Observed verification
 
-No agent-specific checks executed yet.
+Execution environment: Python 3.14.6, pytest 9.0.3, PyYAML 6.0.3, jsonschema 4.26.0, openapi-spec-validator 0.9.0, ruff 0.15.1. Initial base-environment test run had 55 pass / 1 fail because openapi_spec_validator was missing. Created a separate virtualenv `/tmp/onegov-agent1.nOZ1fj-venv` with system packages and installed the already-declared dev dependency there; did not change pyproject or base environment. Initial script invocation lacked package import path; corrected using PYTHONPATH=. as shown.
 
-## Dependencies and contract requests
+Final checks on clean code revision 3141166 (from tooling/ with that venv Python):
 
-None recorded.
+| Command | Observed result / exit |
+|---|---|
+| `ruff check .` | All checks passed / 0 |
+| `python -m pytest -q` | 121 passed in 37.53s / 0 (56 inherited + 65 new) |
+| `python -m inferentienet.demand --check` | 3,466 rows, up to date / 0 |
+| `python -m inferentienet.litellm_config --check` | Configs up to date / 0 |
+| `python -m inferentienet.router --org gemeenten --data-class vertrouwelijk --task chat --load uvo-rc1=0.95` | Federatie to min-rc1 / 0 |
+| Same router command plus `--mode fair-share` | Federatie to min-rc1, uvo-rc1 skipped for critical_reserve / 0 |
+| `PYTHONPATH=. python examples/federation_demo.py` | Existing coordinated mock demo, incl. bijzonder refusal HTTP 403 / 0 |
+| `python -m inferentienet.simulate --scenario drukke-dag --compare` | Three-mode CLI comparison / 0 |
+| For each of werkdag, drukke-dag, storing-ministerie, piek-uitvoering, netcongestie: `python -m inferentienet.simulate --scenario SCENARIO --compare --out /tmp/onegov-agent1-results/SCENARIO --json` | All 5 commands / 0; 15 clean-code run manifests, byte-identical offered JSONL hashes per scenario |
+| `git diff --check` | No whitespace errors / 0 |
 
-## Handoff
+Regression: extracted starting commit with `git archive a8696101ffeba74c7d691ece448dc39360c573f3` into an isolated directory; ran both existing modes on werkdag, drukke-dag, storing-ministerie. On 3141166 all inherited summary fields for all six runs matched exactly. No generated-file regeneration needed.
 
-Record branch, code commit, commands, actual results and evidence paths here.
+### Scenario comparison (simulation only)
+
+Primary metric = on-time completed original reference work / ALL original offered reference work. Same manifest across each row. Default 300-ref-work chunk target, drain 32 slots, no random seed.
+
+| Scenario | Chunks | Offered ref-work | Naive | Coordinated | Fair-share |
+|---|---:|---:|---:|---:|---:|
+| werkdag | 5,868 | 1,011,731.338 | 100.000% | 100.000% | 100.000% |
+| drukke-dag | 7,936 | 1,628,977.642 | 53.281% | 51.710% | 49.977% |
+| storing-ministerie | 5,868 | 1,011,731.338 | 99.189% | 98.987% | 95.771% |
+| piek-uitvoering | 7,912 | 1,623,457.642 | 59.713% | 51.585% | 49.847% |
+| netcongestie | 5,868 | 1,011,731.338 | 100.000% | 99.048% | 94.616% |
+
+All chunks finished by end of these 15 drained runs (zero rejected/remaining); the separate admission-disabled test verifies remaining demand stays in the denominator even with many attempts and no completion. Fair-share normal-day weighted mean slot-relative delay 98.7 s vs naive 145.6 s/coordinated 131.6 s. Fair-share drukke-dag 6,877.1 s vs naive 1,273.2 s/coordinated 6,576.4 s; 3,239 fair-share chunks deferred at least once, 5,016 on time, 2,920 late. Fair-share protects hard capacity and external headroom by construction but has a real scheduling/SLO trade-off. In drukke-dag inherited placed-own-work SLO at min/uvo/prov is 100%/6.16%/100% fair-share vs 90.02%/17.38%/91.19% naive; this is not an all-offered owner SLO. Do not claim universal improvement. The fictitious GPU counts, reference work, tariffs and estimated energy are not physical measurements.
+
+## Handoff to Agent 2
+
+Import `AdmissionRequest, AdmissionSnapshot, AdmissionPolicy, AdmissionDecision, check_admission, select_next` from `inferentienet.admission`. Use the exact frozen field names. `world.policy.fair_share.admission_policy(capacity, world.policy.version, site)` builds the configured absolute bounds for the receiver. Capacity is a configured outstanding-reference-work bound, not a physical GPU count; GreenPT money budget is separate.
+
+Under the receiving lock, build exact org/tier maps, authoritative auth and policy flags, current UTC Unix seconds and window start; check and register/reserve atomically. Duplicate attempts must not reserve or execute again; runtime may return existing authorized state. For selection, supply only accepted queued candidates with registered attempt IDs in seen_attempt_ids; pending_by_org_tier is accepted queued work, reserved_by_org_tier includes queued/running/unknown. Remove expired unstarted reservations explicitly; select_next itself makes no changes. Mark selected attempt running under the same lock, release lock before I/O, keep unknown/running reserved until reconciliation. Do not reset outstanding on window rollover. See decision rules above.
+
+Router's `SiteSnapshot` added fields are optional for backwards compatibility. For fair-share peer planning, publish honest capacity/attributed maps and keep aggregate external and total work consistent. The pure receiver seam is authoritative even when a planner selected a site. Do not change data classification, allow critical self-assignment, or treat synthetic external site as a verified GreenPT provider. No live call, locking, concurrency or provider budgets tested on this branch. Combined validation belongs to integrator.
+
+## Handoff to Agent 4
+
+- Reproduce at the code revision above from tooling/ with `python -m inferentienet.simulate --scenario SCENARIO --compare --out OUTPUT --json`. Files: `offered-MODE.jsonl`, `attempts-MODE.jsonl`, `summary-MODE.json`, `manifest-MODE.json`, `decisions-MODE.csv`, `sites-MODE.csv`, `ledger-MODE.csv`, `completed-ledger-MODE.csv`. Local actual run artifacts are under `/tmp/onegov-agent1-results/` on the MacBook (temporary, not committed; evaluator owns evidence paths).
+- `SimResult.offered` is an immutable tuple of original chunk rows; workload_id is the stable original chunk ID (parent workload remains in legacy Record.workload_id). Positive offered work is fixed using default model of resolved model class and original tokens before routing, rule default-model-reference-work-v1. UTC deadline is null because the slots are relative, and tier-specific slot-delay norms are in the manifest.
+- `SimResult.attempts` is append-only with globally monotonic event_sequence. Deferred route attempt is rejected with a stable reason and no selected provider (null); next retry has a new attempt_id but unchanged logical request/workload ID. Queued and running do not imply completion. Completed observations report cumulative original work, on_time from slot-relative delay, completed_at null because no absolute simulation date. No partial useful completion credit before whole chunk finishes.
+- `summary["evaluation"]["totals"]` and `["by_org_tier"]` expose original offered ref-work, on-time numerator, primary_on_time_share and seven mutually exclusive buckets with ref_work + chunks. Legacy within_norm_share and ledger/settlement are placement-denominator and placement-settlement views. New completed-ledger / completed_settlement are completion-based simulated settlement. Keep them distinct. The exported summary preserves inherited fields.
+- Run manifest captures execution revision, UTC start, dirty-source flag, hashes of input files and effective world, policy, seed, runtime, units, exact command and artifacts. No claim of real TTFT, measured GPU hours, real cost or physical GPU savings. Use this branch's observed evidence only until the combined commit is independently rerun. Do not report the prototype parameters as production governance decisions.
+
+## Remaining dependencies / limitations
+
+- Combined runtime lock/idempotency/timeout/budget/snapshot tests, GreenPT EU live smoke, dashboard and evidence integration remain unverified here. No hardware experiments.
+- Simulator is a slot-based reference-work model, not continuous batching or a physical inference-engine scheduler. The hard fairness/priority bounds intentionally can increase deferrals and reduce on-time original work. Strict cross-tier fairness is not promised.
+- Hosted CI account blocker documented at starting revision; Python 3.11 hosted job was not run or certified by Agent 1. Local tests on Python 3.14.6 passed. No changes requested to shared contracts or generated configs.
