@@ -13,10 +13,18 @@ from threading import Lock
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from ..model import load_world
-from ..onchain_market.chain import NODE_VERSION, WORKER_VERSION, Network, audit_chain, clock_ms
+from ..onchain_market.chain import (
+    DISTRIBUTED_VERSION,
+    NODE_VERSION,
+    WORKER_VERSION,
+    Network,
+    audit_chain,
+    clock_ms,
+)
 from ..onchain_market.demo import Operator, provision
 from ..onchain_market.market import HOLDING, WORKER_OFFER_MS, WORKER_USAGE
 from ..onchain_market.protocol import digest, require
+from ..onchain_market.remote_network import RemoteNetwork
 from ..onchain_market.runtime import execute, seal_settlement
 from ..secure_runtime.cluster import ClusterState, cluster, read_private, sync_directory, write_private
 from ..secure_runtime.registry import uuid_id
@@ -43,7 +51,7 @@ def atomic_json(path, value):
 
 
 @contextmanager
-def profile(directory, workers):
+def profile(directory, workers, *, validator_configuration=None, prepare=False):
     directory = Path(directory)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     require(not directory.is_symlink() and not directory.stat().st_mode & 0o077, "private_profile_required")
@@ -62,7 +70,18 @@ def profile(directory, workers):
             remote or not any(isinstance(worker, NodeClient) for worker in workers.values()),
             "mixed_worker_modes",
         )
+        distributed = validator_configuration is not None
+        require(not distributed or remote, "distributed_validators_require_independent_workers")
+        version = DISTRIBUTED_VERSION if distributed else NODE_VERSION if remote else WORKER_VERSION
+        roster, endpoints = validator_configuration if distributed else (None, None)
         authority = runtime.identity(ORIGIN)[0] if remote else None
+        sequencer = None
+        if distributed:
+            key_path = directory / "validator-rpc.key"
+            if not key_path.exists() and not config_file.exists():
+                write_private(key_path, Ed25519PrivateKey.generate().private_bytes_raw())
+                sync_directory(directory)
+            sequencer = Ed25519PrivateKey.from_private_bytes(read_private(key_path))
         worker_bindings = {
             site: worker.enrollment if remote else binding(worker) for site, worker in workers.items()
         }
@@ -93,8 +112,17 @@ def profile(directory, workers):
                     ed_keys.update((public.ed25519, provider_key))
                     pq_keys.add(public.mldsa65)
                     provider_records[site] = {**row, "execution_profile": WORKER_USAGE}
-                genesis, keys, validators = provision(world, workers=provider_records)
-                genesis["version"] = NODE_VERSION
+                if distributed:
+                    require(
+                        not ({bytes.fromhex(value) for value in roster.values()} & ed_keys),
+                        "shared_worker_validator_keys",
+                    )
+                genesis, keys, validators = provision(
+                    world, workers=provider_records, validator_roster=roster
+                )
+                genesis["version"] = version
+                if distributed:
+                    genesis["validator_sequencer"] = sequencer.public_key().public_bytes_raw().hex()
                 genesis["worker_authority"] = key_record(authority.public_key)
             else:
                 publics = {org: runtime.identity(org)[0].public_key for org in world.network.organisations}
@@ -111,15 +139,23 @@ def profile(directory, workers):
                 "workers": worker_bindings,
             }
             atomic_json(config_file, config)
-        require(genesis["version"] == (NODE_VERSION if remote else WORKER_VERSION), "worker_mode_changed")
+        require(genesis["version"] == version, "worker_mode_changed")
         if remote:
             require(
                 genesis["worker_authority"] == key_record(authority.public_key), "worker_authority_changed"
             )
             require(all(f"provider-{site}" not in keys for site in workers), "central_worker_key_present")
+        if distributed:
+            require(genesis["validators"] == roster and not validators, "validator_registration_mismatch")
+            network = RemoteNetwork(world, genesis, endpoints, sequencer)
+        else:
+            network = Network(directory, world, genesis, validators)
+        if prepare:
+            yield genesis
+            return
         streams = {}
         with (
-            Network(directory, world, genesis, validators) as net,
+            network as net,
             cluster(
                 world,
                 runtime,
@@ -151,6 +187,19 @@ def profile(directory, workers):
             yield session
 
 
+def current_observation(row, site, now):
+    observed, expires = row["observed_ms"], row["expires_ms"]
+    # Allow bounded peer clock skew while keeping the advertised lease short.
+    return (
+        row["worker_id"] == site
+        and type(observed) is int
+        and type(expires) is int
+        and now < expires
+        and observed <= now + 2000
+        and 0 < expires - observed <= WORKER_OFFER_MS
+    )
+
+
 class Market:
     def __init__(self, path, workers, operator, runtime, gateways, streams, actor, urls):
         self.path, self.workers, self.operator, self.runtime = path, workers, operator, runtime
@@ -174,7 +223,7 @@ class Market:
                 _, status, _ = verifier.peer_status(owner, verifier.gw.peers[owner])
                 row = status["compute_workers"][site]
                 require(
-                    row["observed_ms"] <= clock_ms() < row["expires_ms"] and row["worker_id"] == site,
+                    current_observation(row, site, clock_ms()),
                     "stale_worker_status",
                 )
                 held = site in self.holding
@@ -387,7 +436,7 @@ class Market:
 
     def evidence(self):
         genesis = self.net.genesis
-        history = self.net.call(next(iter(self.net.nodes)), "history", 0)
+        history = self.net.call(self.net.synchronize(), "history", 0)
         head, state = audit_chain(self.net.world, genesis, history, digest(genesis))
         require(state == self.net.state(), "market_replay_mismatch")
         self.audit.verify_entries(self.runtime.registry.ledger.entries())

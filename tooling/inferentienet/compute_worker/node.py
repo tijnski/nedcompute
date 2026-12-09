@@ -14,7 +14,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from ..model import load_world
-from ..onchain_market.chain import NODE_VERSION, clock_ms, verify_certificate
+from ..onchain_market.chain import DISTRIBUTED_VERSION, NODE_VERSION, clock_ms, verify_certificate
 from ..onchain_market.market import HOLDING, WORKER_OFFER_MS, WORKER_USAGE, check_dispatch
 from ..onchain_market.protocol import (
     MarketRejected,
@@ -85,7 +85,7 @@ class Node:
         self.chain = digest(genesis)
         require(
             self.chain == trusted_digest
-            and genesis["version"] == NODE_VERSION
+            and genesis["version"] in (NODE_VERSION, DISTRIBUTED_VERSION)
             and genesis["world"] == world_commitment(world),
             "untrusted_worker_genesis",
         )
