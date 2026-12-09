@@ -74,3 +74,5 @@ tooling/scripts/qualify.sh
 The benchmark uses actual certified blocks and the mock inference path. The paired evaluation reuses sampled OneGov catalogue demand, router baselines and the original-work evaluator. Its completions are virtual receiver events, with the same modeled offers and horizon across all six modes. The comparison excludes paid models, uses a 24-second virtual horizon, and retains outstanding long-deadline work in the denominator. The provider and validator outage scenarios test distinct failure models. These scenarios and the measured local benchmark are separate forms of evidence.
 
 [Qualification results and evidence matrix](../../../evidence/block-market/README.md)
+
+[Reproduceerbare juryrepetitie, bewijs en pitchdeck](jury/README.md)
