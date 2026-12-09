@@ -670,15 +670,35 @@ class Registrar:
 
     # --- retention ---------------------------------------------------------------
     def erase(self, attempt):
-        """Earlier erasure of one attempt: access is revoked at once, purge follows."""
+        """Earlier erasure of one attempt: access is revoked at once, purge follows.
+
+        The event keeps its place in the sequence. An attempt that was still in flight
+        gets a sequence number without an opening, so it is declared as an unproven
+        event later instead of vanishing from the accounting.
+        """
+        now = self.clock()
         with self.tx() as db:
-            row = db.execute("SELECT grp FROM attempts WHERE attempt=?", (attempt,)).fetchone()
+            row = db.execute(
+                "SELECT grp, job, state, seq, deadline FROM attempts WHERE attempt=?", (attempt,)
+            ).fetchone()
             if row is None:
                 return 0
+            group, job, state, seq, deadline = row
+            if state != "registered":
+                if seq is None:
+                    seq = int(db.execute("SELECT value FROM meta WHERE name='next_seq'").fetchone()[0])
+                    db.execute("UPDATE meta SET value=? WHERE name='next_seq'", (str(seq + 1),))
+                db.execute(
+                    "INSERT OR REPLACE INTO journal VALUES (?,?,NULL,NULL,?,?,?)",
+                    (seq, attempt, group, deadline, now),
+                )
+                db.execute("DELETE FROM meta WHERE name=?", (f"first:{seq}",))
             db.execute("UPDATE journal SET leaf=NULL, item=NULL WHERE attempt=?", (attempt,))
             db.execute("DELETE FROM attempts WHERE attempt=?", (attempt,))
+            if not db.execute("SELECT 1 FROM attempts WHERE job=?", (job,)).fetchone():
+                db.execute("DELETE FROM jobs WHERE job=?", (job,))
             self.count(db, "erasure_requests")
-        return self.vault.request_erasure(group=row[0])
+        return self.vault.request_erasure(group=group)
 
     def purge(self):
         """Remove every expired private mapping: deduplication, job linkage and journal rows."""

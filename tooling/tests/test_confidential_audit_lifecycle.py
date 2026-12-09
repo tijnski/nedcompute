@@ -188,6 +188,24 @@ def test_earlier_erasure_revokes_access_at_once_and_cancels_pending_witness_use(
         assert [item["public"]["gap_flag"] for item in envelopes] == ["1", "1", "1"]
         assert totals(audit)["attempts"] == 1 and lookup(audit, fourth.attempt)[0] == 200
 
+        # Erasure of an attempt that is still in flight: it is not registered with its details,
+        # but it does not vanish from the accounting either. It becomes a declared unproven event.
+        flying = (str(uuid.uuid4()), str(uuid.uuid4()))
+        d.state.registry.start_outgoing(
+            ORG, *flying, d.runtime[ORG].key_id, workload=("intern", "batch", "samenvatten")
+        )
+        audit.pipeline.deliver()
+        before = totals(audit)["gap_records"]
+        assert audit.registrar.erase(flying[1]) == 0  # nothing was stored yet, so nothing to revoke
+        d.clock.advance(601)
+        assert audit.pipeline.drain()["error"] is None
+        assert totals(audit)["gap_records"] == before + 1 and totals(audit)["attempts"] == 1
+        with audit.registrar.tx() as db:
+            assert (
+                db.execute("SELECT COUNT(*) FROM attempts WHERE attempt=?", (flying[1],)).fetchone()[0] == 0
+            )
+            assert db.execute("SELECT COUNT(*) FROM jobs WHERE job=?", (flying[0],)).fetchone()[0] == 0
+
 
 # --- 9. restart and partial failure at every boundary ---------------------------------------
 

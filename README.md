@@ -46,3 +46,5 @@ The [official Dutch challenge](resources/OneGov3_Challenge_Brief_Overheid_Infere
 Code is [Apache 2.0](LICENSE). Data and documentation follow [CC BY 4.0](LICENSE-DATA), subject to listed exceptions. The project extends the GovTechNL starter at `c81608da3e368592b72e409346fea0f96d481634`. This is a hackathon prototype using simulated organisations, capacity and workload.
 
 The [permissioned compute-market demo](submissions/fairshare/onchain-market/README.md) runs separately with signed credit reservations, hybrid mocked inference receipts and a read-only market view.
+
+The [confidential compute audit](submissions/fairshare/zk-audit/README.md) is a separate synthetic profile. Authorized auditors can inspect jobs while encrypted evidence exists, for at most 30 days. Afterwards only approved totals and the zero-knowledge proofs accepted on the ledger remain verifiable. It uses a development trusted setup and mock inference, and makes no legal or production claim.

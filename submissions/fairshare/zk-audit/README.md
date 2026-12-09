@@ -56,7 +56,7 @@ The verify command needs only the exported report and the prover binary. It repl
 | [`circuit/`](circuit/) | The `UsageBatchV1` relation, its native Go reference, soundness tests |
 | [`cmd/zkaudit/`](cmd/zkaudit/) | Setup, prove, verify, serve, vectors and benchmark commands |
 | [`params/`](params/), [`vectors/`](vectors/) | Exported Poseidon2 parameters and Python/Go agreement vectors |
-| [`bench/results/`](bench/results/) | Raw measurement output |
+| [`bench/measured/`](bench/measured/) | Raw measurement output |
 | [`tooling/inferentienet/confidential_audit/`](../../../tooling/inferentienet/confidential_audit/) | Python integration: intake, registrar, vault, pipeline, ledger profile, auditor API, demo |
 | [`dashboard/audit_view.py`](../dashboard/audit_view.py) | Read-only Dutch **Audit & privacy** page, mounted at `/audit` |
 

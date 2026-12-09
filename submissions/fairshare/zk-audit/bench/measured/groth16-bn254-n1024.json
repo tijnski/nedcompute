@@ -1,0 +1,84 @@
+{
+  "batches": [
+    {
+      "active_rows": 1024,
+      "cpu_seconds_per_1000_records": 57.661089843750034,
+      "cpu_seconds_per_proof": 59.044956000000035,
+      "padded_capacity": 1024,
+      "prove_ms": {
+        "first": 8846.625,
+        "max": 8846.625,
+        "min": 6735.022,
+        "p50": 8707.884,
+        "p95": 8846.625,
+        "samples": 3
+      },
+      "solver_only_ms": {
+        "first": 501.62,
+        "max": 1077.791,
+        "min": 501.62,
+        "p50": 616.414,
+        "p95": 1077.791,
+        "samples": 3
+      },
+      "verify_ms": {
+        "first": 2.977,
+        "max": 2.977,
+        "min": 1.046,
+        "p50": 1.138,
+        "p95": 2.977,
+        "samples": 3
+      },
+      "witness_preparation_ms": {
+        "first": 77.364,
+        "max": 86.538,
+        "min": 77.364,
+        "p50": 80.433,
+        "p95": 86.538,
+        "samples": 3
+      }
+    }
+  ],
+  "circuit_id": "usage-batch-v1.bn254.groth16.n1024.t64",
+  "concurrent": {
+    "active_rows": 1024,
+    "provers": 1
+  },
+  "constraints": 2314486,
+  "cs_sha256": "c1148a9ba328030a6939b939d4bdcf382d014c1c812d7c7a4591456c5f462708",
+  "curve": "bn254",
+  "environment": {
+    "cpus": 12,
+    "goarch": "arm64",
+    "gomaxprocs": 12,
+    "goos": "darwin",
+    "versions": {
+      "github.com/consensys/gnark": "v0.16.5",
+      "github.com/consensys/gnark-crypto": "v0.22.1-0.20261109214502-1b28c4e97311",
+      "go": "go1.26.8"
+    }
+  },
+  "notes": [
+    "prove_ms includes its own constraint solving; solver_only_ms is a separate extra solve of the same witness and is not additive.",
+    "verify_ms includes proof deserialization with subgroup checks.",
+    "first is the first sample after setup in this process (cold caches); p50/p95 cover all samples.",
+    "cpu_seconds are process user+system time during proving, summed over all cores.",
+    "one_time_ms is a single-party development setup and is not part of steady-state latency."
+  ],
+  "one_time_ms": {
+    "compile": 3950.11,
+    "dev_setup": 97370.677
+  },
+  "peak_rss_bytes": 4500832256,
+  "public_inputs": 7,
+  "rows": 1024,
+  "scheme": "groth16",
+  "sizes_bytes": {
+    "constraint_system": 205492956,
+    "proof": 164,
+    "proving_key_raw": 950875859,
+    "verifying_key": 556
+  },
+  "tariff_rows": 64,
+  "vk_sha256": "b17ef4b64c9c4187f39ae26e6f836527dd11641a70621559162325b379abe8b3"
+}
