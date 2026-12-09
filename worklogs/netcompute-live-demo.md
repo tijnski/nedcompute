@@ -42,7 +42,7 @@ Not changed and left to their owners: `docs/integration/STATUS.md`, `CURRENT_ARC
 1. The market ledger holds every job in its 64 KiB canonical state: about 45 open-class jobs per session. The session refuses further ones before the cap. A real fix is pruning of settled jobs in the market state machine, which is a consensus change for its owner.
 2. Intervals close one second after the first event so that a visitor sees a proof per job. This leaks activity timing by design of the demonstration; see review item M8 of the audit profile.
 3. The quorum log can halt on a partially prepared block (review item H6 of the audit profile). The live profile inherits it on both ledgers. A restart of the launcher starts new ledgers.
-4. Validator votes and ledger transactions are Ed25519 only in this branch.
+4. Validator votes and ledger transactions are Ed25519 only on the `hackathon/netcompute-demo` branch. The stacked branch `hackathon/netcompute-pq-votes` makes both hybrid as a genesis option and turns it on for the live profile.
 5. GreenPT is not on the live job path. No paid inference was started for this work.
 6. The request named an "on-chain encrypted blob ledger with 30-day retention". This branch does not add one. The confidential-audit design keeps expiring data off the ledger on purpose, because a ledger cannot delete. A consensus-level variant would have to keep only a commitment on the ledger and hold the encrypted blobs as prunable sidecars at the validators.
 

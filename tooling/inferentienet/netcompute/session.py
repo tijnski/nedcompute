@@ -39,7 +39,15 @@ from ..confidential_audit.profile import MAX_RETENTION_S, SEALED_CLASSES, base_p
 from ..httpjson import request_json
 from ..model import load_world
 from ..onchain_market import demo as market_demo
-from ..onchain_market.chain import QUORUM, Network, clock_ms
+from ..onchain_market.chain import (
+    QUORUM,
+    Network,
+    clock_ms,
+    hybrid_transactions,
+    hybrid_votes,
+    transaction_profile,
+    vote_profile,
+)
 from ..onchain_market.protocol import MarketRejected, canonical, digest
 from ..onchain_market.runtime import execute, seal_settlement
 from ..secure_runtime.cluster import ClusterState, cluster
@@ -244,6 +252,12 @@ class LiveSession:
         audit_genesis, audit_keys, audit_validators, signers = deploy.provision(
             self.world, [self.manifest], curve=self.curve
         )
+        # Every validator vote and every transaction on both ledgers carries an Ed25519 and an
+        # ML-DSA-65 signature. Neither ledger accepts a classical one.
+        market_genesis, self.market_keys = hybrid_transactions(market_genesis, self.market_keys)
+        market_genesis, market_validators = hybrid_votes(market_genesis, market_validators)
+        audit_genesis, audit_keys = hybrid_transactions(audit_genesis, audit_keys)
+        audit_genesis, audit_validators = hybrid_votes(audit_genesis, audit_validators)
         for name in ("market", "audit-chain"):
             (self.directory / name).mkdir(mode=0o700)
         self.market = self.stack.enter_context(
@@ -770,6 +784,8 @@ class LiveSession:
                     "height": heights[name],
                     "quorum": QUORUM,
                     "validators": sorted(network.genesis["validators"]),
+                    "vote_signatures": vote_profile(network.genesis),
+                    "transaction_signatures": transaction_profile(network.genesis),
                     "blocks": blocks[name],
                 }
                 for name, network in (("market", self.market), ("audit", self.audit_chain))

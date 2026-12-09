@@ -262,7 +262,9 @@ class FakeLive:
             self._enter("explorer")
             return {"schema_version": "netcompute-live/v1", "as_of_ms": int(time.time() * 1000), "chains": [
                 {"id": name, "profile": f"onegov-{name}/v1", "chain": digest("chain-" + name), "height": len(blocks),
-                 "quorum": 3, "validators": sorted(ORGANISATIONS), "blocks": copy.deepcopy(blocks[::-1][:30])}
+                 "quorum": 3, "validators": sorted(ORGANISATIONS), "blocks": copy.deepcopy(blocks[::-1][:30]),
+                 "vote_signatures": "ed25519+mldsa65",
+                 "transaction_signatures": "ed25519+mldsa65" if name == "audit" else "ed25519"}
                 for name, blocks in self.chains.items()]}  # fmt: skip
 
     def finish(self, timeout=10):
@@ -1171,7 +1173,10 @@ def browser_checks():
                 details = page.locator(f"#{name}-facts")
                 for label, value in {"Profiel": f"onegov-{name}/v1", "Keten-ID (ingekort)": chain[:12] + "…" + chain[-6:],
                                      "Blokhoogte": str(count), "Validatoren": "4: gemeenten, ministerie, provincie, uitvoering",
-                                     "Quorum": "3 van 4 handtekeningen per blok"}.items():  # fmt: skip
+                                     "Quorum": "3 van 4 handtekeningen per blok",
+                                     "Handtekeningen": "Stemmen van validatoren: Ed25519 + ML-DSA-65 (hybride) · Transacties: "
+                                     + ("Ed25519 + ML-DSA-65 (hybride)" if name == "audit" else "Ed25519 (klassiek)"),
+                                     }.items():  # fmt: skip
                     expect(fact(details, label)).to_have_text(value)
                 blocks = page.get_by_role("region", name=f"Blokken van het {title}, nieuwste eerst")
                 expect(blocks.get_by_role("columnheader")).to_have_text(

@@ -272,6 +272,16 @@ def test_state_and_explorer_show_the_ledgers_and_nothing_private(session):
         history = raw(session, chain["id"])
         network = session.market if chain["id"] == "market" else session.audit_chain
         assert chain["chain"] == digest(network.genesis) and chain["quorum"] == 3
+        # Both ledgers of the live profile are hybrid: votes and transactions carry two signatures.
+        assert chain["vote_signatures"] == chain["transaction_signatures"] == "ed25519+mldsa65"
+        assert all(
+            set(vote) == {"ed25519", "mldsa65"} for record in history for vote in record["votes"].values()
+        )
+        assert all(
+            set(tx["signature"]) == {"ed25519", "mldsa65", "pq_key"}
+            for record in history
+            for tx in record["block"]["transactions"]
+        )
         assert chain["height"] == state["chains"][chain["id"]]["height"] == len(history)
         assert 0 < len(chain["blocks"]) <= live.BLOCKS
         for newer, older in zip(chain["blocks"], chain["blocks"][1:], strict=False):

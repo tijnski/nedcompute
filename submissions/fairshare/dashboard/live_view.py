@@ -68,6 +68,8 @@ EXPLORER = {
     "schema_version": VALUE, "as_of_ms": VALUE,
     "chains": [{
         "id": VALUE, "profile": VALUE, "chain": VALUE, "height": VALUE, "quorum": VALUE, "validators": [VALUE, 16],
+        # Optional: how block votes and transactions of this ledger are signed.
+        "vote_signatures": VALUE, "transaction_signatures": VALUE,
         "blocks": [{
             "height": VALUE, "time_ms": VALUE, "hash": VALUE, "parent": VALUE, "tx_root": VALUE,
             "state_root": VALUE, "signers": [VALUE, 16],

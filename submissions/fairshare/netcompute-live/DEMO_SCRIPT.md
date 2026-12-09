@@ -30,7 +30,7 @@ Controleer vooraf met `--selftest` dat beide routes slagen. Een sessie verwerkt 
 - **Waarom twee grootboeken?** Het marktgrootboek rekent open werk per opdracht af. Het auditgrootboek bewijst totalen zonder gegevens per opdracht. Vertrouwelijke financiële verrekening bestaat in dit prototype niet.
 - **Wat ziet een andere organisatie van mijn vertrouwelijke werk?** Per periode een commitment en een bewijs. Totalen worden pas zichtbaar na een vrijgave die minstens vijf pogingen omvat; het paneel **Bewijsstatus per organisatie** toont dat.
 - **Kan er iets verdwijnen?** Het versleutelde record wordt na uiterlijk dertig dagen verwijderd. Wat op een grootboek staat, verdwijnt niet; daarom staat daar niets dat moet verlopen.
-- **Is dit post-kwantumveilig?** De ontvangstbewijzen, de verklaringen van de registrar en het transport tussen gateways zijn hybride ondertekend. Het zero-knowledge-bewijs zelf is klassiek.
+- **Is dit post-kwantumveilig?** Alle handtekeningen in deze demo zijn hybride, klassiek plus post-kwantum: de ontvangstbewijzen, de verklaringen van de registrar, het transport tussen gateways en ook elke transactie en elke stem van een validator op beide grootboeken. De verkenner toont dat per grootboek. Het zero-knowledge-bewijs zelf is klassiek.
 - **Draait hier een echte aanbieder?** Nee. De live route gebruikt alleen de vier gesimuleerde organisaties. De eerdere proef met GreenPT is als afzonderlijk bewijs vastgelegd.
 
 ## Als het misgaat

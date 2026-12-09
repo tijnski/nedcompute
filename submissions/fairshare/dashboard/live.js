@@ -6,6 +6,8 @@ const API = "/api/live/v1/";
 const SCHEMA = "netcompute-live/v1";
 const HANDLE = /^j-[0-9]{4,6}$/;
 const UNKNOWN = "Onbekend";
+// How a ledger signs its block votes and transactions, when the backend states it.
+const SIGNATURES = {"ed25519": "Ed25519 (klassiek)", "ed25519+mldsa65": "Ed25519 + ML-DSA-65 (hybride)"};
 const UNREACHABLE = "De live demonstratie is nu niet bereikbaar. De pagina probeert het vanzelf opnieuw; "
   + "wat hieronder staat kan verouderd zijn.";
 
@@ -540,13 +542,17 @@ function explorer() {
   }
   function renderChain(chain) {
     const id = chain.id, validators = names(chain.validators);
-    rebuild($(id + "-facts"), [chain.profile, chain.chain, chain.height, chain.quorum, validators], () => {
+    const signing = [["Stemmen van validatoren", chain.vote_signatures], ["Transacties", chain.transaction_signatures]]
+      .filter(([, value]) => typeof value === "string" && value)
+      .map(([label, value]) => `${label}: ${SIGNATURES[value] ?? value}`).join(" · ");
+    rebuild($(id + "-facts"), [chain.profile, chain.chain, chain.height, chain.quorum, validators, signing], () => {
       const full = add(el("details", null, "disclosure"), el("summary", "Volledige keten-ID tonen"), code(shown(chain.chain)));
       full.dataset.key = "chain";
       full.firstChild.dataset.key = "chain-summary";
       return [facts([["Profiel", shown(chain.profile)], ["Keten-ID (ingekort)", code(shorten(chain.chain))], ["Blokhoogte", shown(chain.height)],
         ["Validatoren", validators.length ? `${validators.length}: ${validators.join(", ")}` : UNKNOWN],
-        ["Quorum", count(chain.quorum) ? `${chain.quorum} van ${validators.length || UNKNOWN} handtekeningen per blok` : UNKNOWN]]), full];
+        ["Quorum", count(chain.quorum) ? `${chain.quorum} van ${validators.length || UNKNOWN} handtekeningen per blok` : UNKNOWN],
+        ...(signing ? [["Handtekeningen", signing]] : [])]), full];
     });
     const byHeight = new Map(list(chain.blocks).filter(block => plain(block) && count(block.height)).map(block => [block.height, block]));
     renderBlocks(id, [...byHeight.values()].sort((a, b) => b.height - a.height), validators.length);
