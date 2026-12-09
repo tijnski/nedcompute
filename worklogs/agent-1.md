@@ -142,3 +142,30 @@ All five previously pending CLI comparison commands completed with exit 0. Evide
 In storing-ministerie, fair-share improves from 95.771% at 3141166 to 97.095% after hardening (5,738 on-time chunks, 130 late, 386 deferred at least once, mean slot-relative delay 103.6 s). Other scenarios retain their earlier reported metrics. No remaining chunks at the end of these drained runs. All metrics are simulated, and fair-share still has lower on-time shares than the existing modes in stressed scenarios.
 
 Actual local exports: `/tmp/onegov-agent1-review-results/<scenario>/` on MacBook, including manifests, offered/attempt JSONL, CSV and summary files; not committed because evaluation evidence is Agent 4 ownership. Reproduce from tooling/ with the previously documented `python -m inferentienet.simulate --scenario SCENARIO --compare --out OUTPUT --json`. No source code change in this evidence update, no merge or provider spend.
+
+## Independent lifecycle stress qualification and native evaluation review (9 Dec 2026)
+
+Executed test revision: `dd20013ce5e23187061d3c1f59111f4796323fd3`. This adds only `tooling/tests/test_fairshare_state_machine.py`; no scheduler production code, policy defaults or shared contract changes. The scheduler source and policy files were compared against integration branch `0efdea1` and were identical. The integrator's separate recorded combined qualification at `ae835c1ea2da00fd853b18f494ed64e673b9b638` reports 225 Python tests and 17 trust tests passing. Those combined results are the integrator's observations, not a rerun by Agent 1.
+
+### Deterministic stress tests
+
+- Eight fixed RNG seeds, 500 transitions each (4,000 state-machine steps), varying integer work, four organisation weights, priority, authorization, classification, deadlines, duplicate attempts, borrow_idle, cancellation, completion, ambiguity, capacity changes and fairness-window rollover. Check admissions against independent integer hard/local/critical bounds and dispatch against an exact rational weighted-charge oracle. Rejected requests and dispatch do not mutate inputs. Running/unknown reservations survive window rollover and ambiguous outcomes in the harness.
+- Dedicated capacity-shrink test: existing 48 units reserved when capacity falls to 32; a new request is denied, the already-admitted critical job remains dispatchable, and running/unknown work is retained.
+- Saturated same-tier dispatch test: four organisations with weights 1:2:3:4, 320 queued fixture attempts with unequal work sizes, 120 dispatches, up to three outstanding running jobs. Exact rational comparison verifies normalized service-charge spread remains at most the largest normalized job quantum while every organisation remains backlogged. Transferring running charge to served charge does not change it.
+- This is a deterministic model-based harness, not a live runtime, concurrent locking or a proof for all possible floating-point inputs.
+
+Observed commands on isolated MacBook clone (Python 3.14.6 environment):
+- `python -m pytest -q tests/test_fairshare_state_machine.py`: **10 passed in 0.36s**.
+- `ruff check .` from tooling/: all checks passed.
+- `python -m pytest -q` from tooling/: **136 passed in 33.65s**, exit 0.
+- `git diff --cached --check`: passed.
+
+### Native attempt export compatibility and outstanding evaluation issue
+
+Loaded the unmodified evaluator from integration `0efdea1` into a disposable temporary directory, read all 15 native JSONL exports from `/tmp/onegov-agent1-review-results/` (generated on clean `129b5a5`), and ran `evaluate(offered, attempts, provider_owners=owners)` with no request-count sidecar. All 15 runs evaluated successfully: original work, original chunk count, primary on-time share and all seven mutually exclusive outcome bucket counts and work amounts agree with the native simulator summary (floating-point comparison tolerance 1e-10 relative). No new benchmark executed and no request-count reconciliation claimed in this particular check. For drukke-dag fair-share: 7,936 original chunks, 69,489 cumulative event observations, 53,617 distinct attempts; retries are not new original demand.
+
+Concrete follow-up for Agent 4/integrator: a real exported deferred route attempt for `uitvoering-0800-vertrouwelijk-chat#1` has reason `critical_reserve` and state `rejected`, then the same original chunk completes in a later attempt. Using that original and only its first observation as a deliberately truncated pre-retry cutoff fixture, the current evaluator returns bucket `rejected`. Supplying the current `remaining_without_attempt` sidecar instead returns `inconsistent` because an observed attempt already exists. This demonstrates that native attempt records alone cannot identify original work that is still awaiting a retry at the cutoff. The legacy final-Record adapter does not have this specific ambiguity; all 15 drained runs have no remaining chunks.
+
+Recommended adaptation: retain the native offered rows and complete native event history, plus authoritative final original-work remaining IDs from the simulator records (outcome `uitgesteld` without site, or accepted work not yet complete as applicable). Agent 4's evaluator should distinguish an original explicitly remaining after rejected pre-dispatch attempts from a definitively refused original, validate sidecar IDs and reject contradictions with terminal completion. Do not remove prior rejected attempts or manufacture queued reservations to encode pending demand. Keep request counts separately and rerun the truncated/no-drain fixture. This requires evaluator ownership/integrator agreement; no Agent 4 file has been changed here.
+
+Agent 2 subsequently implemented attributed peer status and configured policy alignment in `ccb9d6b`, with real-scheduler tests and dashboard proof recorded at its branch `6246eec`. The earlier request for those fields is addressed by Agent 2's implementation; final combined qualification belongs to the integrator. GreenPT live remains unverified. No merges or external calls.
