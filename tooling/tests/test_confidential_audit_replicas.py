@@ -711,8 +711,34 @@ def test_a_replica_stays_sealed_when_the_validators_could_not_take_it(code):
     assert not line.registrar.dropped
 
 
-def test_the_validator_worker_and_the_retry_rule_name_a_storage_refusal_alike():
-    assert STORAGE_UNAVAILABLE in pipeline.RETRY_REPLICA
+def test_a_proof_is_kept_and_offered_again_when_a_validator_could_not_store(tmp_path):
+    """A second proof of the interval would not fit the block the validators prepared."""
+
+    class Registrar:
+        updated = finalized = False
+
+        def available(self, interval):
+            return True
+
+        def update(self, epoch, **_):
+            self.updated = True
+
+        def finalize(self, *_):
+            self.finalized = True
+
+    class Ledger:
+        def send(self, *_, **__):
+            raise MarketRejected(STORAGE_UNAVAILABLE)
+
+        def state(self):
+            return {"streams": {ORG: {"epoch": 0, "acc": "0"}}}
+
+    line = object.__new__(pipeline.Pipeline)
+    line.org, line.registrar, line.ledger, line.circuit = ORG, Registrar(), Ledger(), "c"
+    interval = {"epoch": 0, "proof": '{"new_acc": "1"}', "new_opening": "{}"}
+    with pytest.raises(MarketRejected, match=STORAGE_UNAVAILABLE):
+        line.submit(interval)
+    assert not line.registrar.updated and not line.registrar.finalized
 
 
 def test_a_plaintext_shorter_than_its_header_is_unreadable():
@@ -725,6 +751,12 @@ def test_a_chain_with_a_retention_under_a_minute_states_its_own_minimum_lifetime
     def minimum(**rule):
         return ledger.blob_rules({"blob_ledger": {"size": ledger.MIN_BLOB, **rule}})["min_lifetime_ms"]
 
-    assert minimum(retention_ms=5_000) == 5_000
-    assert minimum(retention_ms=5_000, min_lifetime_ms=500) == 500
     assert minimum(retention_ms=DAY_MS) == 60_000
+    assert minimum(retention_ms=120_000) == 60_000
+    assert minimum(retention_ms=5_000, min_lifetime_ms=500) == 500
+    # No replica could ever be committed under these, and nothing would say so.
+    for retention in (5_000, 60_000, 119_999):
+        with pytest.raises(MarketRejected, match="blob_min_lifetime_required"):
+            minimum(retention_ms=retention)
+    with pytest.raises(MarketRejected, match="invalid_integer"):
+        minimum(retention_ms=5_000, min_lifetime_ms=5_000)

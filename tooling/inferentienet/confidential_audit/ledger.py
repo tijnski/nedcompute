@@ -218,15 +218,19 @@ def blob_rules(genesis):
         type(rule) is dict and {"size", "retention_ms"} <= rule.keys() <= BLOB_RULE_FIELDS, "invalid_fields"
     )
     retention = integer(rule["retention_ms"], 1, MAX_BLOB_RETENTION_MS)
+    minimum = rule.get("min_lifetime_ms")
+    if minimum is None:
+        # The default needs room below the retention. A shorter retention has to state its
+        # own minimum, or no replica could ever be committed and nothing would say so.
+        require(retention >= 2 * MIN_BLOB_LIFETIME_MS, "blob_min_lifetime_required")
+        minimum = MIN_BLOB_LIFETIME_MS
     return {
         "size": integer(rule["size"], MIN_BLOB, MAX_BLOB),
         "retention_ms": retention,
-        # Longer than the tolerated difference between block time and a validator's clock, so
-        # that a certified block cannot name a blob that was already due for deletion. A chain
-        # with a retention under a minute states its own minimum, or nothing can be committed.
-        "min_lifetime_ms": integer(
-            rule.get("min_lifetime_ms", min(MIN_BLOB_LIFETIME_MS, retention)), 1, retention
-        ),
+        # By default longer than the tolerated difference between block time and a validator's
+        # clock, so that a certified block cannot name a blob that was already due for
+        # deletion. Always below the retention, so that some expiry satisfies both bounds.
+        "min_lifetime_ms": integer(minimum, 1, retention - 1),
         "max_per_retention": integer(rule.get("max_per_retention", MAX_BLOBS_PER_RETENTION), 1, 1_000_000),
     }
 

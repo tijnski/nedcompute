@@ -8,6 +8,10 @@ from contextlib import contextmanager
 
 import pytest
 
+from inferentienet.confidential_audit import pipeline
+from inferentienet.model import load_world
+from inferentienet.onchain_market.chain import STORAGE_UNAVAILABLE, Network
+from inferentienet.onchain_market.demo import provision
 from inferentienet.onchain_market.protocol import MarketRejected
 from inferentienet.onchain_market.sidecars import Sidecars
 
@@ -84,3 +88,33 @@ def test_bytes_must_match_the_commitment_and_carry_its_label():
         sidecars.prepare([{**good, "expires_ms": NOW}], {good["digest"]: data}, 1, NOW)
     with pytest.raises(MarketRejected, match="duplicate_sidecar"), transaction():
         sidecars.prepare([good, good], {good["digest"]: data}, 1, NOW)
+
+
+def test_a_validator_that_missed_a_round_keeps_the_blob_for_the_certified_time():
+    data = b"label" + bytes(64)
+    first = item(data, NOW + 600_000, b"label")
+    for expires_ms in (NOW + 60_000, NOW - 1):
+        db, transaction, sidecars = store()
+        with transaction():
+            # This validator voted for a proposal that never got its quorum ...
+            sidecars.prepare([first], {first["digest"]: data}, 1, NOW)
+        with transaction():
+            # ... and the others certified the same bytes with another expiry.
+            sidecars.commit([{**first, "expires_ms": expires_ms}], 1, NOW)
+        assert row(db, first["digest"]) == (data, expires_ms, 1)
+        sidecars.prune(NOW)
+        assert (row(db, first["digest"]) is None) == (expires_ms <= NOW)
+
+
+def test_a_validator_names_a_storage_refusal_with_the_code_the_pipeline_tries_again_on(tmp_path):
+    world = load_world()
+    genesis, _, validators = provision(world)
+    with Network(tmp_path, world, genesis, validators) as network:
+        node = next(iter(network.nodes))
+        with pytest.raises(MarketRejected) as refused:
+            network.call(node, "history", {})  # a value SQLite cannot bind
+        assert str(refused.value) == STORAGE_UNAVAILABLE
+        assert str(refused.value) in pipeline.RECOVERABLE
+        assert str(refused.value) in pipeline.RETRY_REPLICA
+        # The validator refused one request and keeps serving the others.
+        assert network.call(node, "history", 0) == []

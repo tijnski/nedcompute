@@ -4,7 +4,7 @@
 
 - Base: `69ae63f90f9913ba39a94518ae408ff47bc1d5f4`.
 - Branch: `hackathon/portal-backend-20261209`.
-- Worktree: `~/Developer/onegov3-portal-backend-20261209`.
+- Worktree: `/Users/tijnhoorneman/Developer/onegov3-portal-backend-20261209`.
 - Owned implementation: dashboard `server.py`, `market_view.py`, `audit_view.py`, new `portal_shell.py`; this worklog.
 - Integrator instruction: commit locally, no push. Frontend, contracts, launchers and regression tests remain with their assigned owners.
 
@@ -27,7 +27,7 @@ The audit closed allowlists are unchanged. Copy now identifies the injected, acc
 Using the existing environment without modification:
 
 ```text
-~/Developer/onegov3-confidential-audit/.venv-secure/bin/python
+/Users/tijnhoorneman/Developer/onegov3-confidential-audit/.venv-secure/bin/python
 ```
 
 - The same dashboard lint selection used by qualification passed:

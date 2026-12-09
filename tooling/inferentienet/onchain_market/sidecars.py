@@ -63,14 +63,19 @@ class Sidecars:
         self.db.executemany(
             "INSERT INTO sidecar_commitments VALUES (?)", [(item["digest"],) for item in items]
         )
-        self.db.executemany(
-            "INSERT OR IGNORE INTO sidecars VALUES (?,NULL,?,?,?)",
-            [
-                (item["digest"], item["size"], item["expires_ms"], height)
-                for item in items
-                if item["expires_ms"] > now
-            ],
-        )
+        for item in items:
+            # The certified block decides how long the bytes are kept. A row that an earlier
+            # proposal of the same digest left behind, which was never certified, takes the
+            # committed expiry and height; its bytes stay. Pruning removes what is due.
+            kept = self.db.execute(
+                "UPDATE sidecars SET expires_ms=?, height=? WHERE digest=?",
+                (item["expires_ms"], height, item["digest"]),
+            ).rowcount
+            if not kept and item["expires_ms"] > now:
+                self.db.execute(
+                    "INSERT INTO sidecars VALUES (?,NULL,?,?,?)",
+                    (item["digest"], item["size"], item["expires_ms"], height),
+                )
 
     def prune(self, now):
         with self.transaction():
