@@ -24,7 +24,7 @@ The prototype keeps the native execution fence and avoids an automatic re-execut
 
 ## Existing qualification
 
-The repository qualification ran 475 Python regression tests and 22 separate trust tests successfully on executable revision `5acb2426aefdd3c7f1b257b1d76a75f32b45d29f`. Ruff, the Go module and static checks, repository secret scanning, and dependency auditing passed. A prior concurrent run hit a 300 ms governance-proposal timing assertion that passed in isolation and in the successful regression run. Scenario, browser and independent demo stages were resumed from a clean documentation commit carrying the same executable tree.
+The repository qualification ran 475 Python regression tests and 22 separate trust tests successfully on executable revision `5acb2426aefdd3c7f1b257b1d76a75f32b45d29f`. Ruff, the Go module and static checks, repository secret scanning, and dependency auditing passed. A prior concurrent run hit a 300 ms governance-proposal timing assertion that passed in isolation and in the successful regression run. Scenario, browser and independent demo stages passed on clean evidence commit `1ebc2c729463af20dc560bf251fd4f10583823f9`, which carries identical executable code. All 18 reports reproduced byte for byte, the existing Chromium suites and actual mock runtime integration passed, and independent replay verified seven certified audit blocks and three proofs after pruning. The two successful phases together cover the local qualification script.
 
 ## Benchmark
 
