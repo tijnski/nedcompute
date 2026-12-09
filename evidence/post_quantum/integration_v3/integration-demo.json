@@ -1,0 +1,31 @@
+{
+  "accepted_receipts": 2,
+  "cases": {
+    "exact_retry_idempotent": true,
+    "failure_after_legacy_append_rolled_back": true,
+    "old_certificate_rejected_as_regression": true,
+    "old_certificate_still_cryptographically_current": true,
+    "one_replica_offline": true,
+    "receipt_accepted_atomically": true,
+    "retained_checkpoint_after_restart": true,
+    "retry_after_rollback_accepted": true,
+    "root_only_downgrade_rejected": true,
+    "semantic_missing_pq_rejected": true,
+    "semantic_quorum_verified": true
+  },
+  "configured_audit_nodes": 4,
+  "legacy_anchor_size": 2,
+  "limitations": [
+    "All peers, ledgers and identities are synthetic local processes.",
+    "Hybrid receipt evidence is retained atomically in the primary DB, outside the legacy Merkle tree.",
+    "Semantic certificate covers actual Agent 5 legacy replay and a hybrid registrar manifest, not independent replay of hybrid sidecar evidence.",
+    "No gateway enforcement, hybrid payer-action/settlement format, provider or production deployment.",
+    "Illustrative single local timings, not throughput or a security certification."
+  ],
+  "new_checkpoint_size": 4,
+  "participating_audit_nodes": 3,
+  "persistent_consumer_acceptance_ms": 8.509,
+  "semantic_certificate_wire_bytes": 40731,
+  "status": "verified_local_synthetic",
+  "three_sequential_semantic_votes_ms": 195.502
+}

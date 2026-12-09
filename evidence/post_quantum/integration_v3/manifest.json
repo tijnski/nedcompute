@@ -1,0 +1,27 @@
+{
+  "agent5_integration": "read-only archived source on PYTHONPATH; opt-in same-database bridge tested against original TrustStore; no merge or gateway deployment",
+  "agent5_readonly_revision": "5a05ee5f571ea25aee6c952432419fc8cf1a5388",
+  "commands": [
+    "python -m pytest -q -rs tooling/tests/test_post_quantum*.py",
+    "ruff check tooling/inferentienet/post_quantum tooling/tests/test_post_quantum*.py",
+    "python -m inferentienet.post_quantum.integration_demo",
+    "python -m pytest -q -rs tooling/tests"
+  ],
+  "executed_code_commit": "dc86271af0d40a196da96469d2755f078a72b059",
+  "files_sha256": {
+    "focused-tests.txt": "ac3b2bb9abb2940d012e538a3f5dc67d8002bfaa4df79c3400574f2669a500c2",
+    "full-tooling-tests.txt": "3dd711700ee019c45729bc9558db83f886cfd017fe96b97d197298bf7943fda7",
+    "integration-demo.json": "d7e76c2ce1691074fa2115b95882cb7781de32626cdd028218b4e06a9c222167",
+    "lint.txt": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+  },
+  "results": {
+    "focused_tests_passed": 112,
+    "full_tooling_tests_passed": 168,
+    "integration_demo_cases_passed": 11,
+    "lint": "passed",
+    "skipped": 0
+  },
+  "schema_version": "1.0",
+  "status": "verified_local_synthetic",
+  "utc": "2026-12-09T10:21:34.895104+00:00"
+}
