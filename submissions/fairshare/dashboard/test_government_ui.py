@@ -264,7 +264,7 @@ with sync_playwright() as pw:
             expect(page.get_by_role("heading", level=1)).to_have_count(1)
             expect(nav.get_by_role("link", name=title, exact=True)).to_have_attribute("aria-current", "page")
             assert page.locator(".navigation a[aria-current]").count() == 1
-            assert page.title() == f"{title} | OneGov Inferentienetwerk"
+            assert page.title() == f"{title} | NetCompute"
             # A same-page click can leave the other assertions true while
             # startViewTransition() is still waiting to run its update.
             expect(page.get_by_role("heading", level=1)).to_be_focused()
@@ -572,8 +572,15 @@ with sync_playwright() as pw:
             page.get_by_label("Gekozen", exact=True).check()
             assert page.locator("#net-routes .route").count() == 6
             navlink(page, "Capaciteit").click()
-            assert page.locator("#share-chart .part-borrowed").count() == 2
-            expect(page.locator("#share-chart")).to_contain_text("25 + 20 RWU")
+            shares = page.locator("#share-chart")
+            assert shares.locator('[role="meter"][aria-label*="actief geleend"]').evaluate_all(
+                "els => els.map(e => Number(e.getAttribute('aria-valuenow')))"
+            ) == [8, 0, 0, 20]
+            expect(shares.get_by_role("meter", name="Gemeenten: gereserveerd 45 RWU", exact=True)).to_have_attribute("aria-valuenow", "45")
+            expect(shares.get_by_role("meter", name="Gemeenten: waarvan actief geleend 20 RWU", exact=True)).to_have_attribute("aria-valuenow", "20")
+            expect(shares.get_by_role("meter", name="Gemeenten: afgerond in rekenvenster 25 RWU", exact=True)).to_have_attribute("aria-valuenow", "25")
+            expect(shares).not_to_contain_text("25 + 20 RWU")
+            expect(shares).not_to_contain_text("Bediend uit eigen aandeel")
             assert page.locator("#counts .state-part").count() == 5
             page.wait_for_timeout(500)  # let the page cross-fade finish before a full-page capture
             page.evaluate("scrollTo(0, 0)")

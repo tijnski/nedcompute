@@ -196,8 +196,29 @@ def main():
                         expect(page.locator("#security-profile")).to_contain_text(
                             "Accepted receipts 4, covered by 3-of-4 checkpoints 4"
                         )
+                        snapshot = envelope["snapshot"]
+                        reported_security = next(
+                            entry["message"] for entry in snapshot["errors"]
+                            if entry["code"] == "security_hybrid_profile"
+                        )
+                        expect(page.locator("#security-profile-message")).to_have_text(reported_security)
+                        page.locator('.navigation a[href="/capaciteit"]').click()
+                        expect(page.locator('.page[data-path="/capaciteit"]')).to_be_visible()
+                        counts = page.locator("#counts .count.total")
+                        unique_requests = len({
+                            (row["origin_org"], row["request_id"]) for row in snapshot["requests"]
+                        })
+                        expect(counts.filter(has_text="Zichtbare unieke aanvragen").locator("strong")).to_have_text(
+                            str(unique_requests)
+                        )
+                        expect(counts.filter(has_text="Zichtbare pogingrecords").locator("strong")).to_have_text(
+                            str(len(snapshot["requests"]))
+                        )
+                        expect(page.locator("#portal-profile")).to_have_text("Profiel: Gatewayfederatie")
+                        expect(page.locator('.navigation a[data-capability="market"]')).to_be_hidden()
+                        expect(page.locator('.navigation a[data-capability="audit"]')).to_be_hidden()
                         browser.close()
-                    print("PASS Chromium renders the secure runtime's reported status", flush=True)
+                    print("PASS Chromium matches the actual gateway snapshot's status, request counts and profile", flush=True)
                 print(f"Hybrid mock dashboard {url}/", flush=True)
                 if not args.check_only:
                     print("Press Ctrl+C to stop the demo.", flush=True)

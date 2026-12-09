@@ -9,6 +9,7 @@ import datetime as dt
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
@@ -30,6 +31,44 @@ original = json.loads(server.FIXTURE.read_text())
 validator = Draft202012Validator(server.SCHEMA, format_checker=FormatChecker())
 validator.validate(original)
 print("PASS independent Draft 2020-12 fixture validation", flush=True)
+
+# Controlled summaries, not outputs of a ledger/prover run. Unequal heights, timestamps,
+# and terminal/nonterminal jobs make accidental cross-source values detectable.
+MARKET = {
+    "schema_version": "onegov-market/v1", "execution": "secure_loopback_mock",
+    "as_of_ms": 1796821200123, "issued": 1499, "balances": {"gemeenten": 600, "ministerie": 899},
+    "jobs": [
+        {"job": "controlled-settled", "org": "gemeenten", "class": "openbaar", "tier": "batch",
+         "site": "prov-dc1", "eligible": ["prov-dc1"], "reason": "accepted", "state": "SETTLED", "escrow": 23, "cost": 23},
+        {"job": "controlled-reserved", "org": "ministerie", "class": "openbaar", "tier": "batch",
+         "site": None, "eligible": ["min-dc1"], "reason": "accepted", "state": "RESERVED", "escrow": 17, "cost": None},
+    ],
+    "height": 9, "validators": ["gemeenten", "ministerie", "provincie", "uitvoering"],
+    "finalized_by": ["gemeenten", "ministerie", "provincie"], "tx_root": "12" * 32, "state_root": "34" * 32,
+    "pressure": {"borrowing_observed": True, "borrowed_from": "provincie",
+                 "concurrent_ordinary_market_result": "ACCEPTED", "overloaded_local_job": "DEFERRED",
+                 "critical_local_job": "RESERVED", "source": "synthetic_capacity_reservation"},
+    "mean_interval_ms": 31.5, "median_finality_ms": 12.5, "observed_transactions_per_second": 8.25,
+}
+AUDIT = {
+    "schema_version": "onegov-confidential-audit/v1", "audience": "public", "execution": "secure_loopback_mock",
+    "as_of_ms": 1796734800456,
+    "ledger": {"profile": "onegov-audit/v1", "chain": "56" * 32, "height": 17, "validators": 4,
+               "finalized_by": ["gemeenten", "ministerie", "provincie"]},
+    "circuit": {"id": "usage-batch-v1.bls12-381.groth16.n64.t64", "curve": "bls12-381", "scheme": "groth16",
+                "status": "active", "setup": "dev-local-single-party", "vk_sha256": "78" * 32},
+    "min_cohort": 5,
+    "streams": [
+        {"organisation": "gemeenten", "epochs_finalized": 1, "incomplete_intervals": 0, "disclosures": 0,
+         "source_pending": False, "proof_status": "verified", "disclosure": None},
+        {"organisation": "ministerie", "epochs_finalized": 0, "incomplete_intervals": 0, "disclosures": 0,
+         "source_pending": True, "proof_status": "pending", "disclosure": None},
+    ],
+    "envelopes": [{"stream": "gemeenten", "epoch": 0, "height": 15, "circuit": "usage-batch-v1.bls12-381.groth16.n64.t64",
+                   "gap": 0, "source_revision": 1, "proof_bytes": 244, "verified": True}],
+    "retention": None,
+}
+BASE_NAV = ["Overzicht", "Organisaties", "Capaciteit", "Routering", "Verrekening", "Veiligheid", "Over dit netwerk"]
 
 
 def utc(delta=0):
@@ -71,6 +110,48 @@ def dashboard(source, origin=None):
         finally:
             proc.terminate()
             proc.wait(timeout=5)
+
+
+@contextlib.contextmanager
+def mounted_dashboard(source="fixture", origin=None, **summaries):
+    """Use the real portal handler with controlled recorded summaries."""
+    handler = server.make_handler(source, server.runtime_endpoint(origin) if origin else None, **summaries)
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as httpd:
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{httpd.server_port}"
+        finally:
+            httpd.shutdown()
+            thread.join(timeout=3)
+
+
+def fact_value(page, selector, name):
+    term = page.locator(selector).locator("dt").filter(has_text=re.compile("^" + re.escape(name) + "$"))
+    expect(term).to_have_count(1)
+    return term.locator("..").locator("dd")
+
+
+def recorded_time(page, name):
+    return page.locator(f"#{name}-as-of time[datetime], time#{name}-as-of[datetime]")
+
+
+def iso_ms(value):
+    seconds, milliseconds = divmod(value, 1000)
+    at = dt.datetime.fromtimestamp(seconds, dt.timezone.utc) + dt.timedelta(milliseconds=milliseconds)
+    return at.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def module_values(page):
+    expect(fact_value(page, "#market-summary", "Uitgegeven credits")).to_have_text("1.499")
+    expect(fact_value(page, "#market-summary", "Blokhoogte")).to_have_text("9")
+    expect(fact_value(page, "#market-summary", "Afgewikkelde opdrachten")).to_have_text("1 van 2")
+    expect(fact_value(page, "#audit-summary", "Blokhoogte")).to_have_text("17")
+    expect(fact_value(page, "#audit-summary", "Geverifieerde bewijzen")).to_have_text("1 van 1")
+    expect(fact_value(page, "#audit-summary", "Vrijgegeven organisaties")).to_have_text("0 van 2")
+    for name, summary in (("market", MARKET), ("audit", AUDIT)):
+        expect(recorded_time(page, name)).to_have_attribute("datetime", iso_ms(summary["as_of_ms"]))
+        expect(page.locator(f"#module-{name}")).to_contain_text("Vastgelegd demomoment")
 
 
 def capture(page, name, full=False):
@@ -155,6 +236,11 @@ with sync_playwright() as pw:
     desktop.on("pageerror", lambda exc: (errors.append(str(exc)), print("BROWSER ERROR", exc, flush=True)))
     with dashboard("fixture") as base:
         load(desktop, base, "VOORBEELDDATA")
+        expect(desktop.locator("#portal-profile")).to_have_text("Profiel: Gatewayfederatie")
+        expect(desktop.locator('.navigation a[data-capability="market"]')).to_be_hidden()
+        expect(desktop.locator('.navigation a[data-capability="audit"]')).to_be_hidden()
+        expect(desktop.locator("#market-status")).to_have_text("Niet gestart in deze sessie")
+        expect(desktop.locator("#audit-status")).to_have_text("Niet gestart in deze sessie")
         expect(desktop.locator("#orgs .org")).to_have_count(4)
         expect(desktop.locator("#cloud")).to_contain_text("GreenPT EU")
         expect(desktop.locator("#cloud")).to_contain_text("Niet geconfigureerd")
@@ -162,11 +248,12 @@ with sync_playwright() as pw:
         expect(desktop.locator("#notice")).to_contain_text("Verouderde historische")
         expect(desktop.locator("#orgs .tag.good")).to_have_count(0)
         expect(desktop.locator("#decisions")).to_contain_text("Rechtstreekse federatie")
-        expect(desktop.locator("#decisions")).to_contain_text("Lokaal")
+        expect(desktop.locator("#decisions")).to_contain_text("Lokale route gekozen")
         expect(desktop.locator("#decisions")).to_contain_text("Geweigerd")
         expect(desktop.locator("#usage-data")).to_contain_text("Onbekend")
-        expect(desktop.locator("#share-data")).to_contain_text("Geleend (RWU)")
-        expect(desktop.locator("#comparison")).to_contain_text("Resultaat: niet beschikbaar")
+        expect(desktop.locator("#share-data")).to_contain_text("Waarvan actief geleend (RWU)")
+        expect(desktop.locator("#share-data")).to_contain_text("Afgerond in rekenvenster (RWU)")
+        expect(desktop.locator("#comparison")).to_contain_text("Geen fair-share-rapport in deze historische basislijn")
         assert fetch(base + "/api/snapshot", "POST")[0] == 405
         assert fetch(base + "/demo/v1/snapshot")[0] == 404
         assert fetch(base + "/server.py")[0] == 404
@@ -240,6 +327,70 @@ with sync_playwright() as pw:
         print("PASS narrow 320px layout and persistent source label", flush=True)
         mobile.close()
 
+    # Configured capabilities determine navigation and the source of each visible value.
+    for summaries, profile, optional in [
+        ({"market": MARKET}, "Profiel: Computemarkt", ["Computemarkt"]),
+        ({"audit": AUDIT}, "Profiel: Audit & privacy", ["Audit & privacy"]),
+        ({"market": {}, "audit": AUDIT}, "Profiel: Meerdere profielen · afzonderlijke grootboeken", ["Audit & privacy"]),
+        ({"market": MARKET, "audit": AUDIT}, "Profiel: Meerdere profielen · afzonderlijke grootboeken", ["Computemarkt", "Audit & privacy"]),
+    ]:
+        with mounted_dashboard(**summaries) as base:
+            load(desktop, base, "VOORBEELDDATA")
+            expect(desktop.locator("#portal-profile")).to_have_text(profile)
+            nav = desktop.get_by_role("navigation", name="Hoofdnavigatie")
+            expect(nav.get_by_role("link")).to_have_text(BASE_NAV[:-1] + optional + BASE_NAV[-1:])
+            for name in ("market", "audit"):
+                supplied = summaries.get(name)
+                if supplied:
+                    expect(recorded_time(desktop, name)).to_have_attribute("datetime", iso_ms(supplied["as_of_ms"]))
+                else:
+                    expected = "Niet beschikbaar" if name in summaries else "Niet gestart in deze sessie"
+                    expect(desktop.locator(f"#{name}-status")).to_contain_text(expected)
+                    expect(desktop.locator(f"#{name}-summary dd")).to_have_count(0)
+                    expect(recorded_time(desktop, name)).to_have_count(0)
+            if optional != ["Computemarkt", "Audit & privacy"]:
+                continue
+
+            module_values(desktop)
+            go(desktop, "/verrekening")
+            settlement = desktop.locator("#market-settlement")
+            expect(settlement).to_contain_text("Credits zijn fictieve rekeneenheden")
+            expect(settlement).to_contain_text("niet opgeteld bij de EUR-kosten")
+            for organisation, balance in (("Gemeenten", "600"), ("Ministerie", "899")):
+                row = settlement.get_by_role("row").filter(has=desktop.get_by_role("rowheader", name=organisation, exact=True))
+                expect(row.get_by_role("cell")).to_have_text([balance])
+            expect(settlement.locator("time[datetime]")).to_have_attribute("datetime", iso_ms(MARKET["as_of_ms"]))
+            go(desktop, "/veiligheid")
+            expect(fact_value(desktop, "#audit-integration", "Blokhoogte")).to_have_text("17")
+            expect(desktop.locator("#audit-integration")).to_contain_text("los van de native receiptcheckpoints")
+
+            # Saved inside qualify.sh's disposable browser export, never source evidence.
+            # These screenshots are controlled synthetic inputs, not executed ledger evidence.
+            for width, height, size in ((1440, 1100, "desktop"), (390, 844, "mobile")):
+                desktop.set_viewport_size({"width": width, "height": height})
+                load(desktop, base, "VOORBEELDDATA")
+                module_values(desktop)
+                capture(desktop, f"controlled-synthetic-profiles-{size}.png", full=True)
+                for path, title, supplied in (("/markt", "Computemarkt", MARKET), ("/audit", "Audit & privacy", AUDIT)):
+                    desktop.goto(base + path)
+                    expect(desktop.get_by_role("heading", level=1)).to_have_text(title)
+                    expect(desktop.locator("time.recorded-at")).to_have_attribute("datetime", iso_ms(supplied["as_of_ms"]))
+                    expect(desktop.locator("body")).to_contain_text("Gatewaybron: synthetische fixture")
+                    expect(desktop.get_by_role("navigation", name="Hoofdnavigatie").get_by_role("link", name=title, exact=True)).to_have_attribute("aria-current", "page")
+                    no_overflow(desktop)
+                    capture(desktop, f"controlled-synthetic-{path[1:]}-{size}.png", full=True)
+            desktop.set_viewport_size({"width": 1440, "height": 1100})
+    print("PASS configured profile navigation, independent recorded market/audit values, unavailable states and controlled synthetic desktop/mobile views", flush=True)
+
+    wide_timestamp = copy.deepcopy(AUDIT)
+    wide_timestamp["as_of_ms"] = 2**53 - 1  # valid v1 integer, outside the JavaScript Date range
+    with mounted_dashboard(audit=wide_timestamp) as base:
+        load(desktop, base, "VOORBEELDDATA")
+        expect(desktop.locator("#audit-status")).to_have_text("Vastgelegde mockrun")
+        expect(desktop.locator("#audit-as-of")).to_contain_text(str(wide_timestamp["as_of_ms"]))
+        expect(recorded_time(desktop, "audit")).to_have_count(0)
+    print("PASS valid large recorded timestamp remains exact instead of rejecting the v1 source or inventing a date", flush=True)
+
     upstream = ThreadingHTTPServer(("127.0.0.1", 0), Stub)
     thread = threading.Thread(target=upstream.serve_forever, daemon=True)
     thread.start()
@@ -253,9 +404,10 @@ with sync_playwright() as pw:
             expect(desktop.locator("#security-profile")).to_contain_text("Synthetic runtime profile")
             expect(desktop.locator("#errors")).not_to_contain_text("security_hybrid_profile")
             go(desktop, "/routering")
-            expect(desktop.locator("#requests")).to_contain_text("mock")
+            expect(desktop.locator("#requests")).to_contain_text("Mock-runtime")
             expect(desktop.locator("#requests")).not_to_contain_text("live providerrespons gemeld")
             expect(desktop.locator("#metadata")).to_contain_text("controlled-contract-test")
+            expect(desktop.locator("#counts .prov-runtime")).to_have_text("Runtime-snapshot")
             print("PASS schema-conformant controlled runtime response, explicitly mock, no provider proof", flush=True)
             # Exercise the live metadata display using a controlled stub only.
             live = copy.deepcopy(payload)
@@ -271,6 +423,18 @@ with sync_playwright() as pw:
             expect(desktop.locator("#usage-data")).to_contain_text("Provider gerapporteerd")
             expect(desktop.locator("#usage-data")).to_contain_text("1,200e-8")
             expect(desktop.locator("#metadata")).to_contain_text("controlled-live-shaped-contract-test")
+            live_record = desktop.locator("#requests article").filter(has_text=live["requests"][0]["attempt_id"])
+            expect(live_record.locator(".prov-live")).to_have_text("Live gemeld")
+            expect(desktop.locator("#counts .prov-runtime")).to_have_text("Runtime-snapshot")
+            incomplete = copy.deepcopy(live)
+            incomplete["requests"][0].update(state="running", reason_code="accepted", finished_at=None)
+            update_payload(incomplete)
+            refresh(desktop, "RUNTIME")
+            expect(live_record.locator(".prov-configured")).to_have_text("Live ingesteld")
+            expect(live_record.locator(".prov-live")).to_have_count(0)
+            expect(desktop.locator("#evidence-ladder .rung").filter(has_text="Live gemeld")).to_contain_text("Geen live providerrespons gemeld")
+            update_payload(live)
+            refresh(desktop, "RUNTIME")
             desktop.locator("#mode-filter").select_option("live")
             expect(desktop.locator("#requests article")).to_have_count(1)
             expect(desktop.locator("#decisions article")).to_have_count(1)
@@ -390,6 +554,19 @@ with sync_playwright() as pw:
             expect(desktop.locator("#origin-filter")).to_have_value("uitvoering")
             print("PASS automatic runtime recovery through polling, active filter retained", flush=True)
             desktop.locator("#origin-filter").select_option("")
+            aging = copy.deepcopy(recovered)
+            aging.update(generated_at=utc(), stale_after_s=10)
+            for provider in aging["providers"]:
+                if provider["observed_at"] is not None:
+                    provider["observed_at"] = utc()
+            aging["providers"][0]["observed_at"] = utc(-7)
+            update_payload(aging)
+            refresh(desktop, "RUNTIME")
+            expect(desktop.locator("#status-facts")).to_contain_text(re.compile(r"Actueel als gereed gemeld\s*4"))
+            expect(desktop.locator("#status-facts")).to_contain_text(re.compile(r"Actueel als gereed gemeld\s*3"), timeout=6000)
+            expect(desktop.locator("#notice")).to_contain_text("RUNTIME")
+            expect(desktop.locator('#orgs [data-node="ministerie"] .tag.good')).to_have_count(0)
+            print("PASS provider observation expires while the enclosing runtime snapshot stays current", flush=True)
             short = copy.deepcopy(recovered)
             short["generated_at"] = utc()
             short["stale_after_s"] = 2
@@ -397,6 +574,11 @@ with sync_playwright() as pw:
             refresh(desktop, "RUNTIME")
             expect(desktop.locator("#notice")).to_contain_text("VEROUDERD", timeout=6000)
             expect(desktop.locator("#top-source")).to_have_text("Runtime · verouderd")
+            expect(desktop.locator("#federation-status")).to_contain_text("verouderd")
+            expect(desktop.locator("#status-facts")).to_contain_text("Niet bevestigd")
+            expect(desktop.locator("#evidence-ladder .rung").filter(has_text="Mock-runtime")).to_contain_text("Laatste snapshot is verouderd")
+            expect(desktop.locator("#evidence-ladder .rung.is-on").filter(has_text="Mock-runtime")).to_have_count(0)
+            expect(desktop.locator("#orgs .tag.good")).to_have_count(0)
             print("PASS snapshot becomes stale automatically without user interaction", flush=True)
             state["delay"] = 3.5
             started = time.monotonic()
@@ -405,6 +587,45 @@ with sync_playwright() as pw:
             assert elapsed < 4.5, elapsed
             state["delay"] = 0
             print("PASS upstream inactivity timeout returns a bounded error", flush=True)
+
+        current = copy.deepcopy(payload)
+        current.update(generated_at=utc(), stale_after_s=2, run_id="controlled-modules-runtime-not-provider")
+        for provider in current["providers"]:
+            if provider["observed_at"] is not None:
+                provider["observed_at"] = utc()
+        update_payload(current)
+        with mounted_dashboard("runtime", origin, market=MARKET, audit=AUDIT) as base:
+            load(desktop, base, "RUNTIME")
+            module_values(desktop)
+            expect(desktop.locator("#federation-status")).to_contain_text("Actuele gatewaysnapshot")
+            # The real browser timer ages the snapshot; neither recorded result becomes live.
+            expect(desktop.locator("#notice")).to_contain_text("VEROUDERD", timeout=6000)
+            expect(desktop.locator("#federation-status")).to_contain_text("verouderd")
+            module_values(desktop)
+            for name in ("market", "audit"):
+                expect(desktop.locator(f"#{name}-status")).to_have_text("Vastgelegde mockrun")
+            newer = copy.deepcopy(current)
+            newer.update(generated_at=utc(), stale_after_s=60, run_id="controlled-modules-refreshed")
+            update_payload(newer)
+            refresh(desktop, "RUNTIME")
+            expect(desktop.locator("#metadata")).to_contain_text("controlled-modules-refreshed")
+            module_values(desktop)
+
+            # An ordinary source outage must clear that summary without poisoning the other one.
+            desktop.route("**/api/market/v1", lambda route: route.fulfill(
+                status=503, content_type="application/json", body='{"error":"controlled source unavailable"}'
+            ))
+            desktop.locator("#refresh").click()
+            expect(desktop.locator("#market-status")).to_contain_text("Niet beschikbaar")
+            expect(desktop.locator("#market-summary dd")).to_have_count(0)
+            expect(recorded_time(desktop, "market")).to_have_count(0)
+            expect(desktop.locator("#market-settlement")).to_contain_text("Niet beschikbaar")
+            expect(desktop.locator("#market-settlement table")).to_have_count(0)
+            expect(fact_value(desktop, "#audit-summary", "Blokhoogte")).to_have_text("17")
+            desktop.unroute("**/api/market/v1")
+            desktop.locator("#refresh").click()
+            module_values(desktop)
+            print("PASS recorded timestamps survive runtime expiry/refresh; market outage clears values and recovery preserves the original recorded source", flush=True)
     finally:
         upstream.shutdown()
         upstream.server_close()
