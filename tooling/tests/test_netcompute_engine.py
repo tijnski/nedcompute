@@ -233,3 +233,43 @@ def test_an_answer_that_hit_its_limit_ends_on_a_whole_sentence():
     )
     # A first sentence that is only a small part of the text is not all that is kept.
     assert whole("Ja. " + "woord " * 30).endswith(" …")
+
+
+def test_the_api_names_the_engine_and_says_once_where_a_real_answer_came_from(tmp_path):
+    from confidential_audit_support import toolchain
+
+    from inferentienet.httpjson import request_json
+    from inferentienet.netcompute.api import REAL_ANSWER, api_profile
+    from inferentienet.netcompute.auction import PREFIX
+
+    zk = toolchain()
+    with fake_engine("Een echt antwoord.") as (url, _):
+        row = {
+            "id": "gpu0",
+            "base_url": url,
+            "model": "qwen-test",
+            "label": "Qwen-test",
+            "gpu": "RTX 5070 Ti",
+            "bearer": "sleutel",
+            "sites": ["min-rc1"],
+        }
+        path = tmp_path / "engines.json"
+        path.write_text(json.dumps({"engines": [row], "location": "gehuurde GPU buiten de EU"}))
+        path.chmod(0o600)
+        with (
+            auction_profile(tmp_path / "market", interval_ms=100, engines=path) as auction,
+            api_profile(tmp_path / "api", zk.binary, zk.artifacts, auction=auction) as (_, api, key),
+        ):
+            auth = {"Authorization": "Bearer " + key}
+            body = {"model": PREFIX + "normaal", "messages": QUESTION, "max_tokens": 64}
+            status, first, _ = request_json(api + "/v1/chat/completions", body, auth, timeout=60)
+            text = first["choices"][0]["message"]["content"]
+            assert status == 200 and first["simulated"] is False
+            assert text.startswith("Een echt antwoord.\n\nAntwoord · Qwen-test op een RTX 5070 Ti")
+            assert "\nVeiling · prioriteit Normaal (1×)" in text and text.endswith(REAL_ANSWER)
+            # Later in the same conversation the footer stays, the notice is not repeated.
+            said = {"role": "assistant", "content": "Een echt antwoord."}
+            again = {**body, "messages": [*QUESTION, said, {"role": "user", "content": "En verder?"}]}
+            status, second, _ = request_json(api + "/v1/chat/completions", again, auth, timeout=60)
+            later = second["choices"][0]["message"]["content"]
+            assert status == 200 and "Antwoord · Qwen-test" in later and REAL_ANSWER not in later

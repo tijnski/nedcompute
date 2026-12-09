@@ -63,6 +63,10 @@ REFUSALS = {
 ROLES = {"system": "system", "developer": "system", "user": "user", "assistant": "assistant"}
 # What a visitor of the chat reads when the shared employee's limit is used up. An API client
 # gets the refusal as a status; a conversation is better served by a sentence.
+REAL_ANSWER = (
+    "Let op · dit antwoord kwam van een open model op een gehuurde GPU buiten de EU. Dit is een demo: "
+    "voer geen persoonsgegevens of vertrouwelijke informatie in."
+)
 LIMIT_REACHED = (
     "Creditlimiet bereikt. De synthetische medewerker van deze demo heeft het budget van deze periode "
     "verbruikt, dus de veiling neemt geen nieuw bod aan. Zo werkt de harde limiet per medewerker. "
@@ -181,6 +185,9 @@ def front(gateway, auction):
                 raise APIError(status, code) from None
             choice = completion["choices"][0]
             text = choice["message"]["content"] + "\n\n" + auction.footer(job, completion)
+            if auction.source(completion) and sum(item["role"] == "user" for item in messages) == 1:
+                # A chat hides its caveat on a small screen; the first real answer says it once.
+                text += "\n" + REAL_ANSWER
             response = {
                 **completion,
                 "id": completion.get("id") or "chatcmpl-" + job["id"],
