@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Keep the demo's private API and its SSH connection available to Chat UI.
+"""Keep the demo's private API available to a local or SSH-connected Chat UI.
 
-Run as the presenter with an already configured SSH host. The remote UI reads the
-private key file at startup; only this integration's UI service is restarted after
-key rotation. No credentials, prompts, or responses are written to stdout.
+Run as the presenter, with an already configured SSH host for remote mode. The UI
+reads the private key file at startup; only this integration's UI service is
+restarted after key rotation. No credentials, prompts, or responses reach stdout.
 """
 
 import argparse
@@ -13,9 +13,42 @@ import shlex
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
+
+
+def configure_local_ui(directory, key, service, log):
+    """Atomically publish a private credential and restart only a loaded UI."""
+    config = directory / "config"
+    config.mkdir(parents=True, exist_ok=True, mode=0o700)
+    config.chmod(0o700)
+    descriptor, temporary = tempfile.mkstemp(prefix=".api.key.", dir=config)
+    try:
+        with os.fdopen(descriptor, "w") as key_file:
+            os.fchmod(key_file.fileno(), 0o600)
+            key_file.write(key)
+            key_file.flush()
+            os.fsync(key_file.fileno())
+        os.replace(temporary, config / "api.key")
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+    loaded = subprocess.run(
+        ["/bin/launchctl", "print", service],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=10,
+        check=False,
+    )
+    if loaded.returncode == 0:
+        subprocess.run(
+            ["/bin/launchctl", "kickstart", "-k", service],
+            stdout=log,
+            stderr=log,
+            timeout=30,
+            check=True,
+        )
 
 
 def main():
@@ -23,15 +56,22 @@ def main():
     parser.add_argument("--repo", required=True, type=Path)
     parser.add_argument("--python", required=True, type=Path)
     parser.add_argument("--state", required=True, type=Path)
-    parser.add_argument("--remote-host", required=True)
-    parser.add_argument("--remote-directory", required=True)
+    location = parser.add_mutually_exclusive_group(required=True)
+    location.add_argument("--remote-host")
+    location.add_argument("--local-ui-directory", type=Path)
+    parser.add_argument("--remote-directory")
     parser.add_argument("--remote-ui-service", default="gui/501/com.nedcompute.chat.ui")
     parser.add_argument("--api-port", type=int, default=8185)
     parser.add_argument("--portal-port", type=int, default=8184)
+    parser.add_argument("--public-portal", action="store_true")
     args = parser.parse_args()
+    if args.remote_host is not None and not args.remote_directory:
+        parser.error("--remote-directory is required with --remote-host")
+    if args.local_ui_directory is not None and args.remote_directory is not None:
+        parser.error("--remote-directory requires --remote-host")
     if not 1024 <= args.api_port <= 65535 or not 1024 <= args.portal_port <= 65535:
         parser.error("ports must be between 1024 and 65535")
-    if args.remote_host.startswith("-"):
+    if args.remote_host is not None and args.remote_host.startswith("-"):
         parser.error("remote host cannot be an option")
     args.state.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(args.state, 0o700)
@@ -47,6 +87,7 @@ def main():
     descriptor = os.open(
         args.state / "network.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600
     )
+    os.fchmod(descriptor, 0o600)
     network = tunnel = None
 
     def stop(*_):
@@ -73,6 +114,7 @@ def main():
                     "--rows",
                     "8",
                     "--no-browser",
+                    *(["--public-portal"] if args.public_portal else []),
                 ],
                 cwd=args.repo,
                 env=environment,
@@ -106,6 +148,15 @@ def main():
                 time.sleep(0.5)
             else:
                 raise RuntimeError("network readiness timed out")
+
+            if args.local_ui_directory is not None:
+                configure_local_ui(
+                    args.local_ui_directory, key, args.remote_ui_service, log
+                )
+                print("Private API and local Chat UI configuration ready.", flush=True)
+                while network.poll() is None:
+                    time.sleep(3)
+                raise RuntimeError("network exited; supervisor must restart")
 
             ssh = [
                 "/usr/bin/ssh",
