@@ -1,0 +1,30 @@
+Browser Chromium 158.0.8127.108
+PASS Dutch landmarks, seven navigation items, prototype and evidence caveats, reported baseline
+PASS keyboard skip link moves focus, hash navigation, current-location and sticky header clearance
+PASS labelled filter focus and selection, visible focus, table row headers and capacity meter labels (native popup keyboard not verified)
+PASS contrast --ink/--white: 14.04:1 (minimum 4.5:1)
+PASS contrast --muted/--white: 6.97:1 (minimum 4.5:1)
+PASS contrast --muted/--paper: 6.42:1 (minimum 4.5:1)
+PASS contrast --blue/--white: 7.23:1 (minimum 4.5:1)
+PASS contrast --blue/--paper: 6.66:1 (minimum 4.5:1)
+PASS contrast --white/--navy: 12.32:1 (minimum 4.5:1)
+PASS contrast --white/--navy-deep: 14.35:1 (minimum 4.5:1)
+PASS contrast --white/--blue: 7.23:1 (minimum 4.5:1)
+PASS contrast --navy/--soft: 10.86:1 (minimum 4.5:1)
+PASS contrast --warn/--warnbg: 7.59:1 (minimum 4.5:1)
+PASS contrast --bad/--badbg: 7.38:1 (minimum 4.5:1)
+PASS contrast --good/--goodbg: 7.07:1 (minimum 4.5:1)
+PASS contrast --focus/--white: 5.94:1 (minimum 3:1)
+PASS contrast --focus/--paper: 5.47:1 (minimum 3:1)
+PASS contrast --focus/--soft: 5.23:1 (minimum 3:1)
+PASS navigation focus and form-field border contrast
+PASS keyboard-triggered 620ms one-shot animation, allowed routes only, no autoplay or looping
+PASS reduced-motion setting disables route animation and link transitions, including live preference changes
+PASS responsive reflow at 390x844, navigation target >= 44px
+PASS responsive reflow at 320x700, navigation target >= 44px
+PASS responsive reflow at 720x550, navigation target >= 44px
+PASS responsive reflow at 1024x768, navigation target >= 44px
+PASS 200% text resizing without page-level horizontal overflow
+PASS forced-colors focus and non-colour security labels
+PASS actual polling pause (5.5 seconds, no requests), manual refresh and resume
+ALL GOVERNMENT UI CHECKS PASSED (synthetic fixture and controlled local runtime only)

@@ -87,6 +87,7 @@ function updateFreshness(){
   if(connection.textContent!==text) connection.textContent=text;
   let msg,cls;
   if(problem){msg="STORING · "+(s?"Laatste bekende snapshot, verouderd. ":"Geen bruikbare snapshot. ")+problem+" · Geen terugval op voorbeelddata.";cls="bad";}
+  else if(!s&&loading){msg="LADEN · Snapshot ophalen…";cls="";}
   else if(!s){msg="Geen bruikbare snapshot beschikbaar.";cls="warn";}
   else if(s.fixture){msg="VOORBEELDDATA · Synthetische fixture, geen uitgevoerde run. "+(isStale(s)?"Verouderde historische snapshot.":"Geen live bewijs.");cls="warn";}
   else if(isStale(s)){msg="VEROUDERD · Snapshot buiten versheidsgrens of tijdstip ligt in de toekomst. Geen actuele toestand bevestigd.";cls="warn";}
@@ -94,7 +95,7 @@ function updateFreshness(){
   if(notice.textContent!==msg) notice.textContent=msg;
   notice.className="notice"+(cls?" "+cls:"");
   const sticky=$("top-source");
-  const stickyText=problem?"Storing · data niet actueel":!s?"Geen snapshot":s.fixture?"Fixture · voorbeelddata":isStale(s)?"Runtime · verouderd":"Runtime · actueel";
+  const stickyText=problem?"Storing · data niet actueel":!s?(loading?"Bron laden…":"Geen snapshot"):s.fixture?"Fixture · voorbeelddata":isStale(s)?"Runtime · verouderd":"Runtime · actueel";
   if(sticky.textContent!==stickyText)sticky.textContent=stickyText;
   sticky.className="top-source"+(problem?" bad":(!s||s.fixture||isStale(s))?" warn":"");
   if(s){
@@ -164,7 +165,56 @@ function providerCard(p,s){
   append(box,dl([["Wachtrij",num(p.queued_requests," aanvragen")],["In uitvoering",num(p.in_flight_requests," aanvragen")],["Fysieke GPU's",num(c.physical_gpu_count)],["Budget resterend",money(p.budget_remaining_eur)],["Regio",labels(p.region)],["Modus",p.execution_mode+(s.fixture?" · fixture":"")],["Model",labels(p.model_id)],["Waargenomen",time(p.observed_at)]]));
   return box;
 }
+// User-triggered route illustration only; never simulate live network traffic.
+const motionPreference=window.matchMedia("(prefers-reduced-motion: reduce)");
+function updateMotion(){
+  const allowed=Boolean($("route-preview").querySelector(".route-arrow[data-allowed]"));
+  $("animate-routes").disabled=motionPreference.matches||!allowed;
+  $("motion-status").textContent=motionPreference.matches?"Animatie uitgeschakeld wegens bewegingsvoorkeur.":!allowed?"Geen toegestane route om te illustreren.":"";
+}
+function renderRoutePreview(s){
+  const cards=s.decisions.slice(0,3).map(d=>{
+    const from=org(d.origin_org);
+    const to=d.selected_provider_id==null?"Geen bestemming bevestigd":providerName(d.selected_provider_id,s);
+    const arrow=el("span",d.allowed?"→":"⊘","route-arrow");
+    arrow.setAttribute("aria-hidden","true");
+    if(d.allowed&&d.selected_provider_id!=null)arrow.dataset.allowed="";
+    const route=append(el("div",null,"route-line"),el("span",from,"route-node"),arrow,el("span",to,"route-node"));
+    route.setAttribute("role","group");
+    route.setAttribute("aria-label","Van "+from+" naar "+to);
+    return append(el("div",null,"preview-card"),tag(d.allowed?"Toegestaan":"Geweigerd",d.allowed?"":"bad"),route,
+      el("p",d.request_id+" · "+(reasons[d.reason_code]||d.reason_code),"sub"));
+  });
+  replace("route-preview",...(cards.length?cards:[empty("Geen gemelde routebeslissingen.")]));
+  updateMotion();
+}
+$("animate-routes").addEventListener("click",()=>{
+  if(motionPreference.matches)return;
+  for(const arrow of $("route-preview").querySelectorAll(".route-arrow[data-allowed]")){
+    arrow.classList.remove("route-motion");
+    void arrow.offsetWidth;
+    arrow.classList.add("route-motion");
+  }
+  $("motion-status").textContent="Route-illustratie getoond; geen live verkeer.";
+});
+motionPreference.addEventListener("change",updateMotion);
+
+let autoRefresh=true;
+function updateAutoRefresh(){
+  const button=$("auto-refresh"), status=$("auto-refresh-status");
+  button.disabled=source!=="runtime";
+  button.setAttribute("aria-pressed",String(source==="runtime"&&autoRefresh));
+  const text=source==="fixture"?"Niet actief in voorbeeldmodus.":source==="runtime"?(autoRefresh?"Aan · elke 5 seconden":"Gepauzeerd · handmatig verversen blijft mogelijk"):"Bron laden…";
+  if(status.textContent!==text)status.textContent=text;
+}
+$("auto-refresh").addEventListener("click",()=>{
+  autoRefresh=!autoRefresh;
+  updateAutoRefresh();
+  if(autoRefresh)refresh();
+});
+
 function render(s){
+  renderRoutePreview(s);
   renderRouteOverview(s);
   const cards=[];
   for(const [id,name] of Object.entries(names)){
@@ -242,20 +292,21 @@ function renderDetails(s){
     el("p","Kostengrondslag: gerapporteerd kostbedrag + tariefversie. Het contract heeft geen afzonderlijke kostenbron; tokenbron is niet automatisch kostenbron. Geen totaal of verrekening afgeleid.","note"));
 }
 function renderUnknown(){
-  for(const id of ["route-overview","orgs","cloud","counts","requests","decisions","share-data","usage-data","errors"]) replace(id,empty("Onbekend · geen geldige snapshot."));
+  for(const id of ["route-preview","route-overview","orgs","cloud","counts","requests","decisions","share-data","usage-data","errors"]) replace(id,empty("Onbekend · geen geldige snapshot."));
   $("work-note").textContent="Geen gegevens om aanvraag- of pogingtellers te bepalen.";
   $("filter-summary").textContent="Geen geldige snapshot.";
   $("route-filter-summary").textContent="Geen geldige snapshot.";
+  updateMotion();
   updateFreshness();
 }
 async function refresh(){
   if(loading) return;
-  loading=true;$("refresh").disabled=true;
+  loading=true;$("refresh").disabled=true;updateFreshness();
   try{
     if(source===null){
       const config=await fetch("/api/config",{cache:"no-store"});
       if(!config.ok)throw Error("Bronconfiguratie onbereikbaar");
-      source=(await config.json()).source;
+      source=(await config.json()).source;updateAutoRefresh();
     }
     const response=await fetch("/api/snapshot",{cache:"no-store"});
     const payload=await response.json();
@@ -267,10 +318,22 @@ async function refresh(){
   }catch(e){
     problem=e.message||"Onbekende verbindingsfout";
     if(snapshot)updateFreshness();else renderUnknown();
-  }finally{loading=false;$("refresh").disabled=false;}
+  }finally{loading=false;$("refresh").disabled=false;updateFreshness();}
 }
 $("refresh").addEventListener("click",refresh);
 for(const control of [originFilter,modeFilter])control.addEventListener("change",()=>{if(snapshot)renderDetails(snapshot);});
 renderUnknown();refresh();
 setInterval(updateFreshness,1000);
-setInterval(()=>{if(source==="runtime")refresh();},5000);
+setInterval(()=>{if(source==="runtime"&&autoRefresh)refresh();},5000);
+
+// Native links keep browser history and keyboard behavior.
+function updateNav(){
+  const raw=location.hash||"#main";
+  const current=["#shares","#comparison"].includes(raw)?"#work":raw;
+  for(const a of document.querySelectorAll(".navigation a")){
+    if(a.getAttribute("href")===current) a.setAttribute("aria-current","location");
+    else a.removeAttribute("aria-current");
+  }
+}
+window.addEventListener("hashchange",updateNav);
+updateNav();

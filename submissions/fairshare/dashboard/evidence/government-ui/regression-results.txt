@@ -1,0 +1,26 @@
+PASS independent Draft 2020-12 fixture validation
+Browser Chromium 158.0.8127.108
+PASS route matrix reports chosen/excluded/denied only; foreign Host rejected
+PASS fixture, keyboard skip/refresh/navigation, read-only HTTP, historical freshness, route and unknown labels
+PASS read-only origin/mode filters, details and usage filtered without changing global counts
+PASS 390px mobile layout, no page overflow, horizontally scrollable share table
+PASS narrow 320px layout and persistent source label
+PASS schema-conformant controlled runtime response, explicitly mock, no provider proof
+PASS live-shaped stub, sub-micro nonzero cost, per-mode filter; NOT a real provider response
+PASS untrusted HTML rendered as text, null capacity unknown
+PASS empty lists, unknown aggregate workload, no invented provider data
+PASS stale runtime, ready status not green
+PASS missing required field rejected; last snapshot marked stale
+PASS malformed JSON, duplicate keys, invalid UTC time, unsafe integer and invalid Unicode rejected
+PASS unexpected prompt field rejected before forwarding
+PASS runtime fixture refused, no silent fallback
+PASS upstream redirects not followed
+PASS upstream 503, retained snapshot labeled stale, only fixed snapshot GET forwarded
+PASS automatic runtime recovery through polling, active filter retained
+PASS snapshot becomes stale automatically without user interaction
+PASS upstream inactivity timeout returns a bounded error
+PASS unreachable runtime on first load, no fixture or fake zero
+PASS no uncaught browser errors
+PASS missing runtime configuration fails explicitly
+PASS invalid runtime origins rejected
+ALL CHECKS PASSED (controlled contract test; no actual provider calls)
