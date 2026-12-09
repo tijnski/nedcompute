@@ -46,3 +46,13 @@ One MacBook Pro `Mac15,6`, Apple M3 Pro with 12 logical CPUs, macOS 26.6.2 arm64
 ## Hosted CI
 
 GitHub hosted validate on `5acb242` exited before execution. Its annotation reports an account payment or spending-limit blocker and the job has zero executed steps. [Hosted job](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48368266845/job/148533094947)
+
+## Credit clearing and validator replicas
+
+Executable revision `710319c2356b5d4baf52a5514b52f5068c54c382`. The 11-case gateway suite and the full `tooling/scripts/qualify.sh` run passed. The latter covered 475 existing regression tests, 22 trust tests, 18 byte-identical scenario replays, Chromium browser suites, and independent verification of seven blocks and three proofs after pruning in the existing audit demo. Ruff, OpenAPI validation, dashboard JavaScript syntax, dependency auditing and repository secret scanning also passed.
+
+With both extensions enabled, eight synthetic Python SDK completions produced a certified audit invoice for 16 fictional credits. The existing market moved 16 credits from `gemeenten` to the configured clearing organisation `ministerie`. The payer balance was 14,984. Independent replay verified one market block, five audit blocks and one Groth16 proof, and conserved all 100,000 issued credits. Four validators held the 1 MiB encrypted sidecar. The authenticated Dutch portal showed both results in mobile Chromium at 390 × 844.
+
+Focused tests rejected duplicated and modified invoices, wrong-organisation settlement, and a block without available ciphertext. A prepared market block resumed without a second debit, and a lost replication acknowledgement did not create a second blob. A validator returned from offline state and repaired its copy through certified history. A five-second lab expiry triggered idle pruning on all four validator processes. The test inspected the managed rows and database/WAL bytes, rejected reinsertion, and independently replayed the same certified history. A separate earlier-erasure case revoked the origin key while ciphertext still existed, denying recovery.
+
+All validator processes ran on one Mac. Per-request escrow and downstream provider payouts remain outside the cohort transfer. The launcher creates fresh generations. Tests cover retries on retained state, not independent restart operations, cross-host validation or unmanaged backups. [Operator guide](SETTLEMENT-REPLICAS.md)
