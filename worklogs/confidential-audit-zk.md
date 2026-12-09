@@ -2,7 +2,7 @@
 
 Branch `hackathon/confidential-audit-zk`, started on 9 December 2026 in an isolated worktree from `hackathon/onchain-compute-market` at `70e846017910b18d33488190b657a7563985424b`. That head still carried the unmerged market work (five commits ahead of `hackathon/integration`) and includes the critical-placement fix. `hackathon/integration` had advanced to `fc9abe09762117c9235da304972201e68731e324`, three commits that the market branch does not contain (GLM-5.3 Flash pin and smoke, dashboard focus wait). They are not merged here; the integrator rebases the stack.
 
-Read first: [implementation guide](../submissions/fairshare/zk-audit/README.md), [ADR](../submissions/fairshare/zk-audit/ADR.md), [circuit specification](../submissions/fairshare/zk-audit/SPEC.md), [measurements](../submissions/fairshare/zk-audit/BENCHMARK.md).
+Read first: [implementation guide](../submissions/fairshare/zk-audit/README.md), [ADR](../submissions/fairshare/zk-audit/ADR.md), [circuit specification](../submissions/fairshare/zk-audit/SPEC.md), [review record](../submissions/fairshare/zk-audit/REVIEW.md), [measurements](../submissions/fairshare/zk-audit/BENCHMARK.md).
 
 ## Baseline reproduced before any change
 
@@ -37,6 +37,7 @@ Edits to existing files. Each is additive and inert unless the audit profile is 
 3. **Native runtime ledger retention.** The secure runtime's append-only ledger and its audit replicas keep full receipt envelopes and forbid row deletion. The audit profile can only bound them by rotating the whole runtime generation. The health gate refuses new work when a generation is past its limit; an automated rotation and teardown procedure is an open request to Agents 5 and 9.
 4. **Provider-side stream.** Only the origin organisation's consumption is audited. A stream for capacity supplied by the executor is not implemented.
 5. **Go vulnerability scan.** `pip-audit` covers Python only. `govulncheck` is not part of the gate.
+6. **Quorum-log liveness.** A partially prepared block halts the simplified quorum log (existing behaviour, no view change). The audit profile adds a verifier helper process to block validation. This needs the market owners' decision; see the review record, H6.
 
 ## Decisions taken without asking
 
@@ -49,7 +50,7 @@ Edits to existing files. Each is additive and inert unless the audit profile is 
 
 ## Remaining mocks and unknowns
 
-Mock inference with token estimates; no provider-reported or measured usage was exercised end to end. Development trusted setup. Single host for gateways, validators, registrar and prover. No real identities; the record's requester field is empty. No external review. No legal assessment. PLONK/KZG not measured.
+Mock inference with token estimates; no provider-reported or measured usage was exercised end to end. Development trusted setup. Single host for gateways, validators, registrar and prover. No real identities; the record's requester field is empty. An internal independent review was done; no external review. No legal assessment. PLONK/KZG not measured.
 
 ## Observed results
 

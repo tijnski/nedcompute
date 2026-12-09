@@ -629,6 +629,10 @@ def test_accepted_proofs_verify_after_expiry_while_details_and_new_proofs_are_un
                 for table in ("journal", "attempts", "jobs")
             ]
         assert leftovers == [0, 0, 0] and audit.vault.health()["states"]["retained"] == 0
+        # Purged rows are overwritten in the journal file, not only unlinked from its index.
+        raw = audit.registrar.path.read_bytes()
+        for job in jobs:
+            assert job.attempt.encode() not in raw and job.job.encode() not in raw
 
         # The previously accepted proof and the approved totals verify again, unchanged.
         after = export(d.world, d.network)

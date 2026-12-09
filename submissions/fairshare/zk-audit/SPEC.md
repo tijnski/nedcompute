@@ -78,6 +78,8 @@ Seven public inputs, in this order: `domain`, `policy_root`, `source_root`, `pre
 
 The private witness is the policy document, the opening of `prev_acc`, the declared gap, three fresh blindings, and for each of `N` rows the record fields, a one-hot tariff selector and the two rounding remainders.
 
+A serialized proof of this relation is exactly 164 bytes on BN254 and 244 bytes on BLS12-381 and declares zero Groth16 commitments. A verifier refuses any other length, a non-zero commitment count, a public input that is not a canonical field element, or any number of public inputs other than seven, before it decodes anything.
+
 ## 6. Constraints
 
 All constraints hold for arbitrary witness values. The circuit uses native field arithmetic, the library Poseidon2 permutation, and binary decompositions at most 90 bits wide, far below the field size, so they are unique. It uses no custom hint, no emulated arithmetic, no lookup argument and no Groth16 commitment extension.

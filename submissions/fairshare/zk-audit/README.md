@@ -7,7 +7,7 @@ A synthetic prototype that makes compute usage and accounting independently veri
 
 This is a product objective that needs technical and organizational evidence. It is not a legal certification, not automatic anonymization, and not production ready. All inference is mock execution, all workloads are synthetic, and the trusted setup is a local development setup.
 
-[Architecture and trust decisions](ADR.md) · [Circuit specification](SPEC.md) · [Measurements and prover choice](BENCHMARK.md) · [Key governance](KEY_GOVERNANCE.md) · [Data inventory](DATA_INVENTORY.md) · [Retention matrix](RETENTION.md) · [Deployment and DPIA inputs](DEPLOYMENT_DPIA_INPUTS.md)
+[Architecture and trust decisions](ADR.md) · [Circuit specification](SPEC.md) · [Review record](REVIEW.md) · [Measurements and prover choice](BENCHMARK.md) · [Key governance](KEY_GOVERNANCE.md) · [Data inventory](DATA_INVENTORY.md) · [Retention matrix](RETENTION.md) · [Deployment and DPIA inputs](DEPLOYMENT_DPIA_INPUTS.md)
 
 ## Run and verify
 
@@ -76,5 +76,6 @@ Integration hooks in existing code are small and explicit: the audit sink calls 
 | Dutch Audit & privacy page | Tested in Chromium with axe-core |
 | Inference, usage metering | Simulated: mock execution, `mock_token_estimate` |
 | Trusted setup | Development only. A ceremony is planned, not executed |
-| Independent review, external verification | None yet |
-| Cross-host custody, real storage tiers, real identities, legal assessment, confidential financial settlement, native runtime ledger rotation | Unqualified. See the open gates in the [ADR](ADR.md) and [retention matrix](RETENTION.md) |
+| Independent review | Done internally by a separate reviewer, with proofs of concept. No Critical finding; the High and Medium findings are fixed or listed as open in the [review record](REVIEW.md) |
+| External verification | None |
+| Cross-host custody, real storage tiers, real identities, legal assessment, confidential financial settlement, native runtime ledger rotation, liveness of the quorum log | Unqualified. See the open gates in the [ADR](ADR.md), the [review record](REVIEW.md) and the [retention matrix](RETENTION.md) |

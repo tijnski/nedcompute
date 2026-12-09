@@ -1,10 +1,10 @@
 # ADR: confidential compute auditing with expiring evidence
 
-**Status:** implemented as a synthetic prototype on `hackathon/confidential-audit-zk`. Not externally reviewed. Not production ready. No legal certification is claimed.
+**Status:** implemented as a synthetic prototype on `hackathon/confidential-audit-zk`. Reviewed internally by an independent reviewer ([record](REVIEW.md)); not externally reviewed. Not production ready. No legal certification is claimed.
 
 **Decision in one sentence.** Individual jobs are inspectable by an authorized organisation auditor while their encrypted evidence exists, for at most 30 days. After that, only approved aggregate totals and the proofs already accepted on the permissioned ledger remain verifiable, and the private data needed to identify a job is gone.
 
-Related: [circuit specification](SPEC.md) · [measurements and prover choice](BENCHMARK.md) · [key governance](KEY_GOVERNANCE.md) · [data inventory](DATA_INVENTORY.md) · [retention matrix](RETENTION.md) · [deployment and DPIA inputs](DEPLOYMENT_DPIA_INPUTS.md)
+Related: [circuit specification](SPEC.md) · [review record](REVIEW.md) · [measurements and prover choice](BENCHMARK.md) · [key governance](KEY_GOVERNANCE.md) · [data inventory](DATA_INVENTORY.md) · [retention matrix](RETENTION.md) · [deployment and DPIA inputs](DEPLOYMENT_DPIA_INPUTS.md)
 
 ## 1. Assurance matrix
 
@@ -76,12 +76,12 @@ A permissioned chain is still replicated disclosure. What validators can still l
 
 ### Disclosure policy
 
-Counts and totals are hidden in commitments. They become public only through `disclose`, which opens the *cumulative* accumulator of the *latest* epoch. The ledger refuses a disclosure unless the number of attempts since the previous disclosure is at least `min_cohort` (default 5). Per-batch totals are never published. This covers:
+Counts and totals are hidden in commitments. They become public only through `disclose`, which opens the *cumulative* accumulator of the *latest* epoch. The ledger refuses a disclosure unless, since the previous disclosure, the attempts form a full cohort of `min_cohort` (default 5), and the billable completions and the adjustments are each either zero or a full cohort. Per-batch totals are never published. This covers:
 
 - **Small cohorts.** A batch of one stays committed. The organisation's own auditor can open it privately during retention.
 - **Subtraction.** Only cumulative checkpoints exist, and consecutive checkpoints must differ by a full cohort, so two reports cannot be subtracted to isolate fewer attempts.
-- **Timing.** The cursor and counts are hidden, and each interval has a blinding, so an empty interval is indistinguishable from a full one. A deployment that wants to hide activity timing closes intervals on a fixed cadence, including empty ones.
-- **Unusual usage.** Not solved by a threshold. The cohort rule counts attempts only: a cohort of five with one extreme job still hints at it, and a disclosed category count of one or a single adjustment amount describes one event. Deployments should combine reporting periods for small teams.
+- **Timing.** The cursor and counts are hidden, and each interval has a blinding, so an empty interval is indistinguishable from a full one. By default intervals close on activity, so the time of an attestation still shows that work arrived. With `cadence_s` the pipeline closes an interval on a fixed cadence, empty or not, and never earlier.
+- **Unusual usage.** Not solved by a threshold. A cohort of five with one extreme job still hints at it, and a split inside a cohort, such as usage per measurement source or an outcome count of one, can describe a single event. Deployments should combine reporting periods for small teams.
 
 No statistical noise is added to billing quantities.
 
@@ -137,8 +137,8 @@ Details and evidence are in [RETENTION.md](RETENTION.md). The decisions:
 - Maximum 30 × 24 hours from the first persistence of the private item, on trusted server UTC time. Derived items inherit the earliest source deadline. Nothing restarts the clock.
 - Fresh random data key per object, wrapped under an hourly epoch key that is destroyed when its epoch ends, so an old backup cannot revive expired content.
 - Expiry is enforced on every read and key release, independent of cleanup.
-- A proof backlog is not a retention exception. An opening that expires before its proof is deleted. The interval is then re-attested with a declared gap: the proof advances the cursor past the lost events, counts them as `gap_records`, and sets the public gap bit. Nothing is fabricated and nothing is kept.
-- Earlier erasure revokes access at once, blanks the identifiers in the journal, and cancels pending witness use, including a finished proof that was not yet submitted. An attempt erased while still in flight keeps its sequence position and is later declared as an unproven event.
+- A proof backlog is not a retention exception. An opening that expires before its proof is deleted. The lost events are then declared as a gap: the proof advances the cursor past them, counts them as `gap_records`, and sets the public gap bit. A gap covers only events whose opening is gone, never a usable neighbour, and a storage error is not treated as an expiry. Nothing is fabricated and nothing is kept.
+- Earlier erasure revokes access at once, blanks the identifiers in the journal, and cancels pending witness use, including a finished proof that was not yet submitted. It is sticky: a registration in progress or a result that arrives later cannot bring anything back. An attempt erased while still in flight keeps its sequence position and is later declared as an unproven event.
 - An adjustment copies identifiers of the attempt it corrects and therefore inherits that attempt's clock. Content digests are salted, and the salt exists only inside the encrypted content, so a digest that outlives the content cannot confirm a guessed prompt.
 - Physical deletion, unlike refusal on read, happens when the pipeline's scheduler loop runs. A missed bound is reported, not hidden.
 
@@ -153,4 +153,5 @@ Details and evidence are in [RETENTION.md](RETENTION.md). The decisions:
 - The trusted setup is a single-party local development setup. A ceremony is planned, not executed.
 - Storage deletion claims cover the managed local vault only. No claim about SSD overwrite, unmanaged backups or copies an auditor made.
 - The proof system has classical security only.
-- Consensus is four validator processes on one host with a single sequencer, a static roster and no view change.
+- Consensus is four validator processes on one host with a single sequencer, a static roster and no view change. A partially prepared block can halt the log for good. The audit profile adds a dependency on a verifier helper process to block validation, which makes that more likely; see [REVIEW.md](REVIEW.md), H6.
+- The registry holds at most eight verification keys for the life of a chain. A new setup for the same circuit shape is registered under a labelled identifier.
