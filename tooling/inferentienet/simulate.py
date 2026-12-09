@@ -18,14 +18,23 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
-from collections import defaultdict
+import platform
+import shlex
+import subprocess
+import sys
+from collections import defaultdict, deque
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from importlib.metadata import version
 from pathlib import Path
 
 from . import catalog
-from .model import Window, World, load_world
+from .admission import AdmissionRequest, AdmissionSnapshot, select_next
+from .model import Site, Window, World, load_world
 from .router import Request, SiteSnapshot, resolve_model_class, route
 from .settlement import LedgerEntry, entry, net_positions
 
@@ -57,6 +66,10 @@ class Job:
     remaining_s: float
     external: bool
     delay_s: float | None = None
+    attempt_id: str = ""
+    data_class: str = ""
+    model_profile: str = ""
+    started: bool = False
 
 
 @dataclass
@@ -81,6 +94,33 @@ class Record:
     reason: str
 
 
+@dataclass(frozen=True)
+class OfferedWork:
+    workload_id: str
+    origin_org: str
+    tier: str
+    data_class: str
+    offered_ref_work: float
+    arrival_slot: int
+    deadline: str | None = None
+
+
+@dataclass(frozen=True)
+class AttemptObservation:
+    event_sequence: int
+    workload_id: str
+    request_id: str
+    attempt_id: str
+    provider_id: str | None
+    state: str
+    completed_ref_work: float
+    completed_at: str | None
+    on_time: bool | None
+    execution_mode: str
+    measurement_source: str
+    reason_code: str
+
+
 @dataclass
 class SimResult:
     scenario: str
@@ -89,6 +129,12 @@ class SimResult:
     site_slots: list[dict]
     ledger: list[LedgerEntry]
     summary: dict = field(default_factory=dict)
+    offered: tuple[OfferedWork, ...] = ()
+    attempts: list[AttemptObservation] = field(default_factory=list)
+    completed_ledger: list[LedgerEntry] = field(default_factory=list)
+    parameters: dict = field(default_factory=dict)
+    input_hashes: dict[str, str] = field(default_factory=dict)
+    execution_metadata: dict = field(default_factory=dict, compare=False)
 
 
 def _hhmm(slot: int) -> str:
@@ -190,6 +236,179 @@ def make_chunks(rows: list[dict], world: World, chunk_s: float) -> dict[int, lis
     return arrivals
 
 
+
+def _offered_manifest(arrivals: dict[int, list[Chunk]], world: World) -> tuple[OfferedWork, ...]:
+    """Freeze original work using the default model of the resolved class, before routing."""
+    offered = []
+    for slot in sorted(arrivals):
+        for chunk in arrivals[slot]:
+            req = chunk.request
+            model_class, _ = resolve_model_class(req, world)
+            work = world.network.default_model(model_class).ref_gpu_seconds(req.tokens_in, req.tokens_out)
+            if not math.isfinite(work) or work <= 0:
+                raise ValueError(f"non-positive original reference work for {chunk.chunk_id}")
+            offered.append(OfferedWork(chunk.chunk_id, req.org, req.tier, req.data_class, work, slot))
+    if len({row.workload_id for row in offered}) != len(offered):
+        raise ValueError("duplicate offered workload ID")
+    return tuple(offered)
+
+
+def _fair_arrivals(todo: list[Chunk], world: World, offered: dict[str, OfferedWork]) -> Iterator[Chunk]:
+    """Interleave same-tier offers by weighted reference work, rather than input row order.
+
+    This is planning order only; the receiving admission and dispatch rules remain authoritative.
+    """
+    for tier in sorted(world.policy.tiers.values(), key=lambda tier: tier.priority):
+        groups: dict[str, deque[Chunk]] = defaultdict(deque)
+        for chunk in todo:
+            if chunk.request.tier == tier.id:
+                groups[chunk.request.org].append(chunk)
+        charged = dict.fromkeys(groups, 0.0)
+        weights = world.policy.fair_share.org_weights
+        while groups:
+            org = min(groups, key=lambda org: (charged[org] / weights[org], org))
+            chunk = groups[org].popleft()
+            charged[org] += offered[chunk.chunk_id].offered_ref_work
+            if not groups[org]:
+                del groups[org]
+            yield chunk
+
+
+def _add_work(mapping: dict[str, dict[str, float]], org: str, tier: str, work: float) -> None:
+    tiers = mapping.setdefault(org, {})
+    tiers[tier] = tiers.get(tier, 0.0) + work
+
+
+def _fair_dispatch(
+    queue: list[Job], site: Site, capacity: float, world: World, slot: int,
+    served: dict[str, dict[str, float]], window_started: float,
+) -> Iterator[Job]:
+    """Simulated sequential dispatch using the same pure rules, never live GPU telemetry.
+
+    A chunk that crossed a slot boundary continues first; we do not preempt it.
+    Only queued chunks participate in subsequent dispatch decisions.
+    """
+    if capacity <= 0:
+        return
+    policy = world.policy.fair_share.admission_policy(capacity, world.policy.version, site)
+    now = slot * world.policy.slot_seconds
+    waiting = {j.attempt_id: j for j in queue if not j.started}
+    running = [j for j in queue if j.started]
+    for job in sorted(running, key=lambda j: j.seq):
+        yield job
+        if job.remaining_s > 0:
+            return
+        _add_work(served, job.org, job.tier, job.work_s)
+    # At most max_queue_requests candidates under fair-share admission.
+    while waiting:
+        reserved: dict[str, dict[str, float]] = {}
+        candidates = []
+        for j in waiting.values():
+            _add_work(reserved, j.org, j.tier, j.remaining_s)
+            candidates.append(AdmissionRequest(
+                request_id=j.chunk_id,
+                attempt_id=j.attempt_id,
+                origin_org=j.org,
+                receiver_org=site.owner or j.org,
+                tier=j.tier,
+                data_class=j.data_class,
+                model_profile=j.model_profile,
+                reserved_work_units=j.remaining_s,
+                deadline=None,
+                authorized=True,
+                policy_eligible=True,
+            ))
+        snapshot = AdmissionSnapshot(
+            now=now,
+            window_started_at=window_started,
+            capacity_work_units=capacity,
+            outstanding_work_units=sum(j.remaining_s for j in waiting.values()),
+            queued_requests=len(waiting),
+            reserved_by_org_tier=reserved,
+            served_by_org_tier=served,
+            pending_by_org_tier=reserved,
+            seen_attempt_ids=frozenset(waiting),
+        )
+        chosen = select_next(candidates, snapshot, policy)
+        if chosen is None:
+            raise RuntimeError(f"fair-share dispatch received inconsistent queue at {site.id}")
+        job = waiting.pop(chosen)
+        yield job
+        if job.remaining_s > 0:
+            return
+        _add_work(served, job.org, job.tier, job.work_s)
+
+
+def _attempt_reason(decision) -> str:
+    if decision.placed:
+        return "accepted"
+    eligible = [c for c in decision.candidates if c.eligible]
+    if decision.outcome == "uitgesteld":
+        reasons = {c.admission_reason for c in eligible}
+        for reason in ("capacity_exhausted", "queue_full", "local_protection", "critical_reserve",
+                       "fair_share_wait", "provider_unavailable", "invalid_request"):
+            if reason in reasons:
+                return reason
+        return "local_protection"
+    if not decision.candidates or any(
+        c.excluded and all("no capacity" in reason for reason in c.excluded)
+        for c in decision.candidates
+    ):
+        return "provider_unavailable"
+    return "policy_denied"
+
+
+def _observe(
+    attempts: list[AttemptObservation], workload_id: str, attempt_id: str, provider_id: str | None,
+    state: str, reason_code: str, completed_ref_work: float = 0.0, on_time: bool | None = None
+) -> None:
+    attempts.append(AttemptObservation(
+        event_sequence=len(attempts) + 1,
+        workload_id=workload_id,
+        request_id=workload_id,
+        attempt_id=attempt_id,
+        provider_id=provider_id,
+        state=state,
+        completed_ref_work=completed_ref_work,
+        completed_at=None,  # relative slots have no meaningful UTC timestamp
+        on_time=on_time,
+        execution_mode="mock",
+        measurement_source="simulator",
+        reason_code=reason_code,
+    ))
+
+
+def _hash_inputs(world: World, scenario: dict) -> dict[str, str]:
+    inputs = [Path("network.yaml"), Path("policy.yaml"), Path("scenarios.yaml"), Path(scenario["demand"])]
+    hashes = {str(p): hashlib.sha256((catalog.DATA_DIR / p).read_bytes()).hexdigest() for p in inputs}
+    # A caller may supply a replaced/custom World instead of the default catalogues.
+    # Fingerprint the actual effective inputs in addition to those source-file hashes.
+    effective = json.dumps(asdict(world), sort_keys=True, default=sorted)
+    hashes["effective_world"] = hashlib.sha256(effective.encode()).hexdigest()
+    return hashes
+
+
+def _execution_metadata(scenario: str, mode: str) -> dict:
+    timestamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=catalog.REPO_ROOT, text=True, stderr=subprocess.DEVNULL
+        ).strip()
+        dirty = bool(subprocess.check_output(
+            ["git", "status", "--porcelain", "--", "tooling/inferentienet", "data", "tooling/tests"],
+            cwd=catalog.REPO_ROOT, text=True, stderr=subprocess.DEVNULL
+        ).strip())
+    except (OSError, subprocess.CalledProcessError):
+        commit, dirty = None, None
+    run_id = hashlib.sha256(f"{timestamp}:{commit}:{scenario}:{mode}".encode()).hexdigest()[:20]
+    return {
+        "run_id": run_id, "commit_sha": commit, "code_dirty": dirty, "generated_at": timestamp,
+        "runtime": {"python": platform.python_version(), "PyYAML": version("PyYAML"),
+                    "jsonschema": version("jsonschema")},
+        "command": shlex.join(getattr(sys, "orig_argv", sys.argv)),
+    }
+
+
 def run(
     world: World,
     scenario_id: str,
@@ -199,8 +418,19 @@ def run(
 ) -> SimResult:
     scenario = scenario_by_id(scenario_id)
     mode = mode or world.policy.coordination.mode
-    rows, windows = apply_overlays(catalog.read_demand(Path(scenario["demand"])), scenario["overlays"])
+    execution_metadata = _execution_metadata(scenario_id, mode)
+    input_hashes = _hash_inputs(world, scenario)
+    if mode not in ("naive", "coordinated", "fair-share"):
+        raise ValueError(f"unknown simulation mode {mode!r}")
+    if not math.isfinite(chunk_s) or chunk_s <= 0 or drain_slots < 0:
+        raise ValueError("chunk_s must be positive and drain_slots non-negative")
+    demand = catalog.read_demand(catalog.DATA_DIR / scenario["demand"])
+    rows, windows = apply_overlays(demand, scenario["overlays"])
     arrivals = make_chunks(rows, world, chunk_s)
+    offered = _offered_manifest(arrivals, world)
+    offered_by_id = {row.workload_id: row for row in offered}
+    attempts: list[AttemptObservation] = []
+    completed_ledger: list[LedgerEntry] = []
     net, pol = world.network, world.policy
     slot_s = pol.slot_seconds
 
@@ -211,20 +441,43 @@ def run(
     site_slots: list[dict] = []
     ledger: list[LedgerEntry] = []
 
+    window_started = -1.0
+    served_by_site: dict[str, dict[str, dict[str, float]]] = {}
     for t in range(DAY_SLOTS + drain_slots):
+        # The slot model approximates any within-slot window boundary at the next slot.
+        now = t * slot_s
+        if mode == "fair-share":
+            window = math.floor(now / pol.fair_share.window_seconds) * pol.fair_share.window_seconds
+            if window != window_started:
+                window_started = window
+                served_by_site = {sid: {} for sid in net.sites}
         hour = (t % DAY_SLOTS) / 4
         snaps: dict[str, SiteSnapshot] = {}
         for site in net.sites.values():
-            snap = SiteSnapshot(capacity_s=site.rate(hour, windows.get(site.id, ())) * slot_s)
+            snap = SiteSnapshot(
+                capacity_s=site.rate(hour, windows.get(site.id, ())) * slot_s,
+                reserved_by_org_tier={} if mode == "fair-share" else None,
+                now=now,
+                window_started_at=window_started if mode == "fair-share" else now,
+                served_by_org_tier=served_by_site.get(site.id, {}),
+            )
             for job in queues[site.id]:
-                snap.add(job.priority, job.remaining_s, job.external, job.tier)
+                snap.add(job.priority, job.remaining_s, job.external, job.tier,
+                         job.org if mode == "fair-share" else None)
+                if mode == "fair-share" and job.started:
+                    snap.pending_by_org_tier[job.org][job.tier] -= job.remaining_s
+                    snap.queued_requests -= 1
             snaps[site.id] = snap
 
         todo = pending + (arrivals.get(t, []) if t < DAY_SLOTS else [])
         pending = []
         todo.sort(key=lambda c: (pol.tiers[c.request.tier].priority, c.arrival_slot, c.seq))
-        for chunk in todo:
+        dispatch_arrivals = _fair_arrivals(todo, world, offered_by_id) if mode == "fair-share" else todo
+        for chunk in dispatch_arrivals:
             decision = route(chunk.request, snaps, world, mode=mode)
+            attempt_id = f"{chunk.chunk_id}:attempt-{chunk.attempts + 1}"
+            _observe(attempts, chunk.chunk_id, attempt_id, decision.site,
+                     "queued" if decision.placed else "rejected", _attempt_reason(decision))
             if decision.outcome == "uitgesteld":
                 chunk.attempts += 1
                 pending.append(chunk)
@@ -266,10 +519,14 @@ def run(
                 work_s=decision.work_s,
                 remaining_s=decision.work_s,
                 external=external,
+                attempt_id=attempt_id,
+                data_class=chunk.request.data_class,
+                model_profile=decision.model_class,
             )
             queues[decision.site].append(job)
             jobs_by_record[len(records) - 1] = job
-            snaps[decision.site].add(tier.priority, decision.work_s, external, tier.id)
+            snaps[decision.site].add(tier.priority, decision.work_s, external, tier.id,
+                                     chunk.request.org if mode == "fair-share" else None)
             if external:
                 site = net.sites[decision.site]
                 ledger.append(
@@ -283,9 +540,16 @@ def run(
             rate = capacity / slot_s if capacity else 0.0
             queue = sorted(queues[site.id], key=lambda j: (j.priority, j.arrival_slot, j.seq))
             used = external_used = 0.0
-            for job in queue:
+            dispatch_order = (
+                _fair_dispatch(queue, site, capacity, world, t, served_by_site[site.id], window_started)
+                if mode == "fair-share" else queue
+            )
+            for job in dispatch_order:
                 if used >= capacity:
                     break
+                if not job.started:
+                    job.started = True
+                    _observe(attempts, job.chunk_id, job.attempt_id, site.id, "running", "accepted")
                 served = min(job.remaining_s, capacity - used)
                 used += served
                 job.remaining_s -= served
@@ -296,6 +560,12 @@ def run(
                     finish = t * slot_s + used / rate
                     overhead = net.transfer_overhead_s.get(job.relation, 0.0) if job.external else 0.0
                     job.delay_s = max(0.0, finish - (job.arrival_slot + 1) * slot_s) + overhead
+                    on_time = job.delay_s <= pol.tiers[job.tier].max_delay_s
+                    _observe(attempts, job.chunk_id, job.attempt_id, site.id, "completed", "completed",
+                             offered_by_id[job.chunk_id].offered_ref_work, on_time)
+                    if job.external:
+                        completed_ledger.append(entry(t, job.chunk_id, job.org, site, job.relation,
+                                                      pol.tiers[job.tier], job.work_s))
             queues[site.id] = [j for j in queue if j.remaining_s > 0]
             site_slots.append(
                 {
@@ -336,7 +606,16 @@ def run(
                 "still deferred at the end of the simulation",
             )
         )
-    result = SimResult(scenario_id, mode, records, site_slots, ledger)
+    result = SimResult(
+        scenario_id, mode, records, site_slots, ledger, offered=offered, attempts=attempts,
+        completed_ledger=completed_ledger,
+        parameters={"chunk_s": chunk_s, "drain_slots": drain_slots, "slot_seconds": slot_s,
+                    "policy_version": pol.version,
+                    "delay_norm_s_by_tier": {tier.id: tier.max_delay_s for tier in pol.tiers.values()},
+                    "offered_rule": "default-model-reference-work-v1", "seed": None},
+        input_hashes=input_hashes,
+        execution_metadata=execution_metadata,
+    )
     result.summary = summarise(result, world)
     return result
 
@@ -351,6 +630,45 @@ def _p95(values: list[float]) -> float | None:
         return None
     ordered = sorted(values)
     return ordered[min(len(ordered) - 1, math.ceil(0.95 * len(ordered)) - 1)]
+
+
+
+OUTCOME_BUCKETS = ("on_time_complete", "late_complete", "rejected", "failed", "cancelled",
+                   "remaining", "unknown")
+
+
+def _original_metrics(result: SimResult, world: World) -> dict:
+    """All-or-nothing original chunks. Do not count placement or retries as delivery."""
+    by_id = {r.chunk_id: r for r in result.records}
+    groups: dict[str, dict[str, list[float]]] = {}
+    total = {bucket: [] for bucket in OUTCOME_BUCKETS}
+    for original in result.offered:
+        rec = by_id.get(original.workload_id)
+        if rec is not None and rec.realized_delay_s is not None:
+            norm = world.policy.tiers[original.tier].max_delay_s
+            bucket = "on_time_complete" if rec.realized_delay_s <= norm else "late_complete"
+        elif rec is not None and rec.outcome == "geweigerd":
+            bucket = "rejected"
+        else:
+            bucket = "remaining"
+        key = f"{original.origin_org}/{original.tier}"
+        group = groups.setdefault(key, {b: [] for b in OUTCOME_BUCKETS})
+        group[bucket].append(original.offered_ref_work)
+        total[bucket].append(original.offered_ref_work)
+
+    def metrics(values: dict[str, list[float]]) -> dict:
+        buckets = {k: {"chunks": len(v), "ref_work": math.fsum(v)} for k, v in values.items()}
+        offered = math.fsum(work for group in values.values() for work in group)
+        on_time = buckets["on_time_complete"]["ref_work"]
+        return {
+            "total_original_offered_ref_work": offered,
+            "original_chunks": sum(x["chunks"] for x in buckets.values()),
+            "on_time_completed_original_ref_work": on_time,
+            "primary_on_time_share": on_time / offered if offered else None,
+            "outcomes": buckets,
+        }
+
+    return {"totals": metrics(total), "by_org_tier": {k: metrics(v) for k, v in sorted(groups.items())}}
 
 
 def summarise(result: SimResult, world: World) -> dict:
@@ -444,6 +762,15 @@ def summarise(result: SimResult, world: World) -> dict:
         "org_tier": org_tier,
         "sites": sites,
         "settlement": net_positions(result.ledger, list(net.organisations)),
+        "completed_settlement": net_positions(result.completed_ledger, list(net.organisations)),
+        "evaluation": _original_metrics(result, world),
+        "measurement_source": "simulator",
+        "limitations": [
+            "Fictional reference GPU-seconds, not measured GPU time or energy.",
+            "Delay relative to end of arrival slot, not TTFT.",
+            "Legacy ledger/settlement is placement-based; completed_settlement is completion-based.",
+            "Fair-share slot admission limits scheduled work; not live outstanding capacity.",
+        ],
     }
 
 
@@ -465,8 +792,33 @@ def write_outputs(result: SimResult, out_dir: Path, suffix: str = "") -> None:
         writer.writeheader()
         for e in result.ledger:
             writer.writerow(e.to_dict())
+    for label, rows in (("offered", result.offered), ("attempts", result.attempts)):
+        with (out_dir / f"{label}{suffix}.jsonl").open("w", encoding="utf-8") as fh:
+            for row in rows:
+                fh.write(json.dumps(asdict(row), ensure_ascii=False) + "\n")
+    with (out_dir / f"completed-ledger{suffix}.csv").open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(LedgerEntry.__dataclass_fields__), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(e.to_dict() for e in result.completed_ledger)
     (out_dir / f"summary{suffix}.json").write_text(
         json.dumps(result.summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    manifest = {
+        "schema_version": "0.1.0",
+        **(result.execution_metadata or _execution_metadata(result.scenario, result.mode)),
+        "scenario": result.scenario, "mode": result.mode,
+        "input_hashes": result.input_hashes, "policy_version": result.parameters.get("policy_version"),
+        "parameters": result.parameters,
+        "units": {"work": "reference_gpu_seconds", "delay": "seconds_after_arrival_slot_end",
+                  "currency": "EUR_fictional"},
+        "measurement_source": "simulator",
+        "artifacts": [f"{name}{suffix}.{ext}" for name, ext in (
+            ("offered", "jsonl"), ("attempts", "jsonl"), ("summary", "json"),
+            ("decisions", "csv"), ("sites", "csv"), ("ledger", "csv"), ("completed-ledger", "csv")
+        )],
+    }
+    (out_dir / f"manifest{suffix}.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
 
 
@@ -487,6 +839,10 @@ def print_summary(summary: dict) -> None:
         f" | unfinished {t['unfinished_chunks']}"
         f" | federation EUR {t['federation_eur']:.2f} | external EUR {t['external_eur']:.2f}"
     )
+    primary = summary["evaluation"]["totals"]
+    print(f"  on-time original offered work: {_fmt(primary['primary_on_time_share'], '{:.2%}')}"
+          f" ({primary['on_time_completed_original_ref_work']:.1f} / "
+          f"{primary['total_original_offered_ref_work']:.1f} reference work)")
     print("\n  org/tier                  mean s   p95 s  in norm  lokaal  federatie  extern")
     for key, v in summary["org_tier"].items():
         share = v["work_share"]
@@ -549,8 +905,10 @@ def print_comparison(naive: dict, coordinated: dict) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Simulate a day of demand on the federated network.")
     parser.add_argument("--scenario", default="werkdag", help="scenario id from data/scenarios.yaml")
-    parser.add_argument("--mode", choices=["naive", "coordinated"], default=None)
-    parser.add_argument("--compare", action="store_true", help="run naive and coordinated and compare")
+    parser.add_argument("--mode", choices=["naive", "coordinated", "fair-share"], default=None)
+    parser.add_argument(
+        "--compare", action="store_true", help="run naive, coordinated and fair-share on identical demand"
+    )
     parser.add_argument("--chunk", type=float, default=300.0, help="chunk size in reference GPU-seconds")
     parser.add_argument("--out", type=Path, default=None, help="directory for decisions/sites/ledger CSVs")
     parser.add_argument("--json", action="store_true", help="print the summary as JSON")
@@ -560,13 +918,23 @@ def main(argv: list[str] | None = None) -> int:
     if args.compare:
         naive = run(world, args.scenario, "naive", args.chunk)
         coordinated = run(world, args.scenario, "coordinated", args.chunk)
+        fair_share = run(world, args.scenario, "fair-share", args.chunk)
         if args.out:
             write_outputs(naive, args.out, "-naive")
             write_outputs(coordinated, args.out, "-coordinated")
+            write_outputs(fair_share, args.out, "-fair-share")
         if args.json:
-            print(json.dumps({"naive": naive.summary, "coordinated": coordinated.summary}, indent=2))
+            print(json.dumps({"naive": naive.summary, "coordinated": coordinated.summary,
+                              "fair-share": fair_share.summary}, indent=2))
         else:
             print_comparison(naive.summary, coordinated.summary)
+            print("\nAll original offered work (identical denominator):")
+            for result in (naive, coordinated, fair_share):
+                totals = result.summary["evaluation"]["totals"]
+                print(f"  {result.mode:12} {_fmt(totals['primary_on_time_share'], '{:.2%}'):>8}"
+                      f"  remaining chunks {totals['outcomes']['remaining']['chunks']}")
+            print()
+            print_summary(fair_share.summary)
         return 0
     result = run(world, args.scenario, args.mode, args.chunk)
     if args.out:

@@ -14,10 +14,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 
+from .admission import AdmissionDecision, AdmissionRequest, AdmissionSnapshot, check_admission
 from .model import RELATION_PATH, Coordination, Site, Tier, Window, World, load_world
 
 
@@ -46,6 +48,14 @@ class SiteSnapshot:
     load_by_priority: dict[int, float] = field(default_factory=dict)
     external_load_s: float = 0.0
     external_by_tier: dict[str, float] = field(default_factory=dict)
+    # Optional attributed reference-work state for the fair-share planning adapter.
+    # An absent map permits only aggregate LOCAL load; unattributed peer work fails closed.
+    reserved_by_org_tier: dict[str, dict[str, float]] | None = None
+    served_by_org_tier: dict[str, dict[str, float]] = field(default_factory=dict)
+    pending_by_org_tier: dict[str, dict[str, float]] = field(default_factory=dict)
+    queued_requests: int = 0
+    now: float = 0.0
+    window_started_at: float = 0.0
 
     def load_ahead(self, priority: int) -> float:
         """Work that will be served before new work of this priority."""
@@ -55,8 +65,16 @@ class SiteSnapshot:
     def total_load_s(self) -> float:
         return sum(self.load_by_priority.values())
 
-    def add(self, priority: int, work_s: float, external: bool, tier: str) -> None:
+    def add(self, priority: int, work_s: float, external: bool, tier: str, org: str | None = None) -> None:
         self.load_by_priority[priority] = self.load_by_priority.get(priority, 0.0) + work_s
+        if org is not None:
+            if self.reserved_by_org_tier is None:
+                self.reserved_by_org_tier = {}
+            tiers = self.reserved_by_org_tier.setdefault(org, {})
+            tiers[tier] = tiers.get(tier, 0.0) + work_s
+            pending = self.pending_by_org_tier.setdefault(org, {})
+            pending[tier] = pending.get(tier, 0.0) + work_s
+            self.queued_requests += 1
         if external:
             self.external_load_s += work_s
             self.external_by_tier[tier] = self.external_by_tier.get(tier, 0.0) + work_s
@@ -76,6 +94,8 @@ class Candidate:
     excluded: list[str] = field(default_factory=list)
     protected: str = ""
     note: str = ""
+    admission_reason: str | None = None
+    borrowed: bool = False
 
     @property
     def eligible(self) -> bool:
@@ -159,7 +179,9 @@ def resolve_model_class(req: Request, world: World) -> tuple[str, str]:
 def hard_exclusions(req: Request, site: Site, relation: str, world: World) -> list[str]:
     """Rules that can never be traded off: data class, provider acceptance."""
     reasons: list[str] = []
-    data_class = world.policy.data_classes[req.data_class]
+    data_class = world.policy.data_classes.get(req.data_class)
+    if data_class is None:
+        return ["unknown or missing data class; fail closed"]
     if relation not in data_class.allowed_relations:
         allowed = ", ".join(data_class.allowed_relations)
         reasons.append(f"data class '{data_class.id}' may not go to '{relation}' sites (allowed: {allowed})")
@@ -201,6 +223,56 @@ def receiving_protection(
     return "", ""
 
 
+
+def planning_admission(
+    req: Request, snap: SiteSnapshot, site: Site, work: float, world: World, model_class: str
+) -> AdmissionDecision:
+    """Adapt a planning snapshot, not an authoritative live receiver reservation.
+
+    Ownerless sites use the origin as a neutral receiver label with no local reserve.
+    The existing relation/data policy must be checked before invoking this adapter.
+    """
+    pol = world.policy
+    receiver = site.owner or req.org
+    attributed = snap.reserved_by_org_tier
+    if attributed is None:
+        if snap.external_load_s != 0 or (site.owner is None and snap.total_load_s != 0):
+            return AdmissionDecision(False, "invalid_request", 0.0, False)
+        # Legacy utilisation snapshots put unknown load at top priority for latency.
+        # Treat that load conservatively as noncritical for reserve accounting.
+        attributed = {receiver: {"batch": snap.total_load_s}}
+    if site.owner and snap.reserved_by_org_tier is not None:
+        external = sum(sum(t.values()) for org, t in attributed.items() if org != site.owner)
+        if not math.isclose(external, snap.external_load_s, rel_tol=1e-12, abs_tol=1e-9):
+            return AdmissionDecision(False, "invalid_request", 0.0, False)
+    request = AdmissionRequest(
+        request_id=req.id or "planning-request",
+        attempt_id=req.id or "planning-attempt",
+        origin_org=req.org,
+        receiver_org=receiver,
+        tier=req.tier,
+        data_class=req.data_class,
+        model_profile=model_class,
+        reserved_work_units=work,
+        deadline=None,
+        authorized=True,
+        policy_eligible=True,
+    )
+    snapshot = AdmissionSnapshot(
+        now=snap.now,
+        window_started_at=snap.window_started_at,
+        capacity_work_units=snap.capacity_s,
+        outstanding_work_units=snap.total_load_s,
+        queued_requests=snap.queued_requests,
+        reserved_by_org_tier=attributed,
+        served_by_org_tier=snap.served_by_org_tier,
+        pending_by_org_tier=snap.pending_by_org_tier,
+        seen_attempt_ids=frozenset(),
+    )
+    policy = pol.fair_share.admission_policy(snap.capacity_s, pol.version, site)
+    return check_admission(request, snapshot, policy)
+
+
 def route(
     req: Request,
     snapshots: dict[str, SiteSnapshot],
@@ -218,8 +290,14 @@ def route(
     tier = pol.tiers[req.tier]
     coord = pol.coordination
     mode = mode or coord.mode
-    if mode not in ("naive", "coordinated"):
+    if mode not in ("naive", "coordinated", "fair-share"):
         raise RoutingError(f"unknown mode {mode!r}")
+    if mode == "fair-share" and (
+        any(type(n) is not int or n < 0 for n in (req.tokens_in, req.tokens_out))
+        or type(req.requests) is not int or req.requests <= 0
+        or req.tokens_in + req.tokens_out <= 0
+    ):
+        raise RoutingError("invalid reference-work request")
     excluded_sites = set(exclude)
 
     model_class, why = resolve_model_class(req, world)
@@ -237,13 +315,35 @@ def route(
         relation = net.relation(req.org, site)
         cand = Candidate(site=site.id, relation=relation, model=model.id)
         cand.excluded = hard_exclusions(req, site, relation, world)
+        policy_denied = bool(cand.excluded)
         if site.id in excluded_sites:
             cand.excluded.append("the receiving gateway refused this request earlier")
         snap = snapshots.get(site.id)
-        if snap is None or snap.capacity_s <= 0:
-            cand.excluded.append("no capacity available in this slot")
+        if mode == "fair-share" and cand.excluded:
+            cand.admission_reason = "policy_denied" if policy_denied else "provider_unavailable"
+            candidates.append(cand)
+            continue
+        if (
+            snap is None or type(snap.capacity_s) not in (int, float)
+            or not math.isfinite(snap.capacity_s) or snap.capacity_s <= 0
+        ):
+            if mode == "fair-share":
+                cand.protected = "provider_unavailable"
+                cand.admission_reason = "provider_unavailable"
+            else:
+                cand.excluded.append("no capacity available in this slot")
         else:
             work = model.ref_gpu_seconds(req.tokens_in, req.tokens_out)
+            if mode == "fair-share":
+                admission = planning_admission(req, snap, site, work, world, model_class)
+                cand.admission_reason = admission.reason_code
+                cand.borrowed = admission.borrowed
+                if not admission.allowed:
+                    cand.protected = admission.reason_code
+                    candidates.append(cand)
+                    continue
+                if admission.borrowed:
+                    cand.note = "borrowing idle weighted share; reclaim only on future dispatches"
             rate = snap.capacity_s / pol.slot_seconds
             cand.work_s = work
             cand.est_delay_s = max(0.0, snap.load_ahead(tier.priority) + work - snap.capacity_s) / rate
@@ -253,9 +353,10 @@ def route(
             cand.utilisation_after = (snap.total_load_s + work) / snap.capacity_s
             if relation != "eigen":
                 cand.external_share_after = (snap.external_load_s + work) / snap.capacity_s
-                if mode == "coordinated":
+                if mode in ("coordinated", "fair-share"):
                     cand.toll_s = coord.toll_fixed_s + coord.toll_runtime_fraction * work / rate
-                    cand.protected, cand.note = receiving_protection(snap, site, tier, work, coord)
+                    if mode == "coordinated":
+                        cand.protected, cand.note = receiving_protection(snap, site, tier, work, coord)
         candidates.append(cand)
 
     if not candidates:
@@ -270,6 +371,13 @@ def route(
         return _decision(req, model_class, mode, "geweigerd", None, tier, steps, candidates)
 
     own = [c for c in eligible if c.relation == "eigen"]
+    if mode == "fair-share":
+        for cand in own:
+            if cand.protected:
+                steps.append(f"Skipped {cand.site}: {cand.protected}.")
+            elif cand.note:
+                steps.append(f"{cand.site}: {cand.note}.")
+        own = [c for c in own if not c.protected]
     remote = [c for c in eligible if c.relation != "eigen"]
 
     if mode == "naive":
@@ -285,9 +393,12 @@ def route(
             steps.append(f"Cheapest option within the deadline is {best.site} at EUR {best.cost_eur:.4f}.")
         return _decision(req, model_class, mode, None, best, tier, steps, candidates)
 
-    steps.append(
-        "Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll."
-    )
+    if mode == "fair-share":
+        steps.append("Mode 'fair-share': hard reference-work bounds, weighted shares and local preference.")
+    else:
+        steps.append(
+            "Mode 'coordinated': local preference, minimum gain, receiving protection and switching toll."
+        )
     open_remote: list[Candidate] = []
     for cand in remote:
         if cand.protected:
@@ -401,7 +512,7 @@ def _defer_or_force(
     remote: list[Candidate],
     coord: Coordination,
 ) -> Decision:
-    if coord.defer_when_no_capacity or not remote:
+    if mode == "fair-share" or coord.defer_when_no_capacity or not remote:
         steps.append(
             "Every site that may run this request is protected against overload: deferred to the next slot."
         )
@@ -490,7 +601,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--load", action="append", default=[], metavar="SITE=SHARE", help="share of capacity already in use"
     )
-    parser.add_argument("--mode", choices=["naive", "coordinated"], default=None)
+    parser.add_argument("--mode", choices=["naive", "coordinated", "fair-share"], default=None)
     parser.add_argument("--json", action="store_true", help="print the full decision as JSON")
     args = parser.parse_args(argv)
 
