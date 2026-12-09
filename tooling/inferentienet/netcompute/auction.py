@@ -1,0 +1,250 @@
+"""The block-driven market next to the live session and the audited API.
+
+``block_market`` is a profile of its own: every interval, 500 ms by default, the four
+validators certify a block, and every block clears the pending bids of that moment. A
+request names a priority, which sets how soon it must be served and what it pays per unit
+of work; an employee's delegated limits bound what it may hold and spend.
+
+This module starts that market in the same process and gives it two narrow openings:
+
+* the OpenAI-compatible API offers one model per priority. A request for such a model is
+  a bid in the market; it is answered once a block has allocated it, the mock runtime has
+  executed it and the receipt has been settled, with the outcome of the auction appended;
+* the portal shows the market's public state: blocks, priorities, queue, capacity and
+  the budget of the one synthetic employee these requests are charged to.
+
+Everything stays synthetic and local. The answers are simulated; the credits are
+fictional. Requests through these models are settled in the market and receipted with a
+hybrid signature; they do not pass the Groth16 audit pipeline, which the audited model
+of the API does.
+"""
+
+from __future__ import annotations
+
+import time
+from contextlib import contextmanager
+from dataclasses import replace
+
+from ..onchain_market.chain import QUORUM, clock_ms
+from ..onchain_market.protocol import MarketRejected
+
+CONTRACT = "netcompute-auction/v1"
+PREFIX = "nedcompute-veiling-"
+# Model of the API -> priority in the market. Dutch names, as the portal shows them.
+MODELS = {
+    PREFIX + "automatisch": "automatic",
+    PREFIX + "spoed": "kritiek",
+    PREFIX + "normaal": "interactief",
+    PREFIX + "laag": "laag",
+    PREFIX + "batch": "batch",
+}
+ORDER = ("batch", "laag", "interactief", "kritiek")
+FINAL = {"SETTLED", "EXPIRED", "CANCELLED", "REJECTED", "REFUNDED", "DISPUTED", "UNKNOWN"}
+JOB_FIELDS = ("tier", "state", "submitted_ms", "allocation_height", "terminal_ms", "cost", "refund", "site")
+
+
+class Refused(Exception):
+    """The market did not serve the request. ``code`` says why; ``job`` is its last known view."""
+
+    def __init__(self, code, job=None):
+        super().__init__(code)
+        self.code, self.job = code, job
+
+
+def comma(value):
+    """A number the Dutch way: 1,5 and 0,25, without trailing zeros."""
+    return f"{value:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def thousands(value):
+    return f"{value:,}".replace(",", ".")
+
+
+class Auction:
+    """One synthetic employee's opening into the block-driven market."""
+
+    def __init__(self, service, profile, *, wait_s=20):
+        from ..block_market.policy import SERVICES
+        from ..block_market.state import budget
+
+        self.service, self.seq, self.wait_s = service, service.seq, wait_s
+        # This profile may send its own text. It is a public class; the special-category
+        # profiles of the market keep their fixed corpus.
+        self.profile = replace(profile, free_text=True)
+        self.services, self.budget = SERVICES, budget
+        world = service.world
+        self.owner = {site.id: site.owner for site in world.network.sites.values()}
+        self.validators = len(self.seq.network.genesis["validators"])
+
+    # --- the API side -------------------------------------------------------------------
+    def models(self):
+        """Model entries for ``GET /v1/models``, one per priority this employee may ask for."""
+        rows = []
+        for model, priority in MODELS.items():
+            if priority not in self.profile.priorities:
+                continue
+            service = self.services.get(priority)
+            rows.append(
+                {
+                    "id": model,
+                    "priority": priority,
+                    "label": service.label if service else "Automatisch",
+                    "objective_ms": service.objective_ms if service else None,
+                    "multiplier": service.multiplier if service else None,
+                    "multiplier_denominator": 100,
+                }
+            )
+        return rows
+
+    def account(self):
+        with self.seq.lock:
+            state = self.seq.state
+            actor = state["actors"][self.profile.actor]
+            return self.budget(state, actor["account"], state["time_ms"])
+
+    def complete(self, messages, priority, *, max_tokens=256):
+        """Bid, wait for the auction and the execution, and return ``(completion, job)``.
+
+        Raises ``Refused`` when the market turns the request down or does not serve it
+        within the waiting time; a bid that is still open then stays in the market.
+        """
+        body = {"model": "auto", "messages": messages, "max_tokens": max_tokens}
+        try:
+            handle = self.service.submit(self.profile, body, {"X-Priority": priority})
+        except MarketRejected as error:
+            raise Refused(str(error)) from None
+        end = time.monotonic() + self.wait_s
+        with self.seq.changed:
+            while True:
+                view = self.service.status(self.profile, handle, completion=True)
+                if "completion" in view or view["state"] in FINAL or time.monotonic() >= end:
+                    break
+                self.seq.changed.wait(min(0.25, max(0.0, end - time.monotonic())))
+        if "completion" not in view:
+            state = view["state"]
+            if state == "REJECTED":
+                raise Refused(str(view.get("reason") or "rejected"), view)
+            raise Refused("still_waiting" if state not in FINAL else state.lower(), view)
+        return view["completion"], view
+
+    def footer(self, view):
+        """One Dutch line that says what the auction decided for this request."""
+        requested, tier = view.get("requested"), view.get("tier")
+        service = self.services.get(tier)
+        label = service.label if service else str(tier)
+        parts = [
+            f"prioriteit {label} ({comma(service.multiplier / 100)}×)" if service else f"prioriteit {label}"
+        ]
+        if requested == "automatic":
+            parts[0] = "Automatisch koos " + parts[0]
+        if view.get("allocation_height") is not None:
+            parts.append(f"toegewezen in blok {thousands(view['allocation_height'])}")
+        if view.get("site"):
+            parts.append(f"uitgevoerd op {view['site']}")
+        if view.get("cost") is not None:
+            parts.append(
+                f"{thousands(view['cost'])} {'credit' if view['cost'] == 1 else 'credits'} afgerekend"
+            )
+        account = self.account()
+        parts.append(
+            f"nog {thousands(account['remaining_spendable'])} van {thousands(account['allocation'])}"
+            " credits binnen de limiet"
+        )
+        return "Veiling · " + " · ".join(parts)
+
+    # --- the portal side ----------------------------------------------------------------
+    def snapshot(self):
+        """The market's public state. No content, no account names, no tokens."""
+        with self.seq.lock:
+            summary = self.service.summary(self.profile)
+            state = self.seq.state
+            offers = state["offers"]
+            newest = sorted(
+                state["jobs"].values(), key=lambda job: job.get("submitted_ms") or 0, reverse=True
+            )[:12]
+            jobs = [
+                {"priority": job.get("requested"), **{key: job.get(key) for key in JOB_FIELDS}}
+                for job in newest
+            ]
+            organisation = state["actors"][self.profile.actor].get("org")
+            prices = {site: offer.get("base_price") for site, offer in offers.items()}
+        block, account = summary["block"], summary["account"]
+        return {
+            "contract": CONTRACT,
+            "as_of_ms": clock_ms(),
+            "block": {
+                "height": block.get("height"),
+                "as_of_ms": block.get("as_of_ms"),
+                "target_ms": block.get("target_ms"),
+                "interval_ms": block.get("interval_ms"),
+                "finality_ms": round(block["finality_ms"]) if block.get("finality_ms") is not None else None,
+                "status": block.get("status"),
+                "validators": self.validators,
+                "quorum": QUORUM,
+                "vote_profile": block.get("vote_profile"),
+                "transaction_profile": block.get("transaction_profile"),
+            },
+            "services": [
+                {
+                    "id": tier,
+                    "label": self.services[tier].label,
+                    "objective_ms": self.services[tier].objective_ms,
+                    "multiplier": self.services[tier].multiplier,
+                }
+                for tier in ORDER
+                if tier in self.services
+            ],
+            "multiplier_denominator": 100,
+            "automatic": "automatic" in self.profile.priorities,
+            "queue": {
+                "pending": summary["pending"],
+                "reserved": summary["reservations"],
+                "reserved_credits": summary["reserved_credits"],
+            },
+            "totals": {key: summary["totals"].get(key) for key in ("settled", "credits", "expired")},
+            "employee": {
+                "organisation": organisation,
+                "limit": account["allocation"],
+                "per_request": account["per_request"],
+                "used": account["used"],
+                "pending": account["pending"],
+                "reserved": account["reserved"],
+                "remaining": account["remaining_spendable"],
+                "period_ms": account["period_ms"],
+                "period_end_ms": account["period_end_ms"],
+            },
+            "providers": [
+                {
+                    "site": row["site"],
+                    "organisation": self.owner.get(row["site"]),
+                    "capacity": row["capacity"],
+                    "reserved": row["reserved"],
+                    "status": row["status"],
+                    "base_price": prices.get(row["site"]),
+                    "source": row["measurement_source"],
+                }
+                for row in summary["providers"]
+            ],
+            "jobs": jobs,
+            "transactions": [
+                {"kind": row["kind"], "height": row["height"], "id": str(row["id"])[:12]}
+                for row in summary["transactions"]
+            ],
+        }
+
+
+@contextmanager
+def auction_profile(directory, *, organisation="ministerie", interval_ms=500, wait_s=20, log=None):
+    """Start the block-driven market. Yields an ``Auction``; stops everything on exit.
+
+    The employee is the public-class worker of ``organisation``. The ministry's may also
+    ask for Spoed, which the market grants to enrolled actors only.
+    """
+    from ..block_market.__main__ import demo
+
+    log = log or (lambda message: None)
+    log(f"Starting the block-driven market (a block every {interval_ms} ms) ...")
+    with demo(directory, interval_ms=interval_ms, serve=False) as (_, service):
+        actor = f"worker-{organisation}-public"
+        profile = next(profile for profile in service.profiles.values() if profile.actor == actor)
+        yield Auction(service, profile, wait_s=wait_s)

@@ -36,6 +36,9 @@ class Profile:
     max_bid: int = 4500
     max_spend: int = 200
     priorities: tuple[str, ...] = ("batch", "laag", "interactief", "automatic")
+    # A chat profile of the public class may send its own bounded text. Every other
+    # profile, and every other class, keeps the fixed corpus.
+    free_text: bool = False
 
 
 class MarketService:
@@ -93,8 +96,11 @@ class MarketService:
         )
         org = actor["org"]
         require(type(body) is dict, "invalid_body")
-        # This demo accepts a fixed corpus even on the special-category path.
-        require(body.get("messages") == SYNTHETIC_MESSAGES, "only_approved_synthetic_body")
+        # This demo accepts a fixed corpus even on the special-category path. Only a profile
+        # that was given free text, in the public class, may send its own; the gateway's
+        # parser below bounds it to plain text of at most 16 messages and 16,000 bytes.
+        own_text = profile.free_text and classification == "openbaar"
+        require(own_text or body.get("messages") == SYNTHETIC_MESSAGES, "only_approved_synthetic_body")
         service = SERVICES["batch" if requested == "automatic" else requested]
         deadline = int(headers.get("X-Deadline-Ms", now + service.objective_ms))
         integer(deadline, now + 1, now + service.objective_ms)

@@ -26,15 +26,17 @@ from pathlib import Path
 from ..catalog import DATA_DIR
 from ..confidential_audit import prover
 from .api import api_profile
+from .auction import auction_profile
 from .session import LiveSession
 
 
-def serve(session, port=0, organisation="gemeenten", gateway=None):
+def serve(session, port=0, organisation="gemeenten", gateway=None, auction=None):
     """Mount the session on the existing portal. Returns the server and its URL.
 
     The network pages of the portal read the live snapshot of one organisation's gateway
     of this same session, so routing, capacity and the job path describe one system. With
     ``gateway``, the inference-audit page of the OpenAI-compatible API is mounted as well.
+    With ``auction``, the public page of the block-driven market is mounted too.
     """
     dashboard = DATA_DIR.parent / "submissions" / "fairshare" / "dashboard"
     sys.path.insert(0, str(dashboard))
@@ -45,8 +47,13 @@ def serve(session, port=0, organisation="gemeenten", gateway=None):
         from inference_view import InferenceView
 
         inference = InferenceView(gateway)
+    extra = {}
+    if auction is not None:
+        from auction_view import AuctionView
+
+        extra["auction"] = AuctionView(auction)
     handler = make_handler(
-        "runtime", runtime_endpoint(session.urls[organisation]), live=session, inference=inference
+        "runtime", runtime_endpoint(session.urls[organisation]), live=session, inference=inference, **extra
     )
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     return server, f"http://127.0.0.1:{server.server_port}"
@@ -125,6 +132,11 @@ def main():
         help="write the API key atomically to a private 0600 file instead of printing it",
     )
     parser.add_argument(
+        "--auction",
+        action="store_true",
+        help="also start the block-driven market: a block every 500 ms, one API model per priority",
+    )
+    parser.add_argument(
         "--public-portal",
         action="store_true",
         help="omit private inference-administration routes from the public demo portal",
@@ -153,12 +165,15 @@ def main():
                     raise SystemExit("NetCompute live selftest failed")
                 log("NetCompute live selftest passed: both job paths finished with a verified proof.")
                 return
-            gateway = None
+            gateway = auction = None
+            if args.auction:
+                auction = stack.enter_context(auction_profile(scratch / "auction", log=log))
+                log("Block-driven market: see /veiling in the portal.")
             if args.api:
                 gateway, base, key = stack.enter_context(
                     api_profile(
                         scratch / "api", binary, artifacts, port=args.api_port, log=log,
-                        escrow=args.api_credits or None,
+                        escrow=args.api_credits or None, auction=auction,
                     )
                 )  # fmt: skip
                 log(f"OpenAI-compatible API: {base}/v1")
@@ -170,7 +185,9 @@ def main():
                 else:
                     # A random key of this process only, for an interactive SDK/tool demo.
                     log(f"  API key for this session: {key}")
-            server, url = serve(session, args.port, gateway=None if args.public_portal else gateway)
+            server, url = serve(
+                session, args.port, gateway=None if args.public_portal else gateway, auction=auction
+            )
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             log(f"NetCompute live demo: {url}/demo   (explorer: {url}/verkenner)")

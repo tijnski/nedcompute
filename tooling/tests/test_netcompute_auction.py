@@ -1,0 +1,147 @@
+"""The block-driven market behind the API's priority models and the portal's auction page."""
+
+from __future__ import annotations
+
+import json
+import urllib.request
+from dataclasses import replace
+
+import pytest
+from confidential_audit_support import toolchain
+
+from inferentienet.block_market.policy import SERVICES
+from inferentienet.httpjson import request_json
+from inferentienet.netcompute.api import api_profile
+from inferentienet.netcompute.auction import CONTRACT, MODELS, PREFIX, Refused, auction_profile
+from inferentienet.onchain_market.protocol import MarketRejected
+from inferentienet.providers.backends import DEMO_MESSAGES
+
+QUESTION = [{"role": "user", "content": "Hoe verdeelt de veiling schaarse rekenkracht? (synthetische vraag)"}]
+
+
+def test_every_priority_is_cleared_in_a_block_and_pays_by_its_multiplier(tmp_path):
+    with auction_profile(tmp_path / "market", interval_ms=100) as auction:
+        assert [row["id"] for row in auction.models()] == list(MODELS)
+        before = auction.account()
+        cost = {}
+        for priority in MODELS.values():
+            completion, job = auction.complete(QUESTION, priority)
+            assert completion["choices"][0]["message"]["content"].startswith("[gesimuleerd]")
+            assert job["state"] == "SETTLED" and job["requested"] == priority
+            assert job["allocation_height"] >= 1 and job["cost"] >= 1 and job["refund"] >= 0
+            # The settled class is the one asked for; Automatisch picks one of the four itself.
+            assert job["tier"] == priority if priority != "automatic" else job["tier"] in SERVICES
+            footer = auction.footer(job)
+            assert footer.startswith("Veiling · ") and SERVICES[job["tier"]].label in footer
+            assert f"blok {job['allocation_height']}" in footer and "binnen de limiet" in footer
+            cost[priority] = job["cost"]
+        # A faster class pays more for the same work.
+        assert cost["batch"] <= cost["laag"] <= cost["interactief"] <= cost["kritiek"]
+        assert cost["batch"] < cost["kritiek"]
+        after = auction.account()
+        assert before["remaining_spendable"] - after["remaining_spendable"] == sum(cost.values())
+        assert after["used"] - before["used"] == sum(cost.values())
+
+        view = auction.snapshot()
+        assert view["contract"] == CONTRACT and view["block"]["status"] == "ready"
+        assert view["block"]["target_ms"] == 100 and view["block"]["height"] > 5
+        assert (view["block"]["validators"], view["block"]["quorum"]) == (4, 3)
+        assert view["block"]["vote_profile"] == view["block"]["transaction_profile"] == "ed25519+mldsa65"
+        assert [(row["label"], row["objective_ms"], row["multiplier"]) for row in view["services"]] == [
+            ("Batch", 28_800_000, 25),
+            ("Laag", 900_000, 60),
+            ("Normaal", 60_000, 100),
+            ("Spoed", 5_000, 150),
+        ]
+        assert view["automatic"] is True and view["totals"]["settled"] == len(MODELS)
+        assert view["totals"]["credits"] == sum(cost.values())
+        assert view["employee"]["organisation"] == "ministerie"
+        assert view["employee"]["remaining"] == after["remaining_spendable"]
+        assert len(view["providers"]) == 4 and {row["source"] for row in view["providers"]} == {
+            "configured_mock"
+        }
+        assert [row["priority"] for row in view["jobs"]] == list(reversed(MODELS.values()))
+        assert {row["kind"] for row in view["transactions"]} <= {
+            "bid",
+            "dispatch",
+            "settle",
+            "offer",
+            "delegate",
+        }
+        # What the portal gets holds no request content, no account names and no tokens.
+        public = json.dumps(view)
+        assert QUESTION[0]["content"] not in public and "worker-" not in public
+        assert not any(token in public for token in auction.service.profiles)
+
+
+def test_only_the_public_chat_profile_sends_its_own_text_and_a_priority_needs_its_grant(tmp_path):
+    with auction_profile(tmp_path / "market", organisation="gemeenten", interval_ms=100) as auction:
+        service = auction.service
+        body = {"model": "auto", "messages": QUESTION, "max_tokens": 64}
+        enrolled = next(p for p in service.profiles.values() if p.actor == "worker-gemeenten-public")
+        with pytest.raises(MarketRejected, match="only_approved_synthetic_body"):
+            service.submit(enrolled, body, {"X-Priority": "interactief"})
+        special = next(p for p in service.profiles.values() if p.actor == "worker-gemeenten-local")
+        with pytest.raises(MarketRejected, match="only_approved_synthetic_body"):
+            service.submit(replace(special, free_text=True), body, {"X-Priority": "interactief"})
+        # Spoed is granted to enrolled actors only; this organisation's worker has no such grant.
+        assert PREFIX + "spoed" not in [row["id"] for row in auction.models()]
+        with pytest.raises(Refused) as refusal:
+            auction.complete(QUESTION, "kritiek")
+        assert refusal.value.code == "tier_forbidden"
+        completion, job = auction.complete(QUESTION, "interactief")
+        assert job["state"] == "SETTLED" and completion["choices"][0]["message"]["role"] == "assistant"
+
+
+def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
+    zk = toolchain()
+    with (
+        auction_profile(tmp_path / "market", interval_ms=100) as auction,
+        api_profile(tmp_path / "api", zk.binary, zk.artifacts, auction=auction) as (_, api, key),
+    ):
+        auth = {"Authorization": "Bearer " + key}
+        assert request_json(api + "/v1/models")[0] == 401
+        status, models, _ = request_json(api + "/v1/models", headers=auth)
+        listed = {row["id"]: row for row in models["data"]}
+        assert status == 200 and "nedcompute-auto" in listed and set(MODELS) <= set(listed)
+        spoed = listed[PREFIX + "spoed"]["nedcompute"]["auction"]
+        assert (spoed["label"], spoed["objective_ms"], spoed["multiplier"]) == ("Spoed", 5_000, 150)
+
+        # A priority model is a bid: answered after its block, with what the auction decided.
+        body = {"model": PREFIX + "spoed", "messages": QUESTION, "max_tokens": 64}
+        status, completion, headers = request_json(api + "/v1/chat/completions", body, auth, timeout=60)
+        assert status == 200 and completion["object"] == "chat.completion"
+        assert completion["model"] == PREFIX + "spoed"
+        text = completion["choices"][0]["message"]["content"]
+        assert text.startswith("[gesimuleerd]") and "\n\nVeiling · prioriteit Spoed (1,5×)" in text
+        assert headers["x-nedcompute-provenance"] == "secure_mock"
+        assert int(headers["x-nedcompute-auction-block"]) >= 1
+
+        # A chat client asks for a stream and gets the same answer as server-sent events.
+        stream = json.dumps({**body, "model": PREFIX + "batch", "stream": True}).encode()
+        request = urllib.request.Request(
+            api + "/v1/chat/completions", stream, {**auth, "Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(request, timeout=60) as response:
+            assert response.headers["Content-Type"] == "text/event-stream"
+            events = [line[6:] for line in response.read().decode().splitlines() if line.startswith("data: ")]
+        assert events[-1] == "[DONE]"
+        chunks = [json.loads(event) for event in events[:-1]]
+        assert {chunk["object"] for chunk in chunks} == {"chat.completion.chunk"}
+        said = "".join(chunk["choices"][0]["delta"].get("content", "") for chunk in chunks)
+        assert "Veiling · prioriteit Batch (0,25×)" in said and chunks[-1]["choices"][0]["finish_reason"]
+
+        # The front keeps the gateway's own checks, and refuses what the market cannot take.
+        wrong = {"Authorization": "Bearer ned_" + "x" * 43}
+        assert request_json(api + "/v1/chat/completions", body, wrong)[0] == 401
+        status, error, _ = request_json(api + "/v1/chat/completions", {**body, "tools": []}, auth)
+        assert status == 400 and error["error"]["code"] == "unsupported_parameter"
+        status, error, _ = request_json(api + "/v1/chat/completions", {**body, "messages": []}, auth)
+        assert status == 400 and error["error"]["code"] == "invalid_messages"
+
+        # The audited model is still the gateway's: registered for proof, not a bid.
+        audited = {"model": "nedcompute-auto", "messages": DEMO_MESSAGES, "max_tokens": 64}
+        status, completion, headers = request_json(api + "/v1/chat/completions", audited, auth, timeout=60)
+        assert status == 200 and "Veiling" not in completion["choices"][0]["message"]["content"]
+        assert headers["x-nedcompute-receipt"].startswith("rec_")
+        assert auction.snapshot()["totals"]["settled"] == 2
