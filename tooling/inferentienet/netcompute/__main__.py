@@ -83,6 +83,18 @@ def walkthrough(session, log, timeout=120):
     return ok
 
 
+def write_api_key(path, key):
+    """Atomically hand a session key to a local UI without putting it in logs."""
+    path = Path(path).absolute()
+    descriptor, temporary = tempfile.mkstemp(prefix=".nedcompute-key-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "w") as output:
+            output.write(key + "\n")
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -107,7 +119,14 @@ def main():
         default=1000,
         help="fictional credits the organisation puts in escrow for API requests; 0 runs without clearing",
     )
+    parser.add_argument(
+        "--api-key-file",
+        type=Path,
+        help="write the API key atomically to a private 0600 file instead of printing it",
+    )
     args = parser.parse_args()
+    if args.api_key_file and not args.api:
+        parser.error("--api-key-file requires --api")
 
     def log(text):
         print(text, file=sys.stderr, flush=True)
@@ -138,8 +157,12 @@ def main():
                     )
                 )  # fmt: skip
                 log(f"OpenAI-compatible API: {base}/v1   (inference audit: see /gateway in the portal)")
-                # A random key of this process only. It is printed once, for the SDK or tool to use.
-                log(f"  API key for this session: {key}")
+                if args.api_key_file:
+                    write_api_key(args.api_key_file, key)
+                    log("  API key written to the configured private file.")
+                else:
+                    # A random key of this process only, for an interactive SDK/tool demo.
+                    log(f"  API key for this session: {key}")
             server, url = serve(session, args.port, gateway=gateway)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
