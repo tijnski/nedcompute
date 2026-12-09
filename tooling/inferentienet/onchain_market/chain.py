@@ -38,6 +38,7 @@ class Rules(NamedTuple):
     initial_state: object
     apply: object
     expire: object
+    clear: object = None
 
 
 MARKET = Rules(VERSION, initial_state, apply, expire)
@@ -50,7 +51,13 @@ def rules(genesis):
     transactions and votes can never be replayed on a market chain or vice versa.
     """
     version = genesis.get("version")
-    require(version in (VERSION, AUDIT_VERSION), "unsupported_ledger_profile")
+    from ..block_market.policy import VERSION as BLOCK_MARKET_VERSION
+
+    require(version in (VERSION, AUDIT_VERSION, BLOCK_MARKET_VERSION), "unsupported_ledger_profile")
+    if version == BLOCK_MARKET_VERSION:
+        from ..block_market import state
+
+        return Rules(version, state.initial_state, state.apply, state.expire, state.clear)
     if version == AUDIT_VERSION:
         from ..confidential_audit import ledger
 
@@ -78,8 +85,13 @@ def make_block(world, chain, state, transactions, head, now, machine=MARKET):
     integer(now, prior + 1)
     require(type(transactions) is list and len(transactions) <= BLOCK_LIMIT, "block_limit")
     machine.expire(state, now)
+    if machine.clear is not None:
+        order = [(tx["actor"], tx["nonce"], digest(tx)) for tx in transactions]
+        require(order == sorted(order), "noncanonical_transaction_order")
     for tx in transactions:
         machine.apply(state, world, chain, tx, now)
+    if machine.clear is not None:
+        machine.clear(state, world, height + 1, now)
     return {
         "header": {
             "version": machine.version,

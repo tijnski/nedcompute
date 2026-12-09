@@ -13,7 +13,7 @@ from .protocol import digest, read_json, require
 from .state import settlement_claim
 
 
-def execute(network, gateway, audit, token, reservation, body):
+def execute(network, gateway, audit, token, reservation, body, *, runtime_ref=None):
     """Run one finalized reservation. Never retry a dispatched attempt."""
     state = network.state()
     job = state["jobs"].get(reservation)
@@ -28,6 +28,7 @@ def execute(network, gateway, audit, token, reservation, body):
     check_dispatch(state, world, job, clock_ms())
     site = world.network.sites[job["site"]]
     require(site.owner is not None, "external_runtime_not_configured")
+    reference = runtime_ref or reservation
     now_ms = clock_ms()
     deadline_ms = min(job["expires"], now_ms + 295_000)
     headers = {
@@ -35,8 +36,8 @@ def execute(network, gateway, audit, token, reservation, body):
         "X-Data-Class": job["class"],
         "X-Tier": job["tier"],
         "X-Task": job["task"],
-        "X-Request-Id": reservation,
-        "X-Attempt-Id": reservation,
+        "X-Request-Id": reference,
+        "X-Attempt-Id": reference,
         "X-Deadline": str(deadline_ms / 1000),
     }
     critical = gateway.authenticate_client(headers)
@@ -53,7 +54,7 @@ def execute(network, gateway, audit, token, reservation, body):
         "reservation_model_mismatch",
     )
     gateway.registry.start_outgoing(
-        job["org"], reservation, reservation, gateway.key_id, workload=(job["class"], tier, task)
+        job["org"], reference, reference, gateway.key_id, workload=(job["class"], tier, task)
     )
     if relation == "eigen":
         status, response, _ = gateway.receive(
@@ -86,7 +87,7 @@ def execute(network, gateway, audit, token, reservation, body):
     entries = gateway.registry.ledger.entries()
     audit.verify_entries(entries)
     receipt = next(
-        event for event in map(read_json, entries) if event["envelope"]["payload"]["job"] == reservation
+        event for event in map(read_json, entries) if event["envelope"]["payload"]["job"] == reference
     )
     envelope = receipt["envelope"]
     # The existing secure receiver checks the full result digest before accepting
