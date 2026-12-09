@@ -283,6 +283,12 @@ with sync_playwright() as pw:
         assert page.evaluate("document.activeElement.className") == "skip"
         page.keyboard.press("Enter")
         page.wait_for_function("document.activeElement.id === 'main'")
+        page.keyboard.press("Tab")
+        profile_route = page.locator("#module-federation").get_by_role("link", name="Routebeslissingen bekijken", exact=True)
+        expect(profile_route).to_be_focused()
+        expect(profile_route).to_have_attribute("href", "/routering")
+        assert profile_route.evaluate("e => getComputedStyle(e).outlineStyle") == "solid"
+        # The profile link precedes the original twelve network/control focus stops.
         order = []
         for _ in range(12):
             page.keyboard.press("Tab")
