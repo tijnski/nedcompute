@@ -34,7 +34,14 @@ SYNTHETIC_MESSAGES = [{"role": "user", "content": MESSAGE}]
 
 
 def provision(
-    world, allocations=None, receipt_keys=None, period_ms=DEFAULT_PERIOD, sealed_classes=None, *, workers=None
+    world,
+    allocations=None,
+    receipt_keys=None,
+    period_ms=DEFAULT_PERIOD,
+    sealed_classes=None,
+    *,
+    workers=None,
+    validator_roster=None,
 ):
     if allocations is None:
         allocations = DEFAULT_ALLOCATIONS
@@ -43,7 +50,14 @@ def provision(
         and all(type(value) is int and 0 < value <= 1_000_000 for value in allocations.values()),
         "invalid_initial_allocations",
     )
-    validators = {org: Ed25519PrivateKey.generate() for org in allocations}
+    if validator_roster is not None:
+        require(
+            validator_roster.keys() == allocations.keys() and len(set(validator_roster.values())) == 4,
+            "invalid_validator_roster",
+        )
+    validators = (
+        {org: Ed25519PrivateKey.generate() for org in allocations} if validator_roster is None else {}
+    )
     keys = {}
     actors = {}
     tiers = sorted(world.policy.tiers)
@@ -80,7 +94,8 @@ def provision(
         "world": world_commitment(world),
         "allocations": allocations,
         "period_ms": period_ms,
-        "validators": {name: key.public_key().public_bytes_raw().hex() for name, key in validators.items()},
+        "validators": validator_roster
+        or {name: key.public_key().public_bytes_raw().hex() for name, key in validators.items()},
         "actors": actors,
     }
     if sealed_classes is not None:

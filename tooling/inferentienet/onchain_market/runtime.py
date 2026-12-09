@@ -7,7 +7,7 @@ import time
 
 from ..post_quantum.signing import canonical
 from ..router import Request, hard_exclusions
-from .chain import NODE_VERSION, clock_ms
+from .chain import DISTRIBUTED_VERSION, NODE_VERSION, clock_ms
 from .market import WORKER_USAGE, accounting_units, check_dispatch, worker_profile
 from .protocol import digest, hex32, read_json, require
 from .state import settlement_claim
@@ -86,7 +86,8 @@ def execute(network, gateway, audit, token, reservation, body, *, worker=False):
             },
         )
     require(
-        status == 200 and response.get("state") == "completed"
+        status == 200
+        and response.get("state") == "completed"
         and response["execution_mode"] == gateway.peer_execution_mode(site.id),
         "execution_not_confirmed",
     )
@@ -110,8 +111,10 @@ def execute(network, gateway, audit, token, reservation, body, *, worker=False):
         require(usage["usage_source"] == "provider_reported", "unsupported_usage_source")
         actual_input, actual_output = usage["prompt_tokens"], usage["completion_tokens"]
         require(
-            type(actual_input) is int and 1 <= actual_input <= job["input"]
-            and type(actual_output) is int and 0 <= actual_output <= job["output"],
+            type(actual_input) is int
+            and 1 <= actual_input <= job["input"]
+            and type(actual_output) is int
+            and 0 <= actual_output <= job["output"],
             "usage_outside_reservation",
         )
     else:
@@ -120,7 +123,7 @@ def execute(network, gateway, audit, token, reservation, body, *, worker=False):
         output_bytes = response["choices"][0]["message"]["content"].encode("utf-8")
         actual_output = min(len(output_bytes) // 4, job["output"])
     commitment = hashlib.sha256(canonical(envelope)).hexdigest()
-    if network.genesis["version"] == NODE_VERSION:
+    if network.genesis["version"] in (NODE_VERSION, DISTRIBUTED_VERSION):
         commitment = hex32(response["measurements"]["node_result_commitment"])
     usage = {
         "job": reservation,

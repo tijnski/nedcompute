@@ -12,7 +12,7 @@ Synthetic prototype. The limits of each part are those of its own documents; com
 | #9 `hackathon/held-provider-adapter` | `6210b5e` | HELD realtime provider adapter: client seam, fixture-tested, not wired | Clean |
 | #10 `hackathon/dual-gpu-vllm` | `849fabd` | Two Vast.ai vLLM workers: deployment, telemetry and benchmarks, outside the scheduler | Clean |
 | #7, #11, #12 `hackathon/netcompute-blob-ledger` | `1022773` | Live profile with explorer; opt-in hybrid signatures on ledger votes and transactions; blob ledger | Clean |
-| #6 `hackathon/physical-gpu-runtime` | `622fa8e` | Apple Silicon workloads through a market worker profile; compute infrastructure page | Six files resolved by hand |
+| #6 `hackathon/physical-gpu-runtime` | `d653586` | Apple Silicon workloads through a market worker profile; compute infrastructure page; market validators on independently enrolled nodes | Six files resolved by hand, one more for the later commit |
 | #8 `hackathon/openai-compatible-audit-gateway` | `950201b` | OpenAI-compatible inference with mandatory auditing, credit clearing, provider payouts, replicas | Six files resolved by hand |
 
 Later commits on those branches are not included. `git merge-base --is-ancestor <head> hackathon/release-candidate` confirms each head above.
@@ -44,6 +44,7 @@ The parts are in one codebase and one portal, and they pass one gate. They are n
 - The **physical compute profile** runs real local inference through a worker market profile on its own ledger.
 - The **Vast.ai workers** are measured and shown; they are not enrolled in any scheduler or ledger, and their host is outside the EU. They may be used only in a separately permitted synthetic profile.
 - **GreenPT** and **HELD** are not on any of these paths.
+- The **distributed validator nodes** of #6 run the classical market profile. They were not combined with hybrid votes or with the blob ledger's sidecars.
 
 ## Open points for the owner
 

@@ -47,6 +47,7 @@ BLOCK_LIMIT = 12
 AUDIT_VERSION = "onegov-audit/v1"
 WORKER_VERSION = "onegov-market-worker/v1"
 NODE_VERSION = "onegov-market-worker-node/v1"
+DISTRIBUTED_VERSION = "onegov-market-distributed/v1"
 
 
 class Rules(NamedTuple):
@@ -71,7 +72,10 @@ def rules(genesis):
     transactions and votes can never be replayed on a market chain or vice versa.
     """
     version = genesis.get("version")
-    require(version in (VERSION, AUDIT_VERSION, WORKER_VERSION, NODE_VERSION), "unsupported_ledger_profile")
+    require(
+        version in (VERSION, AUDIT_VERSION, WORKER_VERSION, NODE_VERSION, DISTRIBUTED_VERSION),
+        "unsupported_ledger_profile",
+    )
     if version == AUDIT_VERSION:
         from ..confidential_audit import ledger
 
@@ -82,7 +86,7 @@ def rules(genesis):
             ledger.expire,
             ledger.sidecars if "blob_ledger" in genesis else None,
         )
-    if version in (WORKER_VERSION, NODE_VERSION):
+    if version in (WORKER_VERSION, NODE_VERSION, DISTRIBUTED_VERSION):
         return MARKET._replace(version=version)
     require(
         not any("execution_profile" in row for row in genesis.get("actors", {}).values()),
@@ -306,11 +310,11 @@ class Validator:
     def close(self):
         self.db.close()
 
-    def history(self, height):
+    def history(self, height, limit=-1):
         return [
             {"block": read_json(block), "votes": read_json(votes)}
             for block, votes in self.db.execute(
-                "SELECT block, votes FROM blocks WHERE height>? ORDER BY height", (height,)
+                "SELECT block, votes FROM blocks WHERE height>? ORDER BY height LIMIT ?", (height, limit)
             )
         ]
 

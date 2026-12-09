@@ -9,3 +9,7 @@ Owner/integrator decisions remain for independently provisioned worker identitie
 ## Independent worker follow-up
 
 Added the opt-in node ledger profile, local key enrollment, signed worker inventory and commands, node-side certified-state and workload admission, durable local replay protection and node-owned provider transactions. Existing market ledgers and the earlier benchmark remain versioned independently. The [live custody evidence](../evidence/physical-runtime/INDEPENDENT_WORKERS.md) identifies the replay export, physical workers and macOS confinement boundary.
+
+## Distributed validator follow-up
+
+Added the distributed market profile and authenticated validator RPC. Four configured hosts independently generate voting keys, own their SQLite ledgers and verify proposal roots before voting. The existing worker authorization path consumes 3-of-4 certificates. The physical exercise stopped one and then two validators, rejoined both, replayed the ledger and settled a streaming GPU workload with three validators. See the [four-host evidence](../evidence/physical-runtime/DISTRIBUTED_VALIDATORS.md).
