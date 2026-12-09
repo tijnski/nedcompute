@@ -15,6 +15,7 @@ from confidential_audit_support import toolchain
 from inferentienet.confidential_audit import deploy
 from inferentienet.httpjson import request_json
 from inferentienet.netcompute import session as live
+from inferentienet.onchain_market.demo import MESSAGE
 from inferentienet.onchain_market.protocol import MarketRejected, digest
 
 OPEN = {"organisation": "gemeenten", "class": "openbaar", "tier": "interactief", "task": "chat"}
@@ -298,10 +299,9 @@ def test_state_and_explorer_show_the_ledgers_and_nothing_private(session):
     }
     assert not audit_fields & {"job", "attempt", "class", "task", "tier", "units", "native_receipt", "site"}
 
-    # Nothing the session publishes carries the prompt, a credential or a private opening.
+    # Nothing the session publishes carries the prompt body, a credential or a private opening.
     published = json.dumps([state, explorer, [session.job(handle) for handle in session.order]])
-    prompt = state["options"].pop("prompt")
-    assert published.count(prompt) == 1
+    assert MESSAGE not in published and "niet getoond" in state["options"]["prompt"]
     for org in state["options"]["organisations"]:
         assert session.runtime_state.workload_token(org, "openbaar") not in published
         assert all(token not in published for token in session.audits[org].tokens.values())

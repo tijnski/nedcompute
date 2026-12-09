@@ -63,6 +63,7 @@ MAX_QUEUE = 8
 REASON = re.compile(r"[a-z][a-z0-9_]{0,63}")
 MAX_JOBS = 500
 BLOCKS = 30
+PROMPT_NOTE = f"{len(market_demo.MESSAGE)} tekens; de tekst staat op de server en wordt hier niet getoond."
 AUDIT_DEADLINE_S = 120
 # The market ledger keeps every job in its canonical state, which is capped at 64 KiB.
 MARKET_STATE_BUDGET = 63_000
@@ -716,7 +717,8 @@ class LiveSession:
             ],
             "tiers": list(TIERS),
             "tasks": list(TASKS),
-            "prompt": market_demo.MESSAGE,
+            # The repository rule is that no prompt body reaches a dashboard, synthetic or not.
+            "prompt": PROMPT_NOTE,
         }
 
     def job(self, handle):

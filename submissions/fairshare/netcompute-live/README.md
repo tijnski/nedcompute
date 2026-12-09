@@ -29,7 +29,7 @@ The command builds the pinned prover (Go 1.26.8 or newer on `PATH`), prepares th
 
 ## What a visitor does
 
-On **Live demo** (`/demo`) the visitor chooses an organisation, a data class, a priority and a task, and submits. The request body is fixed: the visitor cannot enter text, so no real data can be entered. The page then follows that job step by step and shows where each step is anchored. **Verkenner** (`/verkenner`) lists the latest blocks of both ledgers with their transactions, validator signatures and hashes.
+On **Live demo** (`/demo`) the visitor chooses an organisation, a data class, a priority and a task, and submits. The request body is fixed: the visitor cannot enter text, so no real data can be entered. The page states this and does not show the prompt text. The page then follows that job step by step and shows where each step is anchored. **Verkenner** (`/verkenner`) lists the latest blocks of both ledgers with their transactions, validator signatures and hashes.
 
 The data class decides the path:
 
