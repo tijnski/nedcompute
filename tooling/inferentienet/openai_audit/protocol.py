@@ -20,8 +20,8 @@ CLIENT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,127}\Z")
 
 
 class APIError(ValueError):
-    def __init__(self, status, code, param=None):
-        self.status, self.code, self.param = status, code, param
+    def __init__(self, status, code, param=None, *, receipt_id=None):
+        self.status, self.code, self.param, self.receipt_id = status, code, param, receipt_id
 
 
 def _pairs(pairs):
@@ -60,9 +60,12 @@ class Work:
     include_usage: bool
     task: str
     retention_s: int
+    policy_version: str
+    owner_tag: str
+    scope_tag: str
 
 
-def prepare(value, raw, grant, principal, identity):
+def prepare(value, raw, grant, principal, identity, policy_version):
     if type(value) is not dict:
         raise APIError(400, "invalid_request")
     if set(value) - FIELDS:
@@ -163,6 +166,9 @@ def prepare(value, raw, grant, principal, identity):
         options.get("include_usage", False),
         grant.purposes[purpose],
         grant.retention_s,
+        policy_version,
+        identity.tag("receipt-owner-v1", grant.application, principal),
+        identity.tag("receipt-scope-v1", grant.department, grant.application),
     )
 
 

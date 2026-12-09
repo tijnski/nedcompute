@@ -103,7 +103,7 @@ class Gateway:
         if idempotency is not None and not CLIENT_ID.fullmatch(idempotency):
             raise APIError(400, "invalid_idempotency_key")
         value, raw = body
-        work = prepare(value, raw, grant, principal, self.identity)
+        work = prepare(value, raw, grant, principal, self.identity, self.runtime.policy_version)
         # HTTP credentials are never forwarded or staged. Also reject an accidentally
         # duplicated caller bearer in the supplied JSON, including escaped characters.
         if len(credential) >= 16 and credential.encode() in pack(value):
@@ -141,7 +141,11 @@ class Gateway:
                     "legal_basis_reference",
                     "retention_seconds",
                 )
-                if any(original_context[field] != work.context[field] for field in fields):
+                if (
+                    original["effective_task"] != work.task
+                    or original["routing_policy_version"] != work.policy_version
+                    or any(original_context[field] != work.context[field] for field in fields)
+                ):
                     raise APIError(409, "idempotency_policy_changed")
                 if row["state"] != "completed" or not row["signed"]:
                     raise APIError(409, "idempotency_already_admitted")
@@ -185,13 +189,16 @@ class Gateway:
                 raise APIError(status, data.get("reason_code", "inference_unavailable"))
             raise APIError(503, "audit_intake_unavailable")
         if row["state"] == "pending":
-            self.runtime.registry.note_outcome(self.org, uid, "unknown")
+            self.sink.interrupted(row)
             row = self.sink.lookup(self.org, uid)
         route = {key: decision[key] for key in ("outcome", "site", "model", "steps") if key in decision}
         self.sink.finalize(row, self.runtime, route=route)
         if status != 200 or row["state"] != "completed":
             code = data.get("reason_code", "inference_unavailable")
-            raise APIError(status if status in ERROR_TYPES else 503, code)
+            error_status = 504 if code == "deadline_expired" else status
+            raise APIError(
+                error_status if error_status in ERROR_TYPES else 503, code, receipt_id="rec_" + uid
+            )
         return uid, self.sink.open(row, "result")[0]
 
     def _receipt(self, receipt_id, grant, principal):
@@ -204,23 +211,21 @@ class Gateway:
         sid = self.sink.lookup(self.org, uid)
         if not sid or sid["state"] == "pending":
             raise APIError(404, "receipt_unavailable")
-        source, input_hash = self.sink.open(sid, "request")
-        context = source["context"]
-        owner = context["principal_id"] == principal and context["application_id"] == grant.application
-        scope = (
-            grant.department == context["department_id"] and grant.application == context["application_id"]
+        owner = hmac.compare_digest(
+            sid["owner_tag"], self.identity.tag("receipt-owner-v1", grant.application, principal)
+        )
+        scope = hmac.compare_digest(
+            sid["scope_tag"], self.identity.tag("receipt-scope-v1", grant.department, grant.application)
         )
         auditor = scope and "receipt_auditor" in grant.roles
-        disclosure = (
-            self.identity.disclosure(grant, receipt_id, context["data_classification"]) if scope else None
-        )
+        disclosure = self.identity.disclosure(grant, receipt_id, sid["classification"]) if scope else None
         if not (owner or auditor or disclosure):
             raise APIError(404, "receipt_unavailable")
-        return sid, source, input_hash, disclosure
+        return sid, disclosure
 
     def receipt(self, receipt_id, grant, principal, *, content=False):
         try:
-            row, source, input_hash, disclosure = self._receipt(receipt_id, grant, principal)
+            row, disclosure = self._receipt(receipt_id, grant, principal)
             if content and not disclosure:
                 raise APIError(404, "receipt_unavailable")
             wire = self.sink.finalize(row, self.runtime)
@@ -250,6 +255,7 @@ class Gateway:
             )
             if event.state != "retained":
                 raise APIError(503, "access_log_unavailable")
+            source, input_hash = self.sink.open(row, "request")
             result, output_hash = self.sink.open(row, "result")
             return {
                 "request": source,
@@ -405,7 +411,12 @@ def handler(gateway):
             else:
                 raise APIError(404, "endpoint_not_found")
 
+        def send_response(self, code, message=None):
+            self.response_started = True
+            return super().send_response(code, message)
+
         def run_request(self):
+            self.response_started = False
             try:
                 self.route()
             except APIError as exc:
@@ -419,10 +430,25 @@ def handler(gateway):
                             "param": exc.param,
                         }
                     },
+                    {"x-request-id": exc.receipt_id[4:], "x-nedcompute-receipt": exc.receipt_id}
+                    if exc.receipt_id
+                    else None,
                 )
             except (OSError, sqlite3.Error, ValueError):
-                # Socket failures and internal errors never include submitted data in logs.
+                # Socket failures after output starts may only terminate the connection.
                 self.close_connection = True
+                if not self.response_started:
+                    self.send_json(
+                        503,
+                        {
+                            "error": {
+                                "message": "gateway unavailable",
+                                "type": "api_error",
+                                "code": "gateway_unavailable",
+                                "param": None,
+                            }
+                        },
+                    )
 
         do_GET = do_POST = run_request
 

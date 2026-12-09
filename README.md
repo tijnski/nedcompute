@@ -25,6 +25,8 @@ The demo starts four gateways on free loopback ports. It runs local-only and pee
 
 ## Additional demo profiles
 
+The [NEDcompute OpenAI compatibility profile](submissions/fairshare/openai-audit/README.md) runs authenticated, fully audited text completions through the secure mock federation and existing Groth16 audit pipeline. It includes a scoped Dutch receipt explorer and a documented profile for SDK and audit tests.
+
 Choose a profile after the same installation. Both commands below run synthetic inference through the existing secure gateways and open the shared NetCompute portal. Its overview identifies the configured profile and links the available Computemarkt or Audit & privacy page; absent modules remain explicitly unavailable. Market and audit figures keep their recorded timestamps separately from the refreshed gateway snapshot. Stop one demo before starting another.
 
 ~~~sh

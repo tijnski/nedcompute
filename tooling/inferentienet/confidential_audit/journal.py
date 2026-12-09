@@ -39,7 +39,7 @@ from pathlib import Path
 from ..post_quantum.signing import HybridPublicKey, canonical, verify_signature
 from . import fieldhash as fh
 from . import records
-from .outbox import compact
+from .outbox import compact, content_manifest
 from .profile import (
     MAX_RETENTION_S,
     PROFILE,
@@ -288,16 +288,7 @@ class Registrar:
         content = json.loads(content) if content else None
         if content:
             purpose = content["purpose"]
-            manifest = hashlib.sha256(
-                compact(
-                    {
-                        "schema": "onegov-audit-content/v1",
-                        "purpose": purpose,
-                        "request_sha256": content["request_sha256"],
-                        "result_sha256": content.get("result_sha256"),
-                    }
-                ).encode()
-            ).digest()
+            manifest = content_manifest(purpose, content["request_sha256"], content.get("result_sha256"))
         return {
             "network": self.registry.network,
             "origin": self.org,
@@ -338,8 +329,8 @@ class Registrar:
         now = self.clock()
         if kind == "intent":
             deadline = body["at"] + self.retention_s
-            if body["content"]:
-                deadline = min(deadline, body["content"]["deadline"])
+            if body["content"] and "derived_record_deadline" in body["content"]:
+                deadline = min(deadline, body["content"]["derived_record_deadline"])
             with self.tx() as db:
                 if deadline <= now:
                     # The retention clock started at intent and has already run out. Nothing is
@@ -392,11 +383,6 @@ class Registrar:
                 wire, key_id, claim = self.verify_receipt(attempt, body)
                 receipt = {"wire": wire, "key_id": key_id, "claim": claim, "accepted_at": body["accepted_at"]}
                 outcome, extra = OUTCOME["completed"], {"receipt": receipt, "metering": body["metering"]}
-                if body["content"]:
-                    merged = compact({**json.loads(row[4] or "{}"), **body["content"]})
-                    row = (*row[:4], merged, *row[5:])
-                    with self.tx() as db:
-                        db.execute("UPDATE attempts SET content=? WHERE attempt=?", (merged, attempt))
             else:
                 require(
                     body["state"] in ("rejected", "failed", "cancelled", "unknown"), "unsupported_outcome"
@@ -405,6 +391,11 @@ class Registrar:
                     OUTCOME[body["state"]],
                     {"site": body.get("site"), "model": body.get("model")},
                 )
+            if body.get("content"):
+                merged = compact({**json.loads(row[4] or "{}"), **body["content"]})
+                row = (*row[:4], merged, *row[5:])
+                with self.tx() as db:
+                    db.execute("UPDATE attempts SET content=? WHERE attempt=?", (merged, attempt))
             # Everything that can refuse the event is checked before a sequence number exists,
             # so a refused event never pins the stream.
             records.validate(self.normalize(row, outcome, first=False, **extra))

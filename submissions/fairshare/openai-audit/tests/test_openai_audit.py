@@ -105,6 +105,24 @@ def test_delegated_oauth_binds_principal_app_and_tenant():
         assert identity.authenticate(token(**change)) is None
 
 
+def test_identity_rejects_malformed_roles_and_approval_references():
+    with pytest.raises(ValueError, match="invalid_grant"):
+        grant(roles="not_inference")
+    with pytest.raises(ValueError, match="invalid_disclosure"):
+        Disclosure(
+            "rec_" + "0" * 36,
+            "quality_review",
+            "approval-policy",
+            "one-reference",
+            1,
+            2,
+        )
+    identity = Identity(org=ORG, pseudonym_key=secrets.token_bytes(32), api_keys={})
+    first = grant(principal_type="agent", agent_id="first")
+    second = grant(principal_type="agent", agent_id="second")
+    assert identity.principal(first, "key") != identity.principal(second, "key")
+
+
 def test_sdk_full_content_and_proof_survive_managed_pruning(tmp_path):
     service, other, auditor = (api_key() for _ in range(3))
     identity = Identity(
@@ -385,7 +403,8 @@ def test_federated_execution_and_local_only_classification(tmp_path, monkeypatch
             client.get(f"/network/receipts/{receipt_id}", cast_to=dict)
 
 
-def test_process_death_after_durable_input_preserves_unknown_attempt(tmp_path):
+@pytest.mark.parametrize("output_staged", [False, True])
+def test_process_death_preserves_encrypted_staging(tmp_path, output_staged):
     import json
     import subprocess
     import sys
@@ -414,14 +433,14 @@ from inferentienet.openai_audit.audit import CURRENT, MandatorySink
 from inferentienet.openai_audit.identity import Grant, Identity
 from inferentienet.openai_audit.protocol import prepare
 from inferentienet.secure_runtime.cluster import ClusterState
-org, path, source = sys.argv[1:]
+org, path, source, output_staged = sys.argv[1:]
 state = ClusterState(Path(path) / "runtime")
 vault = EvidenceVault(Path(path) / "audit" / org / "vault")
 sink = MandatorySink(state.registry, [Intake(org, vault, unavailable=lambda: None)])
 grant = Grant(org, "dept", "cost", "app", "subject", "service", {"demo": "chat"},
               "demo", ("intern",), ("interactief",), 600, "synthetic-demo")
 identity = Identity(org=org, pseudonym_key=os.urandom(32), api_keys={})
-work = prepare(json.loads(source), source.encode(), grant, identity.principal(grant, "key"), identity)
+work = prepare(json.loads(source), source.encode(), grant, identity.principal(grant, "key"), identity, "synthetic-policy")
 attempt = work.request_id
 CURRENT.set((work, None))
 parsed = ("intern", "interactief", "chat", work.body["messages"], 8, 256, time.time() + 30, attempt, attempt)
@@ -429,11 +448,26 @@ staged = sink.stage_request(org, parsed)
 state.registry.start_outgoing(org, attempt, attempt, state.registry.current(org),
                               workload=parsed[:3], audit=staged)
 print(attempt, flush=True)
+if output_staged == "True":
+    # Exit after encrypted output is durable but before stage_result writes its SQLite reference.
+    put = vault.put
+    def crash_after_output(*args, **kwargs):
+        put(*args, **kwargs)
+        os._exit(73)
+    vault.put = crash_after_output
+    sink.stage_result(
+        {"origin": org, "executor": org, "attempt": attempt, "site": "gem-dc1", "model": "nl-middel-32b"},
+        {"id": "chatcmpl-" + attempt, "object": "chat.completion", "created": int(time.time()),
+         "model": "nl-middel-32b", "choices": [{"index": 0, "finish_reason": "stop",
+                                                "message": {"role": "assistant", "content": "Observed mock result."}}],
+         "usage": {"usage_source": "unavailable"}},
+    )
 os._exit(73)
 """,
                 ORG,
                 str(tmp_path),
                 source,
+                str(output_staged),
             ],
             check=False,
             capture_output=True,
@@ -454,7 +488,19 @@ os._exit(73)
         signed = verify_receipt(
             wire.encode(), d.runtime[ORG].signer.public_key, d.state.network
         )
-        assert signed["status"] == "unknown" and signed["selected_model"] is None
+        assert (
+            signed["status"] == "unknown"
+            and signed["provider_attestation"] == "unavailable"
+        )
+        assert (signed["selected_model"] is not None) == output_staged
+        if output_staged:
+            output, _ = gateway.sink.open(row, "result")
+            assert (
+                output["response"]["choices"][0]["message"]["content"]
+                == "Observed mock result."
+            )
         assert d.state.registry.ledger.entries() == []
         assert gateway.audit.pipeline.drain()["error"] is None
-        assert gateway.audit.service.detail(attempt)[0]["status"]["proof_verified"]
+        event = gateway.audit.service.detail(attempt)[0]
+        assert event["status"]["proof_verified"]
+        assert signed["commitment"] == event["record"]["content"]["manifest_sha256"]

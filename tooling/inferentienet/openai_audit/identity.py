@@ -13,6 +13,20 @@ import jwt
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\Z")
 CLASSES = ("openbaar", "intern", "vertrouwelijk", "bijzonder")
 TIERS = {"interactief", "batch", "kritiek"}
+ROLES = frozenset(
+    {
+        "inference",
+        "receipt_auditor",
+        "content_auditor",
+        "organisation_admin",
+        "department_admin",
+        "finops",
+        "security_officer",
+        "dpo",
+        "validator",
+        "provider",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -29,6 +43,7 @@ class Disclosure:
             not re.fullmatch(r"rec_[0-9a-f-]{36}", self.receipt_id)
             or not IDENTIFIER.fullmatch(self.purpose)
             or not IDENTIFIER.fullmatch(self.basis)
+            or not isinstance(self.approvals, (list, tuple))
             or not self.approvals
             or not all(IDENTIFIER.fullmatch(ref) for ref in self.approvals)
             or type(self.starts_at) is not int
@@ -65,6 +80,10 @@ class Grant:
             or self.principal_type not in {"human", "service", "agent"}
             or (self.principal_type == "agent") != bool(self.agent_id)
             or (self.agent_id and not IDENTIFIER.fullmatch(self.agent_id))
+            or not isinstance(self.roles, (list, tuple))
+            or not all(isinstance(role, str) and role in ROLES for role in self.roles)
+            or not isinstance(self.classifications, (list, tuple))
+            or not isinstance(self.tiers, (list, tuple))
             or set(self.classifications) - set(CLASSES)
             or not self.classifications
             or set(self.tiers) - TIERS
@@ -173,7 +192,10 @@ class Identity:
 
     def principal(self, grant, issuer):
         prefix = {"human": "usr_", "service": "svc_", "agent": "agt_"}[grant.principal_type]
-        return prefix + self.tag("principal-v1", issuer, grant.principal_type, grant.subject)[:32]
+        return (
+            prefix
+            + self.tag("principal-v1", issuer, grant.principal_type, grant.subject, grant.agent_id or "")[:32]
+        )
 
     @staticmethod
     def disclosure(grant, receipt_id, classification):

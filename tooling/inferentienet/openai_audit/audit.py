@@ -6,11 +6,12 @@ import hashlib
 import json
 import secrets
 import sqlite3
+import threading
 import time
 from contextvars import ContextVar
 
 from ..confidential_audit.journal import idempotency
-from ..confidential_audit.outbox import SALT, AuditSink, metering
+from ..confidential_audit.outbox import SALT, AuditSink, content_manifest, metering
 from ..post_quantum.signing import Rejected, verify_signature
 from .protocol import completion, frames, pack
 
@@ -29,17 +30,7 @@ def hash_blob(raw):
 
 
 def content_commitment(input_hash, output_hash):
-    # Identical to Registrar.normalize's existing content manifest.
-    return hash_blob(
-        pack(
-            {
-                "schema": "onegov-audit-content/v1",
-                "purpose": PURPOSE,
-                "request_sha256": input_hash,
-                "result_sha256": output_hash,
-            }
-        )
-    )
+    return content_manifest(PURPOSE, input_hash, output_hash).hex()
 
 
 def verify_receipt(wire, public_key, network):
@@ -65,10 +56,12 @@ class MandatorySink(AuditSink):
 
     def __init__(self, registry, intakes):
         super().__init__(registry, intakes)
+        self.finalization_lock = threading.Lock()
         with registry._transaction() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS mvia_jobs (
                 org TEXT NOT NULL, attempt TEXT NOT NULL, replay TEXT, grp TEXT NOT NULL,
-                request TEXT NOT NULL, result TEXT, signed TEXT, state TEXT NOT NULL,
+                request TEXT NOT NULL, result TEXT, result_hash TEXT, signed TEXT, state TEXT NOT NULL,
+                owner_tag TEXT NOT NULL, scope_tag TEXT NOT NULL, classification TEXT NOT NULL,
                 observed INTEGER NOT NULL, deadline INTEGER NOT NULL,
                 PRIMARY KEY (org, attempt), UNIQUE (org, replay))""")
 
@@ -90,6 +83,8 @@ class MandatorySink(AuditSink):
                 "original_json": work.original_json,
                 "effective_messages": parsed[3],
                 "effective_max_tokens": parsed[5],
+                "effective_task": work.task,
+                "routing_policy_version": work.policy_version,
                 "transformations": ["developer_to_system"]
                 if any(message["role"] == "developer" for message in work.original["messages"])
                 else [],
@@ -109,6 +104,7 @@ class MandatorySink(AuditSink):
                 "request_sha256": hash_blob(raw),
                 "first_persisted_at": item.first_persisted_at,
                 "deadline": item.deadline,
+                "derived_record_deadline": item.deadline,
             },
         }
 
@@ -117,17 +113,24 @@ class MandatorySink(AuditSink):
         if origin not in self.intakes or not staged or current is None or current[0].request_id != attempt:
             raise Rejected("mandatory_audit_intent_required")
         content = staged["content"]
+        work, replay = current
         try:
             db.execute(
-                "INSERT INTO mvia_jobs VALUES (?,?,?,?,?,NULL,NULL,'pending',?,?)",
+                """INSERT INTO mvia_jobs
+                (org, attempt, replay, grp, request, state, observed, deadline,
+                 owner_tag, scope_tag, classification)
+                VALUES (?,?,?,?,?,'pending',?,?,?,?,?)""",
                 (
                     origin,
                     attempt,
-                    current[1],
+                    replay,
                     staged["group"],
                     content["request"],
                     content["first_persisted_at"],
                     content["deadline"],
+                    work.owner_tag,
+                    work.scope_tag,
+                    workload[0],
                 ),
             )
         except sqlite3.IntegrityError:
@@ -155,7 +158,7 @@ class MandatorySink(AuditSink):
         )
         intake = self.intakes[org]
         item = intake.vault.put(
-            "content",
+            "mvia_result",
             raw,
             group=row["grp"],
             aad={"part": "result"},
@@ -164,18 +167,30 @@ class MandatorySink(AuditSink):
         )
         if item.state != "retained":
             intake.refuse("output_not_retained")
-        return {
-            "metering": metering(data),
-            "content": {"result": item.item_id, "result_sha256": hash_blob(raw)},
-        }
+        # Bind the observed output before accepting the native attestation. If the
+        # process dies between the encrypted write and this update, recover() uses
+        # the distinct object kind to restore the missing reference.
+        content = {"result": item.item_id, "result_sha256": hash_blob(raw)}
+        with self.registry._transaction() as db:
+            db.execute(
+                "UPDATE mvia_jobs SET result=?,result_hash=? WHERE org=? AND attempt=? AND state='pending'",
+                (content["result"], content["result_sha256"], org, attempt),
+            )
+        return {"metering": metering(data), "content": content}
 
     def receipt(self, db, payload, leaf, accepted_at, staged):
         if not staged or not staged["content"]:
             raise Rejected("audit_result_required")
         updated = db.execute(
-            "UPDATE mvia_jobs SET result=?,state='completed',observed=? "
-            "WHERE org=? AND attempt=? AND state='pending'",
-            (staged["content"]["result"], accepted_at, payload["origin"], payload["attempt"]),
+            "UPDATE mvia_jobs SET state='completed',observed=? "
+            "WHERE org=? AND attempt=? AND state='pending' AND result=? AND result_hash=?",
+            (
+                accepted_at,
+                payload["origin"],
+                payload["attempt"],
+                staged["content"]["result"],
+                staged["content"]["result_sha256"],
+            ),
         ).rowcount
         if updated != 1:
             raise Rejected("mvia_intent_required")
@@ -186,7 +201,18 @@ class MandatorySink(AuditSink):
             "UPDATE mvia_jobs SET state=?,observed=? WHERE org=? AND attempt=? AND state='pending'",
             (state, self.intakes[origin].clock(), origin, attempt),
         )
-        super().outcome(db, origin, attempt, state, routing)
+        content = db.execute(
+            "SELECT result,result_hash FROM mvia_jobs WHERE org=? AND attempt=? AND result IS NOT NULL",
+            (origin, attempt),
+        ).fetchone()
+        super().outcome(
+            db,
+            origin,
+            attempt,
+            state,
+            routing,
+            content={"result": content[0], "result_sha256": content[1]} if content else None,
+        )
 
     def lookup(self, org, key, *, replay=False):
         column = "replay" if replay else "attempt"
@@ -206,9 +232,29 @@ class MandatorySink(AuditSink):
                 "SELECT attempt FROM mvia_jobs WHERE org=? AND state='pending' AND deadline>?",
                 (org, clock()),
             ).fetchall()
-            for (attempt,) in attempts:
-                self.outcome(db, org, attempt, "unknown")
+        for (attempt,) in attempts:
+            row = self.lookup(org, attempt)
+            if row:
+                self.interrupted(row)
         return len(attempts)
+
+    def interrupted(self, row):
+        org, attempt = row["org"], row["attempt"]
+        vault = self.intakes[org].vault
+        observed = None
+        if row["result"] is None:
+            for item in vault.items(row["grp"]):
+                if item.kind == "mvia_result" and item.state == "retained":
+                    observed = (item.item_id, hash_blob(vault.get(item.item_id, purpose="recovery")))
+                    break
+        with self.registry._transaction() as db:
+            if observed:
+                db.execute(
+                    "UPDATE mvia_jobs SET result=?,result_hash=? "
+                    "WHERE org=? AND attempt=? AND state='pending'",
+                    (*observed, org, attempt),
+                )
+            self.outcome(db, org, attempt, "unknown")
 
     def prune(self, org):
         with self.registry._transaction() as db:
@@ -226,8 +272,13 @@ class MandatorySink(AuditSink):
         return json.loads(raw[SALT:]), hash_blob(raw)
 
     def finalize(self, row, gateway, *, route=None):
-        if row["state"] == "pending":
-            raise Rejected("audit_outcome_not_recorded")
+        with self.finalization_lock:
+            latest = self.lookup(row["org"], row["attempt"])
+            if not latest or latest["state"] == "pending":
+                raise Rejected("audit_outcome_not_recorded")
+            return self._finalize(latest, gateway, route)
+
+    def _finalize(self, row, gateway, route):
         vault = self.intakes[row["org"]].vault
         if row["signed"]:
             return vault.get(row["signed"], purpose="receipt_lookup").decode("ascii")
@@ -235,7 +286,7 @@ class MandatorySink(AuditSink):
         source, input_hash = self.open(row, "request")
         result, output_hash = self.open(row, "result")
         native = result["provider_response"] if result else {}
-        usage = metering(native)
+        usage = metering(native) if row["state"] == "completed" else {"source": "unknown"}
         context = source["context"]
         # The encrypted registrar can later compute and prove accounting charges from these
         # counters. Financial reservation and settlement are separate from audit accounting.
@@ -271,7 +322,9 @@ class MandatorySink(AuditSink):
             "encryption_profile": "AES-256-GCM-SIV",
             "key_reference": "vault-item/" + row["request"],
             "retention_expiry": row["deadline"],
-            "provider_attestation": "native_hybrid_mock_receipt_accepted" if result else "unavailable",
+            "provider_attestation": (
+                "native_hybrid_mock_receipt_accepted" if row["state"] == "completed" else "unavailable"
+            ),
         }
         now = int(time.time())
         wire = gateway.signer.sign(
