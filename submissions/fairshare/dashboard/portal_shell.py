@@ -5,6 +5,7 @@ from html import escape
 
 BASE_PAGES = (
     ("/", "Overzicht"),
+    ("/chat", "Chatdemo"),
     ("/organisaties", "Organisaties"),
     ("/capaciteit", "Capaciteit"),
     ("/routering", "Routering"),
@@ -49,7 +50,7 @@ def header(current_path, portalconfig=None):
         if portalconfig is not None and portalconfig.get("source") == "fixture" and current_path not in LIVE_PATHS
         else ""
     )
-    mode = "Live demonstratie" if current_path in LIVE_PATHS else "Alleen lezen"
+    mode = "Live demonstratie" if current_path in LIVE_PATHS else "Dashboard · alleen lezen"
     return f"""
   <a class="skip" href="#main">Naar hoofdinhoud</a>
   <header class="masthead">
@@ -59,7 +60,7 @@ def header(current_path, portalconfig=None):
     </div>
     <div class="wrap masthead-inner">
       <a class="brand" href="/">
-        <span class="brand-text"><span class="brand-name">NetCompute <span class="brand-product">Inferentienetwerk</span></span>
+        <span class="brand-text"><span class="brand-name">NEDcompute <span class="brand-product">Inferentienetwerk</span></span>
         <span class="brand-payoff">Gedeelde rekenkracht, eigen zeggenschap</span></span>
       </a>
       <p class="read-only">{mode}</p>
@@ -79,7 +80,7 @@ def footer(current_path=None):
   <footer class="footer">
     <div class="wrap footer-inner">
       <div>
-        <p class="footer-name">NetCompute · OneGov-prototype</p>
+        <p class="footer-name">NEDcompute · OneGov-prototype</p>
         <p>Hackathonprototype. {mode} Geen officiële overheidsdienst.</p>
       </div>
       <ul>

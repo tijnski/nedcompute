@@ -94,6 +94,8 @@ main{display:block;view-transition-name:page}
 .status-grid{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:var(--s6);align-items:start}
 .page-head-inner{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:var(--s7);align-items:start}
 .lead{font:var(--step-1)/1.5 var(--serif);color:var(--ink);max-inline-size:var(--measure);margin-block-start:var(--s4);text-wrap:pretty}
+.home-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s5);margin-block-start:var(--s5)}
+.home-actions .button{text-decoration:none}
 .section{padding-block:var(--s7)}
 .band{background:var(--paper);border-block:1px solid var(--line);padding-block:var(--s7)}
 .section-head{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--s4) var(--s6);align-items:end;margin-block-end:var(--s5)}

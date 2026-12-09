@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Overzicht | NetCompute</title>
+  <title>Overzicht | NEDcompute</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -47,14 +47,15 @@
         <path d="M12 12h20v20H12zM12 12l20 20M32 12L12 32" fill="none" stroke="#9fc0e6" stroke-width="1.5"/>
         <path d="M8.5 8.5h7v7h-7zM28.5 8.5h7v7h-7zM8.5 28.5h7v7h-7zM28.5 28.5h7v7h-7z" fill="#fff"/>
       </svg>
-      <span class="brand-text"><span class="brand-name">NetCompute <span class="brand-product">Inferentienetwerk</span></span><span class="brand-payoff">Gedeelde rekenkracht, eigen zeggenschap</span></span>
+      <span class="brand-text"><span class="brand-name">NEDcompute <span class="brand-product">Inferentienetwerk</span></span><span class="brand-payoff">Gedeelde rekenkracht, eigen zeggenschap</span></span>
     </a>
-    <p class="read-only"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg>Alleen lezen</p>
+    <p class="read-only"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg>Dashboard · alleen lezen</p>
     <button class="menu-button" id="menu-button" type="button" aria-expanded="false" aria-controls="navigation"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg>Menu</button>
   </div>
   <nav class="navigation" id="navigation" aria-label="Hoofdnavigatie">
     <div class="wrap nav-inner">
       <a href="/">Overzicht</a>
+      <a href="/chat">Chatdemo</a>
       <a href="/organisaties">Organisaties</a>
       <a href="/capaciteit">Capaciteit</a>
       <a href="/routering">Routering</a>
@@ -90,7 +91,11 @@
     <header class="page-head">
       <div class="wrap">
         <h1>Gedeelde AI-capaciteit, eigen zeggenschap</h1>
-        <p class="lead">NetCompute verbindt vier eigen gateways voor toegestaan AI-werk. De ontvanger beslist over toelating. De computemarkt rekent fictieve credits af; het afzonderlijke auditprofiel controleert verbruiksadministratie zonder individuele opdrachten op het grootboek te publiceren.</p>
+        <p class="lead">NEDcompute verbindt vier eigen gateways voor toegestaan AI-werk. De ontvanger beslist over toelating. De computemarkt rekent fictieve credits af; het afzonderlijke auditprofiel controleert verbruiksadministratie zonder individuele opdrachten op het grootboek te publiceren.</p>
+        <div class="home-actions">
+          <a class="button" href="/chat">Open de chatdemo <svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+          <p class="sub">Interactieve OneGov-demo met gesimuleerde modelantwoorden.</p>
+        </div>
       </div>
     </header>
 
@@ -198,6 +203,7 @@
     <section class="wrap section" aria-labelledby="guide-title">
       <h2 id="guide-title">Verder in dit portaal</h2>
       <ul class="guide">
+        <li><a href="/chat">Chatdemo</a><span>Probeer NEDcompute met gesimuleerde modelantwoorden en controleer de werking van de demo.</span></li>
         <li><a href="/organisaties">Organisaties</a><span>Per organisatie de eigen gateway, lokale capaciteit en gemelde routes.</span></li>
         <li><a href="/capaciteit">Capaciteit</a><span>Benutting, eerlijk aandeel, tijdelijk lenen en scenariovergelijking.</span></li>
         <li><a href="/routering">Routering</a><span>Waarom een aanvraag deze route kreeg, of geweigerd werd.</span></li>
@@ -484,7 +490,7 @@
     <header class="page-head">
       <div class="wrap">
         <h1>Over dit netwerk</h1>
-        <p class="lead">NetCompute is een OneGov-hackathonprototype: eigen gateways delen toegestaan AI-werk, een computemarkt rekent fictieve credits af en een afzonderlijk auditprofiel controleert vertrouwelijke verbruiksadministratie.</p>
+        <p class="lead">NEDcompute is een OneGov-hackathonprototype: eigen gateways delen toegestaan AI-werk, een computemarkt rekent fictieve credits af en een afzonderlijk auditprofiel controleert vertrouwelijke verbruiksadministratie.</p>
       </div>
     </header>
     <div id="about">
@@ -545,7 +551,7 @@
           <h2 id="colophon-title">Verantwoording</h2>
           <div class="prose">
             <p><strong>Prototype.</strong> Dit portaal is gebouwd voor de OneGov-hackathon. Het is geen officiële dienst en geen beveiligingscertificering. Vraag, capaciteit en tarieven zijn fictief. De vier organisatielabels bij Mock-validatoren zijn uitsluitend illustratief en geen bevestiging van daadwerkelijke deelname.</p>
-            <p><strong>Vormgeving.</strong> De identiteit van NetCompute is origineel. Het portaal gebruikt geen Rijkswapen, geen logo van de Rijksoverheid en geen beschermde lettertypen, en is geen uiting in de Rijkshuisstijl.</p>
+            <p><strong>Vormgeving.</strong> De identiteit van NEDcompute is origineel. Het portaal gebruikt geen Rijkswapen, geen logo van de Rijksoverheid en geen beschermde lettertypen, en is geen uiting in de Rijkshuisstijl.</p>
             <p><strong>Toegankelijkheid.</strong> Gebouwd naar WCAG 2.2 niveau AA: toetsenbordbediening, zichtbare focus, tekstalternatieven voor elke grafiek en ondersteuning voor verminderde beweging. Getest met geautomatiseerde browsercontroles; een handmatige audit met schermlezers is nog niet uitgevoerd.</p>
             <p><strong>Contract.</strong> Snapshotcontract 0.1.0, alleen lezen. Lokale demonstratie op <code>127.0.0.1</code>.</p>
           </div>
@@ -567,7 +573,7 @@
 <footer class="footer">
   <div class="wrap footer-inner">
     <div>
-      <p class="footer-name">NetCompute · OneGov-prototype</p>
+      <p class="footer-name">NEDcompute · OneGov-prototype</p>
       <p>Hackathonprototype. Alleen lezen. Geen officiële overheidsdienst.</p>
     </div>
     <ul>

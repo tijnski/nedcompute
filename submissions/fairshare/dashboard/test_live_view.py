@@ -429,7 +429,7 @@ def contract_checks():
     assert config["profile"] == "live_demo" and {name: config["capabilities"][name] for name in LIVE_CAPABILITIES} == LIVE_CAPABILITIES
     for path, render, title in (("/demo", live_view.demo_page, "Live demo"), ("/verkenner", live_view.explorer_page, "Verkenner")):
         html = render(config).decode("utf-8")
-        assert html.startswith('<!doctype html>\n<html lang="nl">') and f"<title>{title} | NetCompute</title>" in html
+        assert html.startswith('<!doctype html>\n<html lang="nl">') and f"<title>{title} | NEDcompute</title>" in html
         assert f"<h1>{title}</h1>" in html and '<main id="main" tabindex="-1">' in html
         assert '<a class="skip" href="#main">Naar hoofdinhoud</a>' in html
         assert re.findall(r"<script[^>]*>", html) == ['<script type="module" src="/live.js">']
@@ -438,16 +438,16 @@ def contract_checks():
         assert "Live demonstratie met synthetische gegevens." in html and "synthetische fixture" not in html
         assert f'<a href="{path}" aria-current="page">{title}</a>' in html
         assert set(re.findall(r'(?:href|src)="([^"]*)"', html)) == {
-            "/favicon.svg", "/style.css", "/live.js", "#main", "/", "/organisaties", "/capaciteit", "/routering",
+            "/favicon.svg", "/style.css", "/live.js", "#main", "/", "/chat", "/organisaties", "/capaciteit", "/routering",
             "/verrekening", "/veiligheid", "/over", "/demo", "/verkenner"}  # fmt: skip
     demo = live_view.demo_page(config).decode("utf-8")
     assert [title for title in STEP_TITLES.values() if f"<h3>{title}</h3>" in demo] == list(STEP_TITLES.values())
     # The recorded report pages keep their label; without a live capability the shell is as before.
     recorded = portal_shell.header("/audit", config)
     assert '<a href="/demo">Live demo</a>' in recorded and '<a href="/verkenner">Verkenner</a>' in recorded
-    assert '<p class="read-only">Alleen lezen</p>' in recorded
+    assert '<p class="read-only">Dashboard · alleen lezen</p>' in recorded
     for shell in (portal_shell.header("/audit"), portal_shell.header("/audit", server.portal_configuration("fixture"))):
-        assert "/demo" not in shell and "/verkenner" not in shell and '<p class="read-only">Alleen lezen</p>' in shell
+        assert "/demo" not in shell and "/verkenner" not in shell and '<p class="read-only">Dashboard · alleen lezen</p>' in shell
     assert "<p>Hackathonprototype. Alleen lezen. Geen officiële overheidsdienst.</p>" in portal_shell.footer()
     print("PASS contract: 38 fact and 38 field labels equal the server allowlists, a conforming answer is served "
           "unchanged, planted keys are dropped at every level, page shells are script-free and not labelled "
@@ -701,7 +701,7 @@ def browser_checks():
             # ── /demo before any job: structure, framing, form, side information ───────────
             page.goto(base + "/demo")
             expect(page.locator("#job-organisation option")).to_have_count(4)
-            expect(page).to_have_title("Live demo | NetCompute")
+            expect(page).to_have_title("Live demo | NEDcompute")
             expect(page.locator("html")).to_have_attribute("lang", "nl")
             expect(page.get_by_role("banner")).to_have_count(1)
             expect(page.get_by_role("main")).to_have_count(1)
@@ -1156,7 +1156,7 @@ def browser_checks():
         with viewer(live=ledger) as base:
             page.goto(base + "/verkenner")
             expect(page.locator("#audit-1")).to_be_attached()
-            expect(page).to_have_title("Verkenner | NetCompute")
+            expect(page).to_have_title("Verkenner | NEDcompute")
             expect(page.get_by_role("heading", level=1)).to_have_text("Verkenner")
             expect(page.locator("main h2")).to_have_text(["Marktgrootboek", "Auditgrootboek"])
             nav = page.get_by_role("navigation", name="Hoofdnavigatie")

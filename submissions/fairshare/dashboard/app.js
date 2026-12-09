@@ -279,7 +279,7 @@ function showPage(path, {focus = false, hash = ""} = {}) {
   for (const a of navLinks) {
     if (a.getAttribute("href") === page.dataset.path) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
-  document.title = page.dataset.title + " | NetCompute";
+  document.title = page.dataset.title + " | NEDcompute";
   placeFilters(page);
   setMenu(false);
   network.layout();
