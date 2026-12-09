@@ -282,7 +282,13 @@ class Agent5Context:
         _require(
             (ledger.network_id, ledger.ledger_id) == (self.network_id, self.ledger_id), "agent5_wrong_ledger"
         )
-        entries = ledger.entries()
+        return self.bridge_from_entries(ledger, ledger.entries())
+
+    def bridge_from_entries(self, ledger, entries):
+        """Bridge a single immutable local snapshot or its prefix."""
+        _require(
+            (ledger.network_id, ledger.ledger_id) == (self.network_id, self.ledger_id), "agent5_wrong_ledger"
+        )
         legacy = ledger.checkpoint_for(entries)
         _require(
             set(legacy) == {"kind", "network_id", "ledger_id", "size", "root"}
