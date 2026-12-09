@@ -3,6 +3,7 @@
 import secrets
 import sqlite3
 import time
+from contextlib import closing
 
 import pytest
 from confidential_audit_support import ORG, deployment, history
@@ -57,12 +58,17 @@ def test_replicated_full_output_expires_without_losing_chain_history(tmp_path):
         assert MESSAGES[-1]["content"].encode() not in blob
         assert len(blob) == config["size"]
 
-        until = published["expires_ms"] + 2_500
-        while clock_ms() < until:
+        def pruned(node):
             # Read-only SQLite observes idle worker pruning without requesting it over RPC.
-            with sqlite3.connect(tmp_path / f"{next(iter(d.network.nodes))}.db") as db:
-                if db.execute("SELECT COUNT(*) FROM sidecars").fetchone()[0] == 0:
-                    break
+            with closing(sqlite3.connect(tmp_path / f"{node}.db")) as db:
+                rows = db.execute("SELECT COUNT(*) FROM sidecars").fetchone()[0]
+                pending = db.execute("SELECT pending FROM sidecar_checkpoint WHERE id=1").fetchone()[0]
+            return rows == 0 and not pending
+
+        # Each validator prunes on its own idle pass, up to half a second apart. Wait for all
+        # four within the same bound, not for the first one only.
+        until = published["expires_ms"] + 2_500
+        while clock_ms() < until and not all(pruned(node) for node in d.network.nodes):
             time.sleep(0.1)
         with pytest.raises(Unavailable):
             publisher.recover(published["epoch"])
