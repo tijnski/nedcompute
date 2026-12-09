@@ -4,26 +4,24 @@
 
 ## Current combined qualification
 
-The integrator's complete local qualification of source **`33d2d891cf0ae5994b37c1b480a5bfe36418e090`** passed with exit status 0 in **335.4 seconds**. Published integration candidate **`56fb96109e3cf1d308ece825c5015a1b75926cba`** differs only in documentation; its `tooling`, `submissions`, `data`, `gateways` and `.github` trees are identical. These results identify the executed source and do not claim a new Linux run. [Combined evidence record](../../evidence/integration/20261209-combined/README.md)
+The complete local qualification of the portal/backend alignment source **`711e3fe37bb38b4d4c399a20e139e2e652d7b1fe`** passed with exit status 0 in **333.7 seconds**. The resulting evidence and status commit adds documentation and evidence only; the `tooling`, `submissions`, `data`, `gateways` and `.github` trees remain those recorded in the manifest. [Current portal evidence](../../evidence/integration/20261209-portal/README.md)
 
 | Local stage | Recorded result |
 |---|---|
-| Python suite | 460 passed, no failures or skips |
+| Python suite | 475 passed, no failures or skips |
 | Separate trust suite | 22 passed |
 | Scenario replay | All 18 scenario/mode reports reproduced byte for byte |
-| Go audit module | Soundness tests, static checks and prover checks passed |
-| Dependency and secret scans | Dependency audit clean; Gitleaks found no leaks in 86 commits |
-| Browser and runtime | Chromium portal checks and mock-runtime checks passed |
+| Backend and UI alignment | Capability discovery, actual market response, profile navigation, fixed report timestamps and source failure/recovery passed |
+| Browser and accessibility | Gateway and audit pages, keyboard/focus, responsive layouts and automated axe checks passed |
+| Actual runtime/browser | Displayed security status and request counts match the secure mock gateway snapshot |
 | Audit replay | 7 certified blocks and 3 proofs independently verified |
+| Static, Go, dependency and history checks | Passed; no known dependency vulnerabilities or secret leaks found |
 
-The local environment uses Python 3.15.2 and OpenSSL 3.5.10; the audit module selects Go 1.26.8. The Google Cloud workflow pins Python 3.15.3 and now installs the Go toolchain and hybrid-capable OpenSSL prerequisites.
+The portal now links the configured market and audit modules, separates active borrowing from completed work, distinguishes chosen routes from completed requests, and treats live configuration separately from a completed provider response. Recorded reports preserve their own timestamps. [Discovery contract](../../submissions/fairshare/contracts/portal.md)
 
-| CI check | Latest observed state |
-|---|---|
-| [Google Cloud run 48334139474](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48334139474), job 148410363846 | Queued; no current-candidate Linux pass observed |
-| [Hosted validate run 48334152389](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48334152389) | Did not start because of the account payment/spending limit |
+The local environment uses Python 3.15.2, OpenSSL 3.5.10 1 Dec 2026 and go1.26.8. Current-head Google Cloud and hosted validation states are tracked on [PR #1](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1). This macOS record does not establish a current Linux pass. Earlier remote runs were constrained by runner capacity and hosted account payment/spending restrictions; no infrastructure limit or unrelated job was changed by this patch.
 
-The autoscaler's global one-runner cap was occupied by [HELDprotocol run 48310963545](https://github.com/tijnski/HELDprotocol/actions/runs/48310963545), Mythril job 148327701022, with another older HELD job queued. The observed OneGov delay is a runner queue condition; it is not a recorded failure of the combined Linux tests. Earlier CI passes remain evidence for their own revisions.
+The earlier [combined run](../../evidence/integration/20261209-combined/README.md) remains historical evidence for `33d2d891` and its documented code-equivalent revisions.
 
 ## Integrated profiles and remaining boundaries
 

@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.0",
+  "source_revision": "711e3fe37bb38b4d4c399a20e139e2e652d7b1fe",
+  "qualification": {
+    "command": "bash tooling/scripts/qualify.sh",
+    "started_utc": "2026-12-09T16:27:08.918403+00:00",
+    "ended_utc": "2026-12-09T16:32:42.634572+00:00",
+    "exit_code": 0,
+    "duration_seconds": 333.7,
+    "environment": {
+      "os": "Darwin",
+      "architecture": "arm64",
+      "python": "3.15.2",
+      "python_openssl": "OpenSSL 3.5.10 1 Dec 2026",
+      "playwright": "1.65.3",
+      "openssl_cli": "OpenSSL 3.6.4 25 Aug 2026 (Library: OpenSSL 3.6.4 25 Aug 2026)",
+      "go": "go1.26.8",
+      "chromium": "159.0.8154.6"
+    },
+    "python_tests": {
+      "passed": 475,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "trust_tests": {
+      "passed": 22
+    },
+    "scenario_mode_reports": 18,
+    "byte_identical_replay": true,
+    "audit_verification": {
+      "certified_blocks": 7,
+      "proofs": 3
+    },
+    "browser_checks": "passed",
+    "static_checks": "passed",
+    "go_modules": "verified",
+    "dependency_advisory_scan": "no known vulnerabilities found at run time",
+    "git_history_secret_scan": "no leaks found in 102 scanned commits"
+  },
+  "code_tree_ids": {
+    "tooling": "d8cb9e176109eb8464b4f1ab3a01acbd81ad899e",
+    "submissions": "5341d4ee072332c8dce85f74b8d1cf2c5ceb3fdc",
+    "data": "248fa82ed2b07f1043b6afde06e7c5be469d5fd3",
+    "gateways": "16e1d3829b8f44548a4e5f7aaaf3dc5570393a3f",
+    ".github": "ad01fff2adffaf8022fc91e2ba7086d13f034816"
+  },
+  "scope": {
+    "inference": "mock",
+    "organisations": "synthetic",
+    "screenshots": "controlled synthetic contract inputs",
+    "retention_clock": "injected",
+    "provider_key_removed": true,
+    "production_qualification": false,
+    "linux_qualification": "not established by this local record"
+  },
+  "artifacts": {
+    "README.md": "57182c69d02707dff7192b71c0807cdcd2ff1c4916b4a5e4c67d015e6796c8f9",
+    "qualification.log": "72a64c1be32ddbb507869c302497dc58e2f4f72ac9b8ca3c24bb4e17d69dbc3b",
+    "scenario-comparison.json": "5e695faae4851270adc37b04229b744f62dc8e61f7b1ec85f39f6c5db23e64b6",
+    "screenshots/controlled-synthetic-audit-desktop.png": "28ad0418f0681bd05c2e407f8bd7686e88f56e9634f5d2f78a33d43bc8344287",
+    "screenshots/controlled-synthetic-audit-mobile.png": "5fecdb84fa162c28a069b0f93943afb372d1b62ede65d9911073d4b8ac3656b3",
+    "screenshots/controlled-synthetic-markt-desktop.png": "711f25e7dff39b4807f4790340569e440e294180646c0f0935293f187064064c",
+    "screenshots/controlled-synthetic-markt-mobile.png": "86bc0926abed345071e1e1c08d6ca0a6a18f9df77cc820e46eb76aa44248a63a",
+    "screenshots/controlled-synthetic-profiles-desktop.png": "9ee1357c95edccb8e1c3c4401dc9f598fc4f26459657879892ddb2b7bed654e3",
+    "screenshots/controlled-synthetic-profiles-mobile.png": "b145228d33a4902dc408f226f94f2f98ea42489313194534c50e0c3024f797d4"
+  },
+  "audit_genesis_hash": "60350348df4cbc4800ad7064c127cdb8ffb2379a4acc87b8d0a58a0144a6832e",
+  "retained_run_artifacts": {
+    "confidential-audit.json": {
+      "sha256": "cc39cf56ea097afa019ea4939ade0e0b19585982245042ae62344d8a66a1c440",
+      "bytes": 66734,
+      "committed": false,
+      "reason": "Public verification export retained with raw run artifacts; reproducible with documented demo and verify commands."
+    }
+  }
+}

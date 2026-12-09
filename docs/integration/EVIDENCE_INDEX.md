@@ -4,9 +4,11 @@
 
 ## Current combined result
 
-The [combined qualification record](../../evidence/integration/20261209-combined/README.md) records the integrator's local run of **`33d2d891cf0ae5994b37c1b480a5bfe36418e090`**: exit 0 in 335.4 seconds; 460 Python tests with no failures or skips; 22 separate trust tests; 18 byte-identical scenario/mode replays; Go soundness, static and prover checks; clean dependency and Gitleaks scans over 86 commits; Chromium UI/mock-runtime checks; and independent replay of 7 audit blocks with 3 proofs. The environment used Python 3.15.2, OpenSSL 3.5.10 and the module-selected Go 1.26.8 toolchain.
+The [portal/backend qualification record](../../evidence/integration/20261209-portal/README.md) records the integrator's complete local run on **`711e3fe37bb38b4d4c399a20e139e2e652d7b1fe`**: exit 0 in 333.7 seconds; 475 Python tests without failures, errors or skips; 22 separate trust tests; 18 byte-identical scenario/mode replays; Go checks; clean dependency and history scans; all browser and actual mock-runtime checks; and independent replay of 7 audit blocks with 3 proofs. It includes the source-tree identifiers, complete sanitised log and six controlled synthetic desktop/mobile views.
 
-Candidate **`56fb96109e3cf1d308ece825c5015a1b75926cba`** changes only documentation relative to that executed source. Its `tooling`, `submissions`, `data`, `gateways` and `.github` trees are identical. This equivalence does not turn a queued CI job into a pass: [Google Cloud run 48334139474](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48334139474) was queued at the latest observation, while [hosted validate 48334152389](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48334152389) never started because of account payment/spending restrictions. See [status](STATUS.md) for the observed runner-capacity condition. Historical evidence below remains tied to its recorded revisions.
+The frontend consumes advertised market/audit capabilities and their independent recorded summaries, preserves correct unit and lifecycle meanings, and clears unavailable module values. [Portal contract](../../submissions/fairshare/contracts/portal.md) · [Capability tests](../../tooling/tests/test_portal_capabilities.py) · [Browser data-to-screen tests](../../submissions/fairshare/dashboard/test_dashboard.py)
+
+The [earlier combined result](../../evidence/integration/20261209-combined/README.md) remains tied to `33d2d891` and its recorded code-equivalent candidates. Current-head CI is reported on [PR #1](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1); local qualification does not imply a Linux pass. Historical evidence below retains its original source identity.
 
 ## Claim-to-source map
 

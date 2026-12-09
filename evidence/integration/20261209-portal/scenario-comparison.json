@@ -1,0 +1,204 @@
+{
+  "commit_sha": "711e3fe37bb38b4d4c399a20e139e2e652d7b1fe",
+  "results": [
+    {
+      "mode": "naive",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 1.0,
+      "placed_norm_share": 1.0,
+      "report": "werkdag/naive/report.json",
+      "scenario": "werkdag",
+      "status": "evaluated"
+    },
+    {
+      "mode": "coordinated",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 1.0,
+      "placed_norm_share": 1.0,
+      "report": "werkdag/coordinated/report.json",
+      "scenario": "werkdag",
+      "status": "evaluated"
+    },
+    {
+      "mode": "fair-share",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 1.0,
+      "placed_norm_share": 1.0,
+      "report": "werkdag/fair-share/report.json",
+      "scenario": "werkdag",
+      "status": "evaluated"
+    },
+    {
+      "mode": "naive",
+      "offered_chunks": 7936,
+      "offered_ref_work": 1628977.64199998,
+      "offered_requests": 26283682,
+      "on_time_share": 0.5328142083487327,
+      "placed_norm_share": 0.5328,
+      "report": "drukke-dag/naive/report.json",
+      "scenario": "drukke-dag",
+      "status": "evaluated"
+    },
+    {
+      "mode": "coordinated",
+      "offered_chunks": 7936,
+      "offered_ref_work": 1628977.64199998,
+      "offered_requests": 26283682,
+      "on_time_share": 0.5171011003845404,
+      "placed_norm_share": 0.5171,
+      "report": "drukke-dag/coordinated/report.json",
+      "scenario": "drukke-dag",
+      "status": "evaluated"
+    },
+    {
+      "mode": "fair-share",
+      "offered_chunks": 7936,
+      "offered_ref_work": 1628977.64199998,
+      "offered_requests": 26283682,
+      "on_time_share": 0.4997713072847777,
+      "placed_norm_share": 0.4998,
+      "report": "drukke-dag/fair-share/report.json",
+      "scenario": "drukke-dag",
+      "status": "evaluated"
+    },
+    {
+      "mode": "naive",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 0.9918850658355309,
+      "placed_norm_share": 0.9919,
+      "report": "storing-ministerie/naive/report.json",
+      "scenario": "storing-ministerie",
+      "status": "evaluated"
+    },
+    {
+      "mode": "coordinated",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 0.9898689017380222,
+      "placed_norm_share": 0.9899,
+      "report": "storing-ministerie/coordinated/report.json",
+      "scenario": "storing-ministerie",
+      "status": "evaluated"
+    },
+    {
+      "mode": "fair-share",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 0.9709519686144187,
+      "placed_norm_share": 0.971,
+      "report": "storing-ministerie/fair-share/report.json",
+      "scenario": "storing-ministerie",
+      "status": "evaluated"
+    },
+    {
+      "mode": "naive",
+      "offered_chunks": 7912,
+      "offered_ref_work": 1623457.6419999811,
+      "offered_requests": 26282082,
+      "on_time_share": 0.5971339820888376,
+      "placed_norm_share": 0.5971,
+      "report": "piek-uitvoering/naive/report.json",
+      "scenario": "piek-uitvoering",
+      "status": "evaluated"
+    },
+    {
+      "mode": "coordinated",
+      "offered_chunks": 7912,
+      "offered_ref_work": 1623457.6419999811,
+      "offered_requests": 26282082,
+      "on_time_share": 0.5158478161144492,
+      "placed_norm_share": 0.5158,
+      "report": "piek-uitvoering/coordinated/report.json",
+      "scenario": "piek-uitvoering",
+      "status": "evaluated"
+    },
+    {
+      "mode": "fair-share",
+      "offered_chunks": 7912,
+      "offered_ref_work": 1623457.6419999811,
+      "offered_requests": 26282082,
+      "on_time_share": 0.4984746030595941,
+      "placed_norm_share": 0.4985,
+      "report": "piek-uitvoering/fair-share/report.json",
+      "scenario": "piek-uitvoering",
+      "status": "evaluated"
+    },
+    {
+      "mode": "naive",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 1.0,
+      "placed_norm_share": 1.0,
+      "report": "netcongestie/naive/report.json",
+      "scenario": "netcongestie",
+      "status": "evaluated"
+    },
+    {
+      "mode": "coordinated",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 0.990484379757346,
+      "placed_norm_share": 0.9905,
+      "report": "netcongestie/coordinated/report.json",
+      "scenario": "netcongestie",
+      "status": "evaluated"
+    },
+    {
+      "mode": "fair-share",
+      "offered_chunks": 5868,
+      "offered_ref_work": 1011731.3380000072,
+      "offered_requests": 19610031,
+      "on_time_share": 0.946155244703905,
+      "placed_norm_share": 0.9462,
+      "report": "netcongestie/fair-share/report.json",
+      "scenario": "netcongestie",
+      "status": "evaluated"
+    },
+    {
+      "mode": "naive",
+      "offered_chunks": 5892,
+      "offered_ref_work": 1017251.3380000074,
+      "offered_requests": 19611631,
+      "on_time_share": 1.0,
+      "placed_norm_share": 1.0,
+      "report": "handhaving/naive/report.json",
+      "scenario": "handhaving",
+      "status": "evaluated"
+    },
+    {
+      "mode": "coordinated",
+      "offered_chunks": 5892,
+      "offered_ref_work": 1017251.3380000074,
+      "offered_requests": 19611631,
+      "on_time_share": 1.0,
+      "placed_norm_share": 1.0,
+      "report": "handhaving/coordinated/report.json",
+      "scenario": "handhaving",
+      "status": "evaluated"
+    },
+    {
+      "mode": "fair-share",
+      "offered_chunks": 5892,
+      "offered_ref_work": 1017251.3380000074,
+      "offered_requests": 19611631,
+      "on_time_share": 1.0,
+      "placed_norm_share": 1.0,
+      "report": "handhaving/fair-share/report.json",
+      "scenario": "handhaving",
+      "status": "evaluated"
+    }
+  ],
+  "schema_version": "0.1.0"
+}
