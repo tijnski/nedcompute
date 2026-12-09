@@ -100,9 +100,9 @@ An interval without any remaining record gets no replica, except on a fixed cade
 | A revocation that fails is finished before any replica is read or placed | `test_a_revocation_that_fails_is_finished_before_any_replica_is_read_or_placed` |
 | A validator that missed the blob gets the committed bytes from a peer, and only those; malformed requests do not stop a validator | `test_a_validator_that_missed_the_blob_gets_it_from_its_peers` |
 | A round that failed after two votes is completed with the same bytes; proving and other organisations continue | `test_a_failed_round_is_completed_with_the_same_bytes_and_never_blocks_proving` |
-| A lost acknowledgement and a restart neither destroy nor repeat a replica | `test_a_lost_acknowledgement_and_a_restart_do_not_destroy_or_repeat_a_replica` |
+| A lost acknowledgement, a crash after certification and validators that cannot be asked neither destroy nor repeat a replica; no sealed copy stays in the vault | `test_a_lost_acknowledgement_a_crash_and_silent_validators_do_not_destroy_or_repeat_a_replica` |
 | A chain retention shorter than the records': the key goes with the replica row; the interval is not taken up again | `test_chain_retention_shorter_than_the_records_destroys_the_key_with_the_replica_row` |
 | On a cadence every interval has a replica, empty or not | `test_on_a_fixed_cadence_every_interval_gets_a_replica_whether_or_not_it_held_work` |
 | Quota per stream | `test_a_quota_bounds_what_one_stream_can_make_the_validators_store` |
-| A bundle that does not fit, an unreadable record and a replica nobody takes are reported, bounded, and do not hold up the next interval | `test_an_interval_that_cannot_be_replicated_is_reported_and_does_not_hold_up_the_next` |
+| A bundle that does not fit, an unreadable record and a replica nobody takes are reported, bounded, and do not hold up the next interval; a store that fails once is asked again | `test_an_interval_that_cannot_be_replicated_is_reported_and_does_not_hold_up_the_next` |
 | Format: label, binding, padding, tampering | `test_replica_format_is_labelled_bound_padded_and_fails_closed` |
