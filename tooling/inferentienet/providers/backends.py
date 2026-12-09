@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import time
 import urllib.error
 import urllib.request
@@ -118,6 +119,7 @@ class GreenPTBackend:
         if not all(v.is_finite() and v > 0 for v in (self.input_rate, self.output_rate)):
             raise ValueError("positive EUR tariff ceilings required")
         self._transport = transport
+        self.live_journal = None
         try:
             status, body = transport(EU_BASE + "/models", key, None, timeout_s)
             ids = {x["id"] for x in body["data"]} if status == 200 else set()
@@ -157,6 +159,33 @@ class GreenPTBackend:
         return (Decimal(a) * self.input_rate + Decimal(b) * self.output_rate) / Decimal(1_000_000)
 
     def generate(self, request: BackendRequest, timeout_s: float) -> BackendResult:
+        if self.live_journal is None:
+            return self._generate(request, timeout_s)
+        journal, org, allocation = self.live_journal
+        try:
+            reserved = self.reserve_cost(request)
+        except ValueError:
+            return self._generate(request, timeout_s)
+        try:
+            if request.origin_org != org:
+                raise ValueError("GreenPT allocation belongs to another organization")
+            journal.start(org, allocation, request, reserved)
+        except (ValueError, sqlite3.Error):
+            return BackendResult(
+                request.request_id, request.attempt_id, request.provider_id, self.model_id,
+                "live", "failed", "provider_unavailable",
+            )
+        result = self._generate(request, timeout_s)
+        charge = None
+        if result.state == "completed" and result.usage_source == "provider_reported":
+            amount = self.reconcile_cost(request, result)
+            charge = str(amount) if amount is not None and 0 <= amount <= reserved else None
+        elif result.http_status in (400, 401, 402, 403, 404, 422):
+            charge = "0"
+        journal.record(org, allocation, request, result, charge)
+        return result
+
+    def _generate(self, request: BackendRequest, timeout_s: float) -> BackendResult:
         start = time.monotonic()
         status = None
 

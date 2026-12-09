@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import secrets
 import sqlite3
 import time
@@ -29,10 +30,11 @@ class SecureGateway(StrictGateway):
     legacy_peer_status = False
     return_cached_attempt = False
 
-    def __init__(self, *args, registry, signer, fingerprint, tls_context, **kwargs):
+    def __init__(self, *args, registry, signer, fingerprint, tls_context, workload_grants, **kwargs):
         self.registry, self.signer = registry, signer
         self.key_id, self.fingerprint = signer.public_key.key_id, fingerprint
         self.tls_context = tls_context
+        self.workload_grants = workload_grants
         super().__init__(*args, **kwargs)
         self.registry.current(self.gw.org, fingerprint, self.key_id)
 
@@ -90,7 +92,15 @@ class SecureGateway(StrictGateway):
             )
         return status, data, {}
 
-    def binding(self, origin, executor, job, attempt, site, model, execution_mode, request_digest):
+    @staticmethod
+    def workload(headers):
+        return {
+            "classification": headers["X-Data-Class"],
+            "tier": headers["X-Tier"],
+            "task": headers["X-Task"],
+        }
+
+    def binding(self, origin, executor, job, attempt, site, model, execution_mode, request_digest, workload):
         return {
             "origin": origin,
             "executor": executor,
@@ -101,6 +111,7 @@ class SecureGateway(StrictGateway):
             "model": model,
             "execution_mode": execution_mode,
             "request_digest": request_digest,
+            "workload": workload,
         }
 
     def peer_chat(self, org, url, body, headers):
@@ -115,6 +126,7 @@ class SecureGateway(StrictGateway):
             body["model"],
             "mock",
             digest(data, salt),
+            self.workload(headers),
         )
         attempt = binding["attempt"]
         status, response, fingerprint = self.exchange(
@@ -140,6 +152,22 @@ class SecureGateway(StrictGateway):
             result = response
         return status, result, {}
 
+    def authenticate_client(self, headers):
+        value = headers.get("Authorization", "")
+        if not value.startswith("Bearer ") or len(value) > 1024:
+            return None
+        classification = headers.get("X-Data-Class")
+        claim = digest(value.removeprefix("Bearer "))
+        for role in ("critical", "client"):
+            expected = self.workload_grants[role].get(classification)
+            if expected and hmac.compare_digest(claim, expected):
+                return role == "critical"
+        return None
+
+    def peer_critical_allowed(self, origin):
+        # The mTLS-authenticated origin issues and checks critical grants for its own workloads.
+        return origin in self.registry.orgs
+
     def chat(self, body, headers):
         try:
             self.registry.current(self.gw.org, self.fingerprint, self.key_id)
@@ -148,9 +176,10 @@ class SecureGateway(StrictGateway):
         return super().chat(body, headers)
 
     def dispatch(self, parsed, body, headers):
-        _, _, _, _, _, _, _, job, attempt = parsed
+        classification, tier, task, _, _, _, _, job, attempt = parsed
         try:
-            self.registry.start_outgoing(self.gw.org, job, attempt, self.key_id)
+            self.registry.start_outgoing(self.gw.org, job, attempt, self.key_id,
+                                         workload=(classification, tier, task))
         except Rejected as exc:
             if str(exc) == "duplicate_job_or_attempt":
                 return error(409, "duplicate_attempt")
@@ -167,7 +196,7 @@ class SecureGateway(StrictGateway):
     def receive(self, parsed, origin, provider_id, model_id, rt, backend, work, eligible):
         if origin != self.gw.org:
             return super().receive(parsed, origin, provider_id, model_id, rt, backend, work, eligible)
-        _, _, _, _, _, _, _, job, attempt = parsed
+        classification, tier, task, _, _, _, _, job, attempt = parsed
         binding = self.binding(
             origin,
             origin,
@@ -177,6 +206,7 @@ class SecureGateway(StrictGateway):
             model_id,
             backend.execution_mode,
             digest(parsed, secrets.token_hex(32)),
+            {"classification": classification, "tier": tier, "task": task},
         )
         with self.registry._transaction() as db:
             self.registry._active(db, origin, key_id=self.key_id)
@@ -193,8 +223,8 @@ class SecureGateway(StrictGateway):
         )
         if status == 200:
             self.accept_completed(binding, self.seal_result(binding, response), self.fingerprint)
-        elif response["state"] == "rejected":
-            self.registry.finish_execution(binding, "rejected")
+        elif response["state"] in {"rejected", "failed", "cancelled"}:
+            self.registry.finish_execution(binding, response["state"])
         return status, response, headers
 
     def seal_result(self, binding, response):
@@ -267,6 +297,7 @@ class SecureGateway(StrictGateway):
             body["model"],
             "mock",
             digest(data, salt),
+            self.workload(headers),
         )
         with self.registry._transaction() as db:
             self.registry._active(db, org, key_id=self.key_id)
@@ -284,8 +315,8 @@ class SecureGateway(StrictGateway):
         status, response, _ = self.receive_federated(body, headers, origin, binding["site"])
         if status == 200:
             response = self.seal_result(binding, response)
-        elif response["state"] == "rejected":
-            self.registry.finish_execution(binding, "rejected")
+        elif response["state"] in {"rejected", "failed", "cancelled"}:
+            self.registry.finish_execution(binding, response["state"])
         return status, response
 
     def snapshot(self):

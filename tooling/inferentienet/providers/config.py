@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 
 from .backends import GreenPTBackend
+from .journal import LiveJournal
 
 ORGS = ("ministerie", "uitvoering", "provincie", "gemeenten")
 
@@ -25,17 +26,36 @@ def load_config(path):
     return cfg, budgets
 
 
-def claim_allocation(state_dir, allocation_id, org):
-    # Deliberately never remove the marker, even on clean shutdown. An operator must
-    # reconcile old liabilities before allocating a new, truly remaining budget.
+def require_commercial_assurance(cfg, classification):
+    properties = cfg.get("verified_commercial_properties", [])
+    reference = cfg.get("commercial_assurance_reference", "")
+    if (
+        "commercieel" not in classification.allowed_relations
+        or type(properties) is not list
+        or any(type(value) is not str for value in properties)
+        or not set(classification.commercial_requires).issubset(properties)
+        or type(reference) is not str
+        or not re.fullmatch(r"[A-Za-z0-9._:/-]{1,128}", reference)
+    ):
+        raise ValueError("verified GreenPT commercial assurances required by data/policy.yaml")
+
+
+def allocation_directory(state_dir, allocation_id, org):
     if not state_dir or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", allocation_id or "") or org not in ORGS:
         raise ValueError("live allocation ID and durable state directory required")
     directory = Path(state_dir).expanduser()
     if not directory.is_absolute():
         raise ValueError("absolute allocation directory required")
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if directory.stat().st_mode & 0o077:
+    if directory.is_symlink() or directory.stat().st_mode & 0o077:
         raise ValueError("allocation directory must be private (0700)")
+    return directory
+
+
+def claim_allocation(state_dir, allocation_id, org):
+    # Deliberately never remove the marker, even on clean shutdown. An operator must
+    # reconcile old liabilities before allocating a new, truly remaining budget.
+    directory = allocation_directory(state_dir, allocation_id, org)
     marker = directory / f"{allocation_id}-{org}.spent-allocation"
     try:
         fd = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -63,5 +83,9 @@ def live_backend(cfg, budget, org, environ=os.environ):
         output_eur_per_million=cfg["output_eur_per_million"],
         tariff_version=cfg["version"],
     )
-    claim_allocation(environ.get("ONEGOV_BUDGET_STATE_DIR"), environ.get("ONEGOV_ALLOCATION_ID"), org)
+    state_dir, allocation = environ.get("ONEGOV_BUDGET_STATE_DIR"), environ.get("ONEGOV_ALLOCATION_ID")
+    directory = allocation_directory(state_dir, allocation, org)
+    journal = LiveJournal(directory)
+    journal.activate(org, allocation, lambda: claim_allocation(directory, allocation, org))
+    backend.live_journal = journal, org, allocation
     return backend

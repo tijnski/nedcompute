@@ -56,6 +56,9 @@ class OrganizationIdentityRegistry(HybridRegistry):
             db.execute("""CREATE TABLE IF NOT EXISTS runtime_outgoing (
                 origin TEXT, job TEXT NOT NULL, attempt TEXT, state TEXT NOT NULL,
                 PRIMARY KEY (origin, attempt))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS runtime_workload_authorizations (
+                origin TEXT NOT NULL, attempt TEXT NOT NULL, classification TEXT NOT NULL,
+                tier TEXT NOT NULL, task TEXT NOT NULL, PRIMARY KEY (origin, attempt))""")
             db.execute("""CREATE UNIQUE INDEX IF NOT EXISTS runtime_outgoing_job
                 ON runtime_outgoing(origin, job) WHERE state != 'rejected'""")
             db.execute("""CREATE TABLE IF NOT EXISTS runtime_executions (
@@ -63,6 +66,9 @@ class OrganizationIdentityRegistry(HybridRegistry):
                 binding TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (origin, attempt))""")
             db.execute("""CREATE UNIQUE INDEX IF NOT EXISTS runtime_execution_job
                 ON runtime_executions(origin, job) WHERE state != 'rejected'""")
+            db.execute("""CREATE TABLE IF NOT EXISTS runtime_reconciliations (
+                origin TEXT NOT NULL, attempt TEXT NOT NULL, executor TEXT NOT NULL,
+                reference TEXT NOT NULL, recorded_at INTEGER NOT NULL, PRIMARY KEY (origin, attempt))""")
             db.execute("""CREATE TABLE IF NOT EXISTS runtime_checkpoints (
                 tree_size INTEGER PRIMARY KEY, bundle BLOB NOT NULL)""")
             db.execute("""CREATE TABLE IF NOT EXISTS runtime_receipts (
@@ -167,11 +173,14 @@ class OrganizationIdentityRegistry(HybridRegistry):
             validate_payload=validate,
         )
 
-    def start_outgoing(self, org, job, attempt, key_id):
+    def start_outgoing(self, org, job, attempt, key_id, *, workload=None):
         with self._transaction() as db:
             self._active(db, org, key_id=key_id)
             try:
                 db.execute("INSERT INTO runtime_outgoing VALUES (?,?,?,'unknown')", (org, job, attempt))
+                if workload is not None:
+                    db.execute("INSERT INTO runtime_workload_authorizations VALUES (?,?,?,?,?)",
+                               (org, attempt, *workload))
             except sqlite3.IntegrityError:
                 raise Rejected("duplicate_job_or_attempt") from None
 
@@ -183,10 +192,23 @@ class OrganizationIdentityRegistry(HybridRegistry):
                 (org, attempt),
             )
 
+    @staticmethod
+    def require_workload_authorization(db, binding):
+        workload = binding["workload"]
+        row = db.execute(
+            "SELECT classification, tier, task FROM runtime_workload_authorizations "
+            "WHERE origin=? AND attempt=?",
+            (binding["origin"], binding["attempt"]),
+        ).fetchone()
+        require(row == (workload["classification"], workload["tier"], workload["task"]),
+                "workload_authorization_mismatch")
+
     def reserve_execution(self, db, binding):
         origin, executor = binding["origin"], binding["executor"]
         self._active(db, origin)
         self._active(db, executor)
+        if "workload" in binding:
+            self.require_workload_authorization(db, binding)
         try:
             db.execute(
                 "INSERT INTO runtime_executions VALUES (?,?,?,?,?,'unknown')",
@@ -196,7 +218,7 @@ class OrganizationIdentityRegistry(HybridRegistry):
             raise Rejected("duplicate_job_or_attempt") from None
 
     def finish_execution(self, binding, state):
-        require(state in ("rejected", "completed"), "invalid_execution_transition")
+        require(state in ("rejected", "completed", "failed", "cancelled"), "invalid_execution_transition")
         with self._transaction() as db:
             changed = db.execute(
                 """UPDATE runtime_executions SET state=? WHERE origin=? AND attempt=? AND binding=?
@@ -204,6 +226,29 @@ class OrganizationIdentityRegistry(HybridRegistry):
                 (state, binding["origin"], binding["attempt"], digest(binding)),
             ).rowcount
             require(changed == 1, "execution_transition_conflict")
+
+    def unresolved_executions(self, executor):
+        with self._transaction() as db:
+            return [
+                {"origin": origin, "job": job, "attempt": attempt}
+                for origin, job, attempt in db.execute(
+                    "SELECT origin, job, attempt FROM runtime_executions "
+                    "WHERE executor=? AND state='unknown'",
+                    (executor,),
+                )
+            ]
+
+    def reconcile_execution(self, executor, origin, attempt, reference):
+        """Close a checked execution hold, retaining the non-replayable job and attempt."""
+        with self._transaction() as db:
+            changed = db.execute(
+                """UPDATE runtime_executions SET state='reconciled'
+                WHERE executor=? AND origin=? AND attempt=? AND state='unknown'""",
+                (executor, origin, attempt),
+            ).rowcount
+            require(changed == 1, "execution_transition_conflict")
+            db.execute("INSERT INTO runtime_reconciliations VALUES (?,?,?,?,?)",
+                       (origin, attempt, executor, reference, int(time.time())))
 
     def accept_receipt(self, wire, payload, fingerprint, recipient_key):
         origin, executor = payload["origin"], payload["executor"]

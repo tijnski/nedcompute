@@ -41,7 +41,7 @@ from inferentienet.secure_runtime.cluster import ClusterState
 from inferentienet.secure_runtime.demo import local_request
 
 state = ClusterState(os.environ["ONEGOV_SECURE_STATE"])
-code, result, _ = local_request(os.environ["ONEGOV_LOCAL_URL"], state.clients["client"]["gemeenten"], "vertrouwelijk")
+code, result, _ = local_request(os.environ["ONEGOV_LOCAL_URL"], state.workload_token("gemeenten", "vertrouwelijk"), "vertrouwelijk")
 print(code, result["state"], result.get("routing", {}).get("outcome"))
 PY
 
@@ -61,3 +61,11 @@ Open the dashboard at localhost port 8033. The existing snapshot carries the pro
 - Mock is the default. The existing live provider remains an explicit local route with its fixed per-organization allocations, one-use allocation markers and public-only synthetic profile. Live use requires provider authorization, credentials and a separate budget. The secure demonstration and tests make zero paid calls.
 
 See [architecture and threat model](THREAT_MODEL.md), [qualification evidence](../../../evidence/secure_runtime/manifest.json), and [integration worklog](../../../worklogs/agent-9.md).
+
+## Isolated workers and recovery
+
+Provision with the operator profile. Keep the CA signing key, raw client tokens and audit private keys in the operator view. Each worker needs only its organisation's owner-only credential directory, the public CA, the network identifier and the trusted runtime database and locks. Give each undisclosed credential directory its own filesystem boundary. Point `serve --organization ORG --credentials-dir DIRECTORY --peer-port PORT` at that organisation's directory and append `--peer ORG=https://127.0.0.1:PORT` for each other member. The worker starts one local ingress and one mTLS listener. The shared registry must be trusted, and the worker profile still binds to loopback. Provisioned demo directories from older releases keep their historical proofs but need the current per-organisation credentials layout before starting a current worker. Upgrade peers together.
+
+Issue each application a grant for one of the classes in `data/policy.yaml`, with a separate critical grant when approved. A missing or mismatched claim fails before routing. The receiving gateway checks the signed classification, tier and task against the stored origin authorization and applies the same destination policy. New signed execution receipts retain those fields, policy version and executor. Historical receipts remain verifiable under their original shape.
+
+Recovered execution holds block worker startup. Review them with `--state DIR execution-pending EXECUTOR`. After stopping workers and checking the recorded disposition, use `--state DIR execution-reconcile EXECUTOR ORIGIN ATTEMPT EVIDENCE_REFERENCE`. This clears the hold and preserves the job fence. The reconciliation record makes no execution or payment claim. Recovery of a GreenPT liability also requires the separate live-budget journal procedure.

@@ -2,6 +2,7 @@
 
 import json
 import os
+import socket
 import sqlite3
 import ssl
 import subprocess
@@ -190,6 +191,11 @@ def test_policy_binding_body_tamper_confidentiality_and_peer_replay(running):
         body["model"],
         "mock",
         digest(data, data["salt"]),
+        sender.workload(headers),
+    )
+    state.registry.start_outgoing(
+        ORIGIN, binding["job"], binding["attempt"], sender.key_id,
+        workload=("bijzonder", "interactief", "chat"),
     )
     stale_policy = sender.signed(
         "inference_request", TARGET, binding["attempt"], {**binding, "policy": "old"}
@@ -240,7 +246,7 @@ def test_origin_withholds_unverified_completion(running, monkeypatch, change):
 
         monkeypatch.setattr(target, "seal_result", tamper)
     status, response, _ = local_request(
-        urls[ORIGIN], state.clients["client"][ORIGIN], "vertrouwelijk"
+        urls[ORIGIN], state.workload_token(ORIGIN, "vertrouwelijk"), "vertrouwelijk"
     )
     assert status == 503 and response["state"] == "unknown"
     assert "choices" not in response
@@ -259,7 +265,7 @@ def test_rotation_revocation_and_restart(state, world):
         assert org_post(runtimes, old_packet, CAPACITY)[0] == 403
         assert (
             local_request(
-                urls[ORIGIN], state.clients["client"][ORIGIN], "vertrouwelijk"
+                urls[ORIGIN], state.workload_token(ORIGIN, "vertrouwelijk"), "vertrouwelijk"
             )[0]
             == 403
         )
@@ -270,7 +276,7 @@ def test_rotation_revocation_and_restart(state, world):
 
 
 def test_durable_no_duplicate_job_or_receipt(world, state):
-    token = state.clients["client"][ORIGIN]
+    token = state.workload_token(ORIGIN, "vertrouwelijk")
     job, attempt = nonce(), nonce()
     with cluster(world, state) as (urls, _):
         assert (
@@ -325,7 +331,7 @@ def test_process_death_rolls_back_receipt_replay_and_audit(running, monkeypatch)
 
     monkeypatch.setattr(sender, "accept_completed", capture)
     assert (
-        local_request(urls[ORIGIN], state.clients["client"][ORIGIN], "vertrouwelijk")[0]
+        local_request(urls[ORIGIN], state.workload_token(ORIGIN, "vertrouwelijk"), "vertrouwelijk")[0]
         == 503
     )
     binding, packet, fingerprint = saved[0]
@@ -408,7 +414,7 @@ def test_dashboard_proxy_consumes_hybrid_snapshot(running, monkeypatch):
     from submissions.fairshare.dashboard.server import make_handler, runtime_endpoint
 
     assert (
-        local_request(urls[ORIGIN], state.clients["client"][ORIGIN], "vertrouwelijk")[0]
+        local_request(urls[ORIGIN], state.workload_token(ORIGIN, "vertrouwelijk"), "vertrouwelijk")[0]
         == 200
     )
     audit = state.audit()
@@ -438,3 +444,60 @@ def test_dashboard_proxy_consumes_hybrid_snapshot(running, monkeypatch):
         finally:
             proxy.shutdown()
             worker.join()
+
+
+def test_worker_uses_class_bound_grants_and_records_authorization(world, state):
+    org = TARGET
+    credentials = state.path / org
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    with cluster(
+        world,
+        state,
+        organization=org,
+        credentials_dir=credentials,
+        peer_endpoints={peer: "https://127.0.0.1:1" for peer in state.registry.orgs - {org}},
+        peer_port=port,
+    ) as (urls, runtimes):
+        assert set(urls) == set(runtimes) == {org}
+        gateway = runtimes[org]
+        assert gateway.client == gateway.peer == gateway.critical == {}
+        token = state.workload_token(org, "bijzonder")
+        attempt = nonce()
+        assert local_request(urls[org], token, "bijzonder", attempt=attempt)[0] == 200
+        assert gateway.authenticate_client({
+            "Authorization": "Bearer " + token,
+            "X-Data-Class": "openbaar",
+        }) is None
+        with state.registry._transaction() as db:
+            assert db.execute(
+                "SELECT classification, tier, task FROM runtime_workload_authorizations WHERE attempt=?",
+                (attempt,),
+            ).fetchone() == ("bijzonder", "interactief", "chat")
+        event = json.loads(state.registry.ledger.entries()[0])
+        payload = event["envelope"]["payload"]
+        assert payload["workload"] == {"classification": "bijzonder", "tier": "interactief", "task": "chat"}
+        assert payload["executor"] == org
+        assert payload["policy"] == world.policy.version
+
+
+def test_unresolved_execution_requires_reconciliation_before_restart(state, world):
+    job, attempt = nonce(), nonce()
+    binding = {"origin": ORIGIN, "executor": TARGET, "job": job, "attempt": attempt}
+    with state.registry._transaction() as db:
+        state.registry.reserve_execution(db, binding)
+    reopened = ClusterState(state.path)
+    assert reopened.registry.unresolved_executions(TARGET) == [
+        {"origin": ORIGIN, "job": job, "attempt": attempt},
+    ]
+    with pytest.raises(Rejected, match="requires_operator_reconciliation"), cluster(world, reopened):
+        pass
+    reopened.registry.reconcile_execution(TARGET, ORIGIN, attempt, "operator-record-1")
+    assert reopened.registry.unresolved_executions(TARGET) == []
+    with cluster(world, reopened) as (urls, _):
+        assert len(urls) == 4
+    with reopened.registry._transaction() as db:
+        assert db.execute(
+            "SELECT state FROM runtime_executions WHERE origin=? AND attempt=?", (ORIGIN, attempt)
+        ).fetchone() == ("reconciled",)

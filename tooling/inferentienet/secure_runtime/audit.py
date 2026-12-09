@@ -87,6 +87,8 @@ class RuntimeAudit:
                     (origin, p["job"], p["attempt"]),
                 ).fetchone()
                 require(row == (index,), "unindexed_audit_receipt")
+                if "workload" in p:
+                    self.registry.require_workload_authorization(db, p)
 
     def verify_certificate(self, bundle):
         return self.roster.verify_certificate(

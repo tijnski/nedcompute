@@ -378,7 +378,7 @@ class StrictGateway:
         except (ValueError, TypeError):
             return error(400, "invalid_request")
         dc, tier, task, _, est, output, _, _, _ = parsed
-        if tier == "kritiek" and not self.critical.get(origin):
+        if tier == "kritiek" and not self.peer_critical_allowed(origin):
             return error(403, "unauthorized")
         if target not in self.local:
             return error(404, "policy_denied")
@@ -400,10 +400,21 @@ class StrictGateway:
             eligible,
         )
 
+    def authenticate_client(self, headers):
+        org = self.gw.org
+        if token_matches(headers, self.critical.get(org)):
+            return True
+        if token_matches(headers, self.client.get(org)):
+            return False
+        return None
+
+    def peer_critical_allowed(self, origin):
+        return bool(self.critical.get(origin))
+
     def chat(self, body, headers):
         org = self.gw.org
-        critical = token_matches(headers, self.critical.get(org))
-        if not critical and not token_matches(headers, self.client.get(org)):
+        critical = self.authenticate_client(headers)
+        if critical is None:
             return error(403, "unauthorized")
         try:
             parsed = self.parse(body, headers)

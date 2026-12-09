@@ -34,7 +34,7 @@ def demo(world, directory, *, observe=None):
         for org, url in urls.items():
             classification = "vertrouwelijk" if org == "gemeenten" else "bijzonder"
             started = time.perf_counter()
-            status, body, _ = local_request(url, state.clients["client"][org], classification)
+            status, body, _ = local_request(url, state.workload_token(org, classification), classification)
             require(status == 200 and body["state"] == "completed", f"demo_request_failed_{org}_{status}")
             observations.append(
                 {

@@ -409,6 +409,8 @@ def test_greenpt_gateway_end_to_end_with_transport_double(world, tmp_path, monke
     root = Path(__file__).resolve().parents[2]
     cfg = yaml.safe_load((root / "data/providers.yaml").read_text())
     cfg["account_budget_eur"] = "0.14"
+    cfg["verified_commercial_properties"] = ["eu_jurisdiction", "zdr"]
+    cfg["commercial_assurance_reference"] = "synthetic-policy-fixture"
     cfg["org_budgets_eur"]["gemeenten"] = "0.14"
     config = tmp_path / "providers.yaml"
     config.write_text(yaml.safe_dump(cfg))

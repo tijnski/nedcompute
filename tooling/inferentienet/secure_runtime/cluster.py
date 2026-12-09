@@ -23,10 +23,11 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from ..gateway import Gateway, enable_runtime, make_server
 from ..post_quantum.signing import HYBRID_V1, HybridSigner
 from ..providers.config import ORGS
+from ..runtime_admission import CLASSES
 from .audit import RuntimeAudit
-from .registry import OrganizationIdentityRegistry, nonce, require
+from .registry import OrganizationIdentityRegistry, digest, nonce, require
 from .runtime import SecureGateway
-from .tls import PeerServer, context
+from .tls import PeerServer, context, is_peer_url
 
 AUDITORS = ("audit-a", "audit-b", "audit-c", "audit-d")
 
@@ -111,7 +112,10 @@ class ClusterState:
         require((self.path / "runtime.db").is_file(), "missing_existing_runtime_database")
         self.registry = OrganizationIdentityRegistry(self.path / "runtime.db", self.network, ORGS)
         self.ca_path = self.path / "ca.pem"
-        self.clients = json.loads(read_private(self.path / "clients.json"))
+    def workload_token(self, org, classification, *, critical=False):
+        require(org in ORGS and classification in CLASSES, "invalid_workload_grant")
+        tokens = json.loads(read_private(self.path / f"{org}-clients.json"))
+        return tokens["critical" if critical else "client"][classification]
 
     @classmethod
     def provision(cls, path):
@@ -120,15 +124,19 @@ class ClusterState:
         network = "onegov-" + str(uuid.uuid4())
         write_private(path / "network", network.encode("ascii"))
         OrganizationIdentityRegistry(path / "runtime.db", network, ORGS)
-        write_private(
-            path / "clients.json",
-            json.dumps(
-                {
-                    category: {org: secrets.token_urlsafe(32) for org in ORGS}
-                    for category in ("client", "critical")
-                }
-            ).encode("ascii"),
-        )
+        for org in ORGS:
+            credentials = path / org
+            credentials.mkdir(mode=0o700)
+            tokens = {
+                role: {classification: secrets.token_urlsafe(32) for classification in CLASSES}
+                for role in ("client", "critical")
+            }
+            write_private(path / f"{org}-clients.json", json.dumps(tokens).encode("ascii"))
+            grants = {
+                role: {classification: digest(token) for classification, token in scoped.items()}
+                for role, scoped in tokens.items()
+            }
+            write_private(credentials / "workload-grants.json", json.dumps(grants).encode("ascii"))
         ca_key = ec.generate_private_key(ec.SECP256R1())
         write_key(path / "ca-key.pem", ca_key)
         write_private(
@@ -150,7 +158,7 @@ class ClusterState:
     def install(self, org, previous=None):
         """Generate a proof for a new key/cert pair and apply the operator CAS."""
         require(org in ORGS, "unknown_organization")
-        with TemporaryDirectory(dir=self.path) as temporary:
+        with TemporaryDirectory(dir=self.path / org) as temporary:
             temporary = Path(temporary)
             keys = temporary / "identity"
             keys.mkdir(mode=0o700)
@@ -175,14 +183,14 @@ class ClusterState:
             )
             # Publish the complete immutable credential directory before making it active in SQL.
             sync_directory(keys)
-            keys.rename(self.path / public.key_id)
-            sync_directory(self.path)
+            keys.rename(self.path / org / public.key_id)
+            sync_directory(self.path / org)
             self.registry.install_identity(public, fingerprint, proof, previous=previous)
         return public.key_id
 
-    def identity(self, org):
+    def identity(self, org, credentials=None):
         key_id = self.registry.current(org)
-        keys = self.path / key_id
+        keys = (credentials if credentials is not None else self.path / org) / key_id
         signer = load_signer(keys, org)
         cert_path, key_path = keys / "tls-cert.pem", keys / "tls-key.pem"
         cert = x509.load_pem_x509_certificate(read_private(cert_path))
@@ -198,19 +206,39 @@ class ClusterState:
 
 
 @contextmanager
-def cluster(world, state, *, execution_mode="mock", provider_config=None, use_default_ports=False):
+def cluster(
+    world, state, *, execution_mode="mock", provider_config=None, use_default_ports=False,
+    organization=None, credentials_dir=None, peer_endpoints=None, peer_port=0,
+):
     """Serve the existing local ingress and separate mTLS-only federation listeners."""
-    gateways = [Gateway(world, org) for org in world.network.organisations]
-    require(set(state.registry.orgs) == {gw.org for gw in gateways}, "world_membership_mismatch")
+    require(state.registry.orgs == set(world.network.organisations), "world_membership_mismatch")
+    if organization is not None:
+        require(organization in state.registry.orgs and credentials_dir is not None, "invalid_worker_scope")
+        require(
+            type(peer_endpoints) is dict and set(peer_endpoints) == state.registry.orgs - {organization}
+            and all(is_peer_url(url) for url in peer_endpoints.values())
+            and type(peer_port) is int and 0 < peer_port <= 65535,
+            "invalid_worker_peer_configuration",
+        )
+    else:
+        require(credentials_dir is None and peer_endpoints is None and peer_port == 0, "invalid_worker_scope")
+    selected = (organization,) if organization else world.network.organisations
+    gateways = [Gateway(world, org) for org in selected]
     contexts = {}
     identities = {}
     for gw in gateways:
-        signer, fingerprint, cert, key = state.identity(gw.org)
-        identities[gw.org] = (signer, fingerprint, context(cert, key, state.ca_path, server=False))
+        directory = Path(credentials_dir) if organization else state.path / gw.org
+        require(
+            directory.is_dir() and not directory.is_symlink() and not directory.stat().st_mode & 0o077,
+            "private_worker_credentials",
+        )
+        signer, fingerprint, cert, key = state.identity(gw.org, directory)
+        grants = json.loads(read_private(directory / "workload-grants.json"))
+        identities[gw.org] = (signer, fingerprint, context(cert, key, state.ca_path, server=False), grants)
         contexts[gw.org] = context(cert, key, state.ca_path, server=True)
 
     def factory(gw, *args, **kwargs):
-        signer, fingerprint, client_ctx = identities[gw.org]
+        signer, fingerprint, client_ctx, grants = identities[gw.org]
         return SecureGateway(
             gw,
             *args,
@@ -218,6 +246,7 @@ def cluster(world, state, *, execution_mode="mock", provider_config=None, use_de
             signer=signer,
             fingerprint=fingerprint,
             tls_context=client_ctx,
+            workload_grants=grants,
             **kwargs,
         )
 
@@ -229,12 +258,25 @@ def cluster(world, state, *, execution_mode="mock", provider_config=None, use_de
             )
         )
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(lock, (fcntl.LOCK_SH if organization else fcntl.LOCK_EX) | fcntl.LOCK_NB)
         except BlockingIOError:
             require(False, "runtime_state_in_use")
+        if organization:
+            worker_lock = stack.enter_context(os.fdopen(
+                os.open(state.path / f"{organization}.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600),
+                "rb",
+            ))
+            try:
+                fcntl.flock(worker_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                require(False, "runtime_state_in_use")
+        require(
+            not any(state.registry.unresolved_executions(gw.org) for gw in gateways),
+            "unresolved_execution_requires_operator_reconciliation",
+        )
         enable_runtime(
             gateways,
-            creds=(state.clients["client"], {}, state.clients["critical"]),
+            creds=({}, {}, {}),
             execution_mode=execution_mode,
             provider_config=provider_config,
             adapter_factory=factory,
@@ -248,14 +290,16 @@ def cluster(world, state, *, execution_mode="mock", provider_config=None, use_de
             ingress = make_server(gw, port=port)
             ingress.daemon_threads = False
             stack.callback(ingress.server_close)
-            peer = PeerServer(gw.runtime, contexts[gw.org])
+            peer = PeerServer(gw.runtime, contexts[gw.org], port=peer_port)
             peer.daemon_threads = False
             stack.callback(peer.server_close)
             locals_[gw.org] = f"http://127.0.0.1:{ingress.server_port}"
             peers[gw.org] = f"https://127.0.0.1:{peer.server_port}"
             servers.extend((ingress, peer))
         for gw in gateways:
-            gw.peers = {org: url for org, url in peers.items() if org != gw.org}
+            gw.peers = (
+                peer_endpoints if organization else {org: url for org, url in peers.items() if org != gw.org}
+            )
         for server in servers:
             thread = threading.Thread(target=partial(server.serve_forever, poll_interval=0.1), daemon=True)
             thread.start()

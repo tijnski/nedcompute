@@ -97,3 +97,9 @@ python submissions/fairshare/dashboard/server.py --host 127.0.0.1 --port 8033 \
 ```
 
 Open `http://127.0.0.1:8033/`. GreenPT stays explicitly unconfigured until live prerequisites are met.
+
+## GreenPT assurance and reconciliation
+
+The live gateway checks the public workload's commercial-provider requirements in `data/policy.yaml` before it constructs the adapter. Record independently verified EU jurisdiction and zero data retention in the private provider configuration, under `verified_commercial_properties` and an opaque `commercial_assurance_reference`. The checked-in configuration contains no attestations. The GreenPT route remains limited to the fixed public/synthetic fixture. The starter's fictional commercial site properties do not establish GreenPT's actual guarantees.
+
+Reuse the same owner-only budget-state directory across allocation IDs. The live gateway records each outbound job and its maximum exposure before contacting GreenPT. Ambiguous results and completed work with unreconciled usage prevent replacement allocations. Use `python -m inferentienet.secure_runtime live-pending --budget-state DIR ORG` to inspect holds. After checking independent provider or account evidence, use `live-reconcile --budget-state DIR ORG ATTEMPT VERIFIED_EUR EVIDENCE_REFERENCE` through the same module. This records the liability, invalidates the active allocation and retains the logical-job fence. Reconcile any pre-journal liabilities against the existing allocation records before issuing the first new allocation.

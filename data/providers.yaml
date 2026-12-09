@@ -6,6 +6,8 @@ base_url: https://api.eu.greenpt.ai/v1
 model_id: gemma4
 input_eur_per_million: '0.50'
 output_eur_per_million: '1.50'
+verified_commercial_properties: []
+commercial_assurance_reference: ''
 account_budget_eur: '0'
 org_budgets_eur:
   ministerie: '0'

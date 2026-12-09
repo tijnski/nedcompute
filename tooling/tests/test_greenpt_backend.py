@@ -155,3 +155,50 @@ def test_account_sum_and_defaults(tmp_path):
     path.write_text(yaml.safe_dump(cfg))
     with pytest.raises(ValueError, match="exceed"):
         load_config(path)
+
+
+def test_greenpt_dispatch_hold_survives_reopen_and_allocation_change(tmp_path):
+    from inferentienet.providers.journal import LiveJournal
+
+    provider = backend(Transport(error=TimeoutError()))
+    org = "gemeenten"
+    journal = LiveJournal(tmp_path)
+    journal.activate(org, "first", lambda: None)
+    provider.live_journal = journal, org, "first"
+    assert provider.generate(request(), 10).state == "unknown"
+
+    reopened = LiveJournal(tmp_path)
+    assert reopened.pending(org)[0]["reserved_eur"] == str(provider.reserve_cost(request()))
+    with pytest.raises(ValueError, match="requires operator reconciliation"):
+        reopened.activate(org, "replacement", lambda: None)
+
+    reopened.reconcile(org, "a", "0.001", "provider-confirmation-5")
+    assert reopened.pending(org) == []
+    replacement = backend(Transport(status=402))
+    reopened.activate(org, "replacement", lambda: None)
+    replacement.live_journal = reopened, org, "replacement"
+    assert replacement.generate(request(aid="another"), 10).reason_code == "provider_unavailable"
+    fresh = BackendRequest("fresh", "unique", org, "greenpt-eu", PINNED_MODEL, DEMO_MESSAGES, 64)
+    assert replacement.generate(fresh, 10).http_status == 402
+    assert reopened.pending(org) == []
+
+
+def test_greenpt_assurance_uses_upstream_class_policy():
+    from inferentienet.model import load_world
+    from inferentienet.providers.config import require_commercial_assurance
+
+    classes = load_world().policy.data_classes
+    cfg = {
+        "verified_commercial_properties": ["eu_jurisdiction", "zdr"],
+        "commercial_assurance_reference": "synthetic-acceptance-test",
+    }
+    require_commercial_assurance(cfg, classes["openbaar"])
+    for classification in ("intern", "vertrouwelijk", "bijzonder"):
+        with pytest.raises(ValueError, match="verified GreenPT commercial assurances"):
+            require_commercial_assurance(cfg, classes[classification])
+    require_commercial_assurance(
+        {**cfg, "verified_commercial_properties": [*cfg["verified_commercial_properties"], "no_training"]},
+        classes["intern"],
+    )
+    with pytest.raises(ValueError, match="verified GreenPT commercial assurances"):
+        require_commercial_assurance({}, classes["openbaar"])

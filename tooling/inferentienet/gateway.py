@@ -36,7 +36,7 @@ from pathlib import Path
 
 from .httpjson import JSONHandler, request_json
 from .model import Site, World, load_world
-from .providers.config import live_backend, load_config
+from .providers.config import live_backend, load_config, require_commercial_assurance
 from .providers.gateway_runtime import StrictGateway, credentials, token_matches
 from .router import Request as RouteRequest
 from .router import RoutingError, SiteSnapshot, hard_exclusions, receiving_protection, route
@@ -538,6 +538,8 @@ def enable_runtime(
     adapters = []
     try:
         for g in gateways:
+            if execution_mode == "live" and budgets[g.org] > 0:
+                require_commercial_assurance(cfg, g.world.policy.data_classes["openbaar"])
             backend = (
                 live_backend(cfg, budgets[g.org], g.org)
                 if execution_mode == "live" and budgets[g.org] > 0
