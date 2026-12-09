@@ -384,8 +384,8 @@ with sync_playwright() as pw:
                     expect(row).to_have_count(1)
                     for organisation in organisations:
                         expect(row).to_contain_text(organisation)
-                    for validator in MARKET["validators"]:
-                        expect(row).to_contain_text(f"[{validator}]")
+                    for validator_id in MARKET["validators"]:
+                        expect(row).to_contain_text(f"[{validator_id}]")
                 roster_link = desktop.get_by_role("link", name="Bekijk de vier mock-validatororganisaties")
                 expect(roster_link).to_have_attribute("href", "/veiligheid#mock-validatoren")
                 roster_link.click()
