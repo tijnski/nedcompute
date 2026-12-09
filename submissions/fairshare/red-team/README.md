@@ -60,11 +60,8 @@ From the repository root with the tooling development dependencies installed, ru
 PYTHONPATH="$PWD/tooling:$PWD" python -m pytest submissions/fairshare/red-team/tests -q -rx
 ```
 
-Isolate the ordinary backend-failure regression. At the reviewed revision this prints `uvo-rc1: ready with 2 unresolved execution slots` and exits 1. It should exit 0 with the correct readiness signal. Once verified on the fix SHA, remove the strict expected-failure marker.
+## Integration disposition
 
-```bash
-PYTHONPATH="$PWD/tooling:$PWD" python -m pytest submissions/fairshare/red-team/tests \
-  -k degrades_site --runxfail -q
-```
+The integrator changed the strict runtime snapshot to report a degraded site when unresolved work occupies all execution slots. Reservations remain held. RT-06 now runs as an ordinary required test, with no expected-failure marker, on the integration branch. Agent 10 should independently retest the new revision. RT-01, RT-02 and RT-03 remain open for inter-organisation deployment.
 
 Qualify a future production release in order. Establish the enforceable identity and workload boundaries, then durable dispatch and reconciliation, then signed observations and authorised operational reporting. Require independent tests on the new integration SHA before closing any finding. This branch carries the review and tests while owners retain responsibility for implementation changes.

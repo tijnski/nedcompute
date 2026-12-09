@@ -2,7 +2,7 @@
 
 **Recommendation:** keep PR #1 in draft. Rehearse the offline prototype and close the open release gates before requesting merge or publication.
 
-- [x] Latest scheduler, runtime, dashboard, evaluation, canonical trust, hybrid security and government UI tips reviewed and integrated.
+- [x] Latest scheduler, runtime, dashboard, evaluation, canonical trust, hybrid security, government UI, performance and independent review tips reviewed and integrated.
 - [x] Four strict mock gateways exercise local and cross-organisation requests, local-only refusal, authenticated planning status, gateway listener outage/restart and valid dashboard metadata.
 - [x] Native simulator attempt history preserves refusal, retry, timing and original-work denominator. Stored native reports link to exact execution manifests.
 - [x] Legacy and hybrid synthetic receipt tests cover duplicate submission, rollback, dispute and settlement, and quorum checks cover replay/downgrade. Runtime receipts remain a separate unresolved integration.

@@ -6,7 +6,7 @@ Start the [canonical offline demo](../../README.md#quickstart) before the pitch.
 |---|---|---|
 | 0:00–0:25 | Overzicht | Vier organisaties houden hun eigen beslisbevoegdheid. De demo draait echte lokale gateways die gesimuleerde inferentie uitvoeren. |
 | 0:25–1:05 | Routering and the terminal checks | Een bijzonder verzoek blijft lokaal. Een toegestaan verzoek gaat naar een andere organisatie voor een model dat lokaal ontbreekt. De ontvangende gateway weigert een bijzonder verzoek van een peer. Een gestopte gateway verdwijnt uit de capaciteit en keert na herstart terug. |
-| 1:05–1:45 | Capaciteit, Drukke dag | Ontvangers beschermen eigen en kritieke capaciteit en lenen ongebruikte ruimte uit. Op de drukke dag is 53,28% van het aangeboden referentiewerk op tijd met naïeve routering, 51,71% met gecoördineerde routering en 49,98% met fair-share. De cijfers maken de kosten van bescherming zichtbaar. |
+| 1:05–1:45 | Capaciteit, Drukke dag | Ontvangers beschermen eigen en kritieke capaciteit en lenen ongebruikte ruimte uit. Op de drukke dag is 53,28% van het aangeboden referentiewerk op tijd met naïeve routering, 51,71% met gecoördineerde routering en 49,98% met fair-share. De aparte deadline-spread-simulatie haalt 83,32% met hetzelfde kritieke traject. De p95 van afgerond werk stijgt van 5,88 naar 9,29 gesimuleerde uren. |
 | 1:45–2:20 | Verrekening | Leg uit wie betaalt voor geverifieerd gebruik en wie krediet krijgt voor geleverde capaciteit. Toon de afzonderlijke synthetische proef voor ondertekende ontvangstbewijzen en drie-van-vier auditondertekening. |
 | 2:20–3:00 | Veiligheid and next pilot decision | Begin met synthetische of openbare data en leg bevoegdheden vast in een convenant met toetredingsafspraken en SLA's. Voor echte data zijn goedkeuring, afdwingbare identiteit, afgebakende diagnostiek en ondertekende runtimebewijzen nodig. |
 
@@ -18,7 +18,7 @@ Overheden kunnen rekenruimte delen terwijl iedere organisatie haar eigen data- e
 
 Het voorstel is een tijdelijk samenwerkingsconvenant met toetredingsafspraken en SLA's. Leg rollen voor classificatie, capaciteit, tarieven, geschillen en incidenten vast. Een geverifieerd verbruik vormt de grondslag voor een debet bij de afnemer en een credit bij de aanbieder. Ondertekende ontvangstbewijzen en quorumcontrole zijn aangetoond op afzonderlijke synthetische logboeken.
 
-Alle demonstratieverzoeken, capaciteiten en tarieven zijn fictief. De simulaties tonen meetbare verschillen in tijdige afhandeling. Op de drukke dag levert fair-share minder tijdig behandeld referentiewerk op dan de twee basisvarianten. Live GreenPT-generatie, productie-identiteiten en juridische toestemming staan open. [Criteriabewijs](../integration/EVIDENCE_INDEX.md)
+Alle demonstratieverzoeken, capaciteiten en tarieven zijn fictief. De simulaties tonen meetbare verschillen in tijdige afhandeling. Op de drukke dag haalt de aparte deadline-spread-simulatie 83,32% tijdig behandeld referentiewerk tegenover 49,98% met standaard fair-share. De p95-doorlooptijd na het aankomstslot stijgt van 5,88 naar 9,29 gesimuleerde uren. Live GreenPT-generatie, productie-identiteiten en juridische toestemming staan open. [Criteriabewijs](../integration/EVIDENCE_INDEX.md)
 
 ## Pitch deck
 

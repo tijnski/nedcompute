@@ -11,9 +11,9 @@ Remote branch inventory fetched 9 December 2026. A short commit identifies a rev
 | 5 · Distributed trust | `5a05ee5` | `5a05ee5` via `0acbca7` | Synthetic Ed25519 enrollment, receipts, settlement and semantic replay. The alternative `7c9f89c` review branch has a competing layout and stays a reference. |
 | 6 · Post-quantum security | `71d798e` | `71d798e` via `94e13b8` | Synthetic atomic bridge, semantic quorum, replay/downgrade checks. TLS is a separate loopback proof. Gateway enforcement remains open. |
 | 7 · Government UI/UX | `39f8c1c` | `39f8c1c` via `fde8b85` | Chromium keyboard, reflow, reduced-motion and runtime source checks. Manual assistive-technology qualification remains open. |
-| 8 · Performance optimisation | No dedicated ref found | — | Agent 1 stress cases and simulation provide baseline. Needs a paired optimisation with unchanged invariants. |
+| 8 · Performance optimisation | `68ec540` | `68ec540` via `4698ff1` | Optional simulator planner and paired benchmark. Deadline-spread improved on-time work while increasing p95 delay. Critical trace, receiver policy and original workload checked. |
 | 9 · Secure runtime integration | No dedicated ref found | — | Strict peer metadata authentication integrated. Signed discovery, receipt issuance and hybrid profile enforcement need an agreed gateway seam. |
-| 10 · Independent red team | No dedicated ref found | — | Component negative tests and integrator review exist. Independent findings and severity disposition remain open. |
+| 10 · Independent red team | `13309d9` | `13309d9` via `fbc881f` | Independent review on `25d2191` and `aef7b9a`. Three High production findings open. RT-06 fix passes the inherited test; independent retest pending. |
 | 11 · Economics and sustainability | No dedicated ref found | — | Fictional tariff and settlement examples from Agents 4/5. Physical energy, GPU utilisation and savings remain unmeasured. |
 | 12 · Governance and compliance | No dedicated ref found | — | Agent 4 pilot covenant/SLA and decision rights integrated. Roles and classification remain proposals for participant approval. |
 | 13 · Jury and AI Techscan | No dedicated ref found | — | Official criterion mapping in [evidence index](EVIDENCE_INDEX.md). Independent scoring and review remain open. |
