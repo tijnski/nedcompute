@@ -327,7 +327,7 @@ AUDIT = {
     "min_cohort": 5, "streams": [], "envelopes": [], "retention": None,
 }  # fmt: skip
 VALID = {"organisation": "gemeenten", "class": "intern", "tier": "interactief", "task": "chat"}
-BASE_NAV = ["Overzicht", "Organisaties", "Capaciteit", "Routering", "Verrekening", "Veiligheid", "Over dit netwerk"]
+BASE_NAV = ["Overzicht", "Chatdemo", "Organisaties", "Capaciteit", "Routering", "Verrekening", "Veiligheid", "Over dit netwerk"]
 LIVE_NAV = BASE_NAV[:-1] + ["Live demo", "Verkenner"] + BASE_NAV[-1:]
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; "
        "base-uri 'none'; frame-ancestors 'none'")
