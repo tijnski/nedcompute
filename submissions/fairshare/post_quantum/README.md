@@ -48,12 +48,12 @@ After the branches are integrated the extraction is unnecessary. The actual Agen
 | capacity payload | Agent5Context.sign / accept | Same payload fields; binds envelope timestamps and sequence; enforces 120-second lifetime and sorted model list |
 | completed receipt | Agent5Context.completed_claim / sign / accept | Exact Agent 5 named fields; integer cost_eur_micros, explicit source/null; attempt ID binding |
 | checkpoint | Agent5Context.bridge_from_ledger / sign / accept | Uses actual legacy checkpoint and exact local entries; refuses mismatched local root |
-| TrustStore, payer confirmation/dispute and settlement | Integrator-owned future hook | No dual envelope is converted into a legacy envelope; no combined transactional settlement claim |
+| TrustStore receipt acceptance | Separate opt-in HybridReceiptBridge | Atomic receipt/replay/evidence commit verified against actual Agent 5; requires separately signed legacy envelope; hybrid payer actions and deployment pending |
 | CheckpointQuorum / AuditNode | Separate AuditRoster / AuditNode in audit_quorum.py | Hybrid 3-of-4 quorum and persisted last-vote policy verified against Agent 5 replicas; production runtime integration pending |
 
 The adapter rejects unknown receipt states, mismatched executor/provider, invalid source/amount metadata, and network/ledger context substitution. It never reads prompt/answer fields. Agent 5's existing business checks (active origin membership, global attempt uniqueness, payer countersignature, disputes and settlement) still must be applied by the combined trust worker. A duplicate exact receipt is rejected by the hybrid replay gate; the integrator should map it to an existing idempotent result rather than another settlement. A signature is a claim of the executor's identity and message integrity, **not** proof of correct model execution or correct metering.
 
-The integration must validate both signatures and business rules and append the event + replay marker in a single transaction (or use a crash-safe equivalent). Currently replay state is committed in the separate hybrid registry only; do not wire it into a separate TrustStore append without a recovery protocol. Run the trust worker asynchronously, outside admission/reservation locks and the inference response path. No new fields in the frozen dashboard schema; expose only approved aggregate evidence.
+The standalone registry remains independent. The optional HybridReceiptBridge now qualifies a same-database transaction with Agent 5's actual business validators, replay state, legacy event and full hybrid evidence. No automatic gateway integration or native hybrid ledger format is provided. Do not separately invoke the registry and TrustStore and assume cross-database atomicity. Run the trust worker asynchronously, outside admission/reservation locks and the inference response path. No new fields in the frozen dashboard schema; expose only approved aggregate evidence.
 
 ## Audit root migration
 
@@ -69,7 +69,7 @@ Each AuditNode requires a replica and a separate owner-only SQLite vote store. I
 
 Each vote authenticates the exact dual-root checkpoint, roster ID, distinct vote profile, deterministic checkpoint message ID and sequence equal to tree size, plus validity interval. A live certificate requires three or four unique configured current votes with both signatures and a valid SHA-384 prefix proof from the trusted anchor. The legacy root is independently recomputed by the voting replicas; the external prefix proof verifies v2 only. The verifier is stateless: consumers must retain a previously trusted checkpoint and separately verify forward progress if they require non-regression across certificates. Historical crypto verification alone does not establish trusted signing time. There is no automatic new epoch acceptance or quorum-key revocation distribution.
 
-The demo exercises three local logical replicas with a fourth offline, not independent government infrastructure or BFT consensus. Agent 5 semantic replay is demonstrated separately on legacy events; the hybrid vote does **not** attest a semantic replay profile or independently validate hybrid settlement. No claim is made about model execution, legal compliance or real metering. See audit_demo.py and evidence/post_quantum/audit_v2/.
+The demo exercises three local logical replicas with a fourth offline, not independent government infrastructure or BFT consensus. The base vote does not attest semantic replay. The separate pinned SemanticPolicy now binds replay of Agent 5 legacy events to paired hybrid votes and an independently authorized registrar manifest; it does not independently replay the hybrid receipt sidecar or hybrid settlement. No claim is made about model execution, legal compliance or real metering. See audit_demo.py and evidence/post_quantum/audit_v2/.
 
 ## TLS demo
 
@@ -78,3 +78,28 @@ tls_demo uses an actual loopback OpenSSL TLS 1.3 server and client. Both peers r
 This demonstrates hybrid **key establishment** (X25519 plus FIPS 203 ML-KEM-768), not post-quantum TLS certificate/endpoint authentication. The test certificate is classical ECDSA P-256; server authentication is classical and there is no production mutual-TLS PKI. Application-layer dual signatures are separate. No measurement or claim is made about GreenPT's TLS stack.
 
 See THREAT_MODEL.md for inventory, trust assumptions and production migration gates; evidence/post_quantum/ for actual run results and source revisions.
+
+
+## Continuation: semantic replay, retained checkpoints and atomic receipts
+
+These optional modules use the actual Agent 5 trust source at 5a05ee5f571ea25aee6c952432419fc8cf1a5388. They do not change Agent 5 files or the shared gateway interfaces.
+
+| Module | Qualified behaviour | Boundary |
+|---|---|---|
+| semantic_quorum.py | Hybrid semantic profile, separately provisioned hybrid registrar, exact approval bundle authorization, actual legacy semantic replay on each voting replica, paired root + semantic signatures | Historical event signatures remain Ed25519; legacy approvals and the independently approved hybrid manifest are both required |
+| checkpoint_tracker.py | Persistent policy pin, retained certificate, independent anchor and last-checkpoint prefix checks, rejection of older/forked certificates and downgrade after restart | Local SQLite is trusted storage, not hardware-backed rollback protection; consumer clock is trusted |
+| receipt_bridge.py | Same-DB transaction for hybrid signature/freshness/replay, original TrustStore receipt business validation, legacy log append and retained full hybrid envelope | Opt-in compatibility bridge only; legacy receipt independently signed, no signature stripping; sidecar is outside the Merkle tree |
+| integration_demo.py | Synthetic receipt acceptance, injected atomic rollback, retry, three of four semantic replicas, stateful consumer downgrade/regression denial | No deployed gateways, real provider calls, production PKI or independently validated model execution |
+
+The semantic policy identifier binds the fixed audit roster, legacy replay profile, legacy registrar public key and separate hybrid registrar key pair. A trusted hybrid registrar signs the exact checkpoint and a domain-separated SHA-384 digest of the bounded, indexed legacy approvals after operator review. Each auditor validates this authorization, reruns Agent 5's original semantic replay on a fresh scratch database, and obtains a durable base vote for that exact local checkpoint. The semantic vote binds the full base-vote and registrar-authorization bytes by digest, the approval digest, policy identifier and checkpoint. Three distinct paired votes and a current manifest are required. No root-only fallback when the semantic policy is pinned. An intervening replica append between replay and signing is rejected.
+
+The tracker pins either the root policy or the semantic policy when the owner-only database is provisioned. The semantic tracker requires the manifest and all paired votes. It revalidates the stored certificate at the original acceptance timestamp, checks the new live certificate against the anchor, and requires a separate proof extending its last retained checkpoint. Same-size conflicts, clock rollback and smaller checkpoints are rejected. This can reject even a correctly signed conflicting quorum extending the original anchor. The local acceptance timestamp and DB cannot establish externally trusted time or withstand privileged storage replacement.
+
+The bridge provisions additional registry/replay/evidence tables on a synthetic Agent 5 primary DB. It requires separately issued legacy and hybrid envelopes over identical receipt payloads. Both signatures in the hybrid envelope are mandatory and the original legacy signature is verified by TrustStore. The trusted operator binds the two credential sets to the same organization. New acceptance is a single SQLite transaction; any business error or evidence insertion error rolls back all writes. An exact historical retry returns the prior receipt state without new acceptance; a legacy-only historical receipt cannot be retroactively upgraded. A different claim with the same attempt ID is rejected. Direct legacy write APIs still exist: before deployment, the integrator must enforce the bridge as the sole allowed write path for upgraded peers. Hybrid evidence lives outside the original event Merkle commitment and is not included in the replicas' semantic replay. A versioned native hybrid event format, hybrid payer confirmation/dispute/settlement, evidence replication, migration/retention policy and independently governed key lifecycle remain pending.
+
+Reproduce with the latest Agent 5 read-only tree as above:
+
+    PYTHONPATH="$agent5:$PWD/tooling:$PWD" .venv-agent6/bin/python -m pytest -q -rs tooling/tests/test_post_quantum*.py
+    PYTHONPATH="$agent5:$PWD/tooling:$PWD" .venv-agent6/bin/python -m inferentienet.post_quantum.integration_demo
+
+See evidence/post_quantum/integration_v3/ for run results and source revisions. Tests that need Agent 5 explicitly skip if its source is absent; qualification requires no relevant skips.
