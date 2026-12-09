@@ -401,7 +401,7 @@ with sync_playwright() as pw:
             load(desktop, base, "RUNTIME")
             expect(desktop.locator("#source-name")).to_have_text("Runtimebron")
             go(desktop, "/veiligheid")
-            expect(desktop.locator("#security-profile")).to_contain_text("actuele mockruntime-snapshot")
+            expect(desktop.locator("#security-profile")).to_contain_text("actuele runtime-snapshot")
             expect(desktop.locator("#security-profile")).to_contain_text("Synthetic runtime profile")
             expect(desktop.locator("#errors")).not_to_contain_text("security_hybrid_profile")
             go(desktop, "/routering")
@@ -477,7 +477,7 @@ with sync_playwright() as pw:
             go(desktop, "/")
             capture(desktop, "runtime-stale.png")
             go(desktop, "/veiligheid")
-            expect(desktop.locator("#security-profile")).to_contain_text("laatste bekende mockruntime-snapshot · verouderd")
+            expect(desktop.locator("#security-profile")).to_contain_text("laatste bekende runtime-snapshot · verouderd")
             go(desktop, "/routering")
             print("PASS stale runtime, ready status not green", flush=True)
 
