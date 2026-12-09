@@ -10,6 +10,8 @@ on:
       - hackathon/integration
       - hackathon/release-candidate
       - hackathon/block-driven-compute-market
+      - hackathon/jury-acceptance-check
+      - hackathon/huggingface-chat
 
 permissions:
   contents: read

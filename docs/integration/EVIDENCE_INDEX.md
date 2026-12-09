@@ -4,7 +4,7 @@
 
 ## Current combined result
 
-The [release candidate record](RELEASE_CANDIDATE.md#observed-results) records the integrator's complete local run on **`38257951ed12d2d911f8dace09833c444d4e3970`**: exit 0; 552 Python tests and 14 gateway tests without failures, errors or skips; 22 separate trust tests; byte-identical scenario replay; Go checks; clean dependency and history scans; all browser and actual mock-runtime checks; independent replay of 7 audit blocks with 3 proofs; and the live selftest. The same record lists what was combined, the decisions taken and what is still separate.
+The [release candidate record](RELEASE_CANDIDATE.md#observed-results) records the integrator's complete local run on **`38257951ed12d2d911f8dace09833c444d4e3970`**: exit 0; 552 Python tests and 14 gateway tests without failures, errors or skips; 22 separate trust tests; byte-identical scenario replay; Go checks; clean dependency and history scans; all browser and actual mock-runtime checks; independent replay of 7 audit blocks with 3 proofs; and the live selftest. The follow-up head `a33bf7c`, with the repairs of two reviews, passed the same gate with 563 Python and 15 gateway tests. The same record lists what was combined, the decisions taken, both reviews and what is still separate.
 
 The [portal/backend qualification record](../../evidence/integration/20261209-portal/README.md) remains the evidence for the integration head before it, `711e3fe3`: 475 Python tests, with the source-tree identifiers, complete sanitised log and six controlled synthetic desktop/mobile views.
 

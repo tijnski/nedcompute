@@ -4,12 +4,12 @@
 
 ## Current combined qualification
 
-The complete local qualification of release candidate **`38257951ed12d2d911f8dace09833c444d4e3970`** passed with exit status 0 on 9 December 2026, from a clean checkout. [Observed results](RELEASE_CANDIDATE.md#observed-results)
+The complete local qualification of the candidate's follow-up head **`a33bf7ce209b1a8b5ac4954709b67657343cb550`** passed with exit status 0 on 9 December 2026, from a clean checkout. The adopted head was qualified before it at `3825795` with 552 Python and 14 gateway tests. [Observed results](RELEASE_CANDIDATE.md#observed-results)
 
 | Local stage | Recorded result |
 |---|---|
-| Python suite | 552 passed, no failures or skips |
-| OpenAI-compatible gateway suite | 14 passed, no skips |
+| Python suite | 563 passed, no failures or skips |
+| OpenAI-compatible gateway suite | 15 passed, no skips |
 | Separate trust suite | 22 passed |
 | Scenario replay | All comparison scores and evaluation artifacts reproduced byte for byte |
 | Backend and UI alignment | Capability discovery, actual market response, profile navigation, fixed report timestamps and source failure/recovery passed |
@@ -21,7 +21,7 @@ The complete local qualification of release candidate **`38257951ed12d2d911f8dac
 
 The portal now links the configured market and audit modules, separates active borrowing from completed work, distinguishes chosen routes from completed requests, and treats live configuration separately from a completed provider response. Recorded reports preserve their own timestamps. [Discovery contract](../../submissions/fairshare/contracts/portal.md)
 
-The local environment uses Python 3.15.2, OpenSSL 3.5.10 1 Dec 2026 and go1.26.8. On Linux, the self-hosted Google Cloud runner passed the same gate on the adopted candidate, `ea40bf0`, on 9 December at 21:47 CET ([run 48399192878](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48399192878)); its tree differs from `3825795` in documents and workflow files only. Hosted validation is still refused by the account's payment/spending restriction before the first step; a re-run on 9 December at 21:14 CET was refused again ([run 48385948163](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48385948163)). No infrastructure limit or unrelated job was changed.
+The local environment uses Python 3.15.2, OpenSSL 3.5.10 1 Dec 2026 and go1.26.8. On Linux, the self-hosted Google Cloud runner passed the same gate on the adopted candidate, `ea40bf0`, on 9 December at 21:47 CET ([run 48399192878](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48399192878)); its tree differs from `3825795` in documents and workflow files only. The follow-up head `a33bf7c` passed there as well ([run 48405577346](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48405577346)). Hosted validation is still refused by the account's payment/spending restriction before the first step; a re-run on 9 December at 21:14 CET was refused again ([run 48385948163](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48385948163)). No infrastructure limit or unrelated job was changed.
 
 The [portal/backend qualification](../../evidence/integration/20261209-portal/README.md) of `711e3fe3` (475 Python tests) and the earlier [combined run](../../evidence/integration/20261209-combined/README.md) of `33d2d891` remain historical evidence for those revisions.
 
