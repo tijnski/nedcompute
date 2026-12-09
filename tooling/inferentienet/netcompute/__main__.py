@@ -124,6 +124,11 @@ def main():
         type=Path,
         help="write the API key atomically to a private 0600 file instead of printing it",
     )
+    parser.add_argument(
+        "--public-portal",
+        action="store_true",
+        help="omit private inference-administration routes from the public demo portal",
+    )
     args = parser.parse_args()
     if args.api_key_file and not args.api:
         parser.error("--api-key-file requires --api")
@@ -156,14 +161,16 @@ def main():
                         escrow=args.api_credits or None,
                     )
                 )  # fmt: skip
-                log(f"OpenAI-compatible API: {base}/v1   (inference audit: see /gateway in the portal)")
+                log(f"OpenAI-compatible API: {base}/v1")
+                if not args.public_portal:
+                    log("  Inference audit: see /gateway in the private portal.")
                 if args.api_key_file:
                     write_api_key(args.api_key_file, key)
                     log("  API key written to the configured private file.")
                 else:
                     # A random key of this process only, for an interactive SDK/tool demo.
                     log(f"  API key for this session: {key}")
-            server, url = serve(session, args.port, gateway=gateway)
+            server, url = serve(session, args.port, gateway=None if args.public_portal else gateway)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             log(f"NetCompute live demo: {url}/demo   (explorer: {url}/verkenner)")
