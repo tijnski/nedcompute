@@ -17,7 +17,8 @@ from statistics import mean
 from inferentienet import simulate
 from inferentienet.model import load_world
 
-from ..evaluation.evaluator import evaluate
+from submissions.fairshare.evaluation.evaluator import evaluate
+
 from .policy import CONFIGS, RECOMMENDED
 from .replay import replay
 
@@ -67,7 +68,8 @@ def run_case(case: Case) -> dict:
     metrics = check["metrics"]
     if check["status"] != "evaluated":
         raise RuntimeError(f"{case}: {check['inconsistencies'][:3]}")
-    if not math.isclose(metrics["on_time_share"], result.summary["evaluation"]["totals"]["primary_on_time_share"]):
+    native_share = result.summary["evaluation"]["totals"]["primary_on_time_share"]
+    if not math.isclose(metrics["on_time_share"], native_share):
         raise RuntimeError(f"{case}: native simulator and Agent 4 evaluator disagree")
     records = {record.chunk_id: record for record in result.records}
     day = [row for row in result.site_slots if row["slot"] < simulate.DAY_SLOTS]
@@ -89,7 +91,10 @@ def run_case(case: Case) -> dict:
             key = f"{workload.origin_org}/{workload.tier}"
             p95_by_org_tier.setdefault(key, []).append(rec.realized_delay_s)
     by_org_tier = {
-        key: {**group_metrics(value), "p95_slot_relative_delay_s": simulate._p95(p95_by_org_tier.get(key, []))}
+        key: {
+            **group_metrics(value),
+            "p95_slot_relative_delay_s": simulate._p95(p95_by_org_tier.get(key, [])),
+        }
         for key, value in check["by_org_tier"].items() if value["offered_ref_work"]
     }
     critical = [v for k, v in by_org_tier.items() if k.endswith("/kritiek")]
@@ -97,6 +102,7 @@ def run_case(case: Case) -> dict:
     critical_on_time = math.fsum(v["buckets"]["on_time"]["original_ref_work"] for v in critical)
     completed = metrics["confirmed_completed_original_ref_work"]
     day_seconds = simulate.DAY_SLOTS * world.policy.slot_seconds
+    replay_hours = replay_slots * world.policy.slot_seconds / 3600
     return {
         **asdict(case),
         "status": check["status"],
@@ -108,7 +114,7 @@ def run_case(case: Case) -> dict:
         "metrics": {
             **group_metrics(metrics),
             "completed_share": completed / metrics["offered_ref_work"],
-            "completed_original_ref_work_per_sim_hour": completed * 3600 / (replay_slots * world.policy.slot_seconds),
+            "completed_original_ref_work_per_sim_hour": completed / replay_hours,
             "day_completed_original_ref_work_per_sim_hour": math.fsum(
                 item.offered_ref_work for item in result.offered
                 if (rec := records[item.workload_id]).realized_delay_s is not None
@@ -179,19 +185,32 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--split", choices=("all", "tuning", "holdout"), default="all")
-    parser.add_argument("--policy", choices=CONFIGS, default=RECOMMENDED, help="frozen policy to validate on holdout")
+    parser.add_argument(
+        "--policy", choices=CONFIGS, default=RECOMMENDED, help="policy for a single scenario or holdout",
+    )
+    parser.add_argument("--scenario", choices=sorted(set(TUNING + HOLDOUT)))
+    parser.add_argument("--seed", type=int, help="optional demand perturbation for a single scenario")
     parser.add_argument("--workers", type=int, default=1)
     args = parser.parse_args()
+    if args.seed is not None and args.scenario is None:
+        parser.error("--seed requires --scenario")
     if args.workers < 1:
         parser.error("--workers must be positive")
-    git = lambda *args: subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
+
     if git("status", "--porcelain", "--untracked-files=no"):
         parser.error("benchmark evidence requires a clean tracked worktree")
     revision = git("rev-parse", "HEAD")
     cases = []
-    if args.split in {"all", "tuning"}:
-        cases += [Case("tuning", scenario, None, policy) for scenario in TUNING for policy in (*BASELINES, *CONFIGS)]
-    if args.split in {"all", "holdout"}:
+    if args.scenario:
+        cases = [Case("single", args.scenario, args.seed, policy) for policy in (*BASELINES, args.policy)]
+    if not args.scenario and args.split in {"all", "tuning"}:
+        cases += [
+            Case("tuning", scenario, None, policy)
+            for scenario in TUNING for policy in (*BASELINES, *CONFIGS)
+        ]
+    if not args.scenario and args.split in {"all", "holdout"}:
         cases += [
             Case("holdout", scenario, seed, policy)
             for scenario in HOLDOUT for seed in SEEDS for policy in (*BASELINES, args.policy)
@@ -205,6 +224,7 @@ def main() -> None:
     if git("rev-parse", "HEAD") != revision or git("status", "--porcelain", "--untracked-files=no"):
         raise RuntimeError("execution revision changed during benchmark")
     compare_pairs(results)
+    world = load_world()
     report = {
         "schema_version": "0.1.0",
         "report_kind": "onegov-performance-comparison",
@@ -217,14 +237,20 @@ def main() -> None:
         "command": sys.orig_argv,
         "holdout_policy": args.policy,
         "configurations": {name: asdict(p) for name, p in CONFIGS.items()},
-        "replay": {"offer_rule": "default-model-reference-work-v1", "chunk_s": 300, "drain_slots": 32,
-                   "slot_seconds": load_world().policy.slot_seconds, "policy_version": load_world().policy.version},
+        "replay": {
+            "offer_rule": "default-model-reference-work-v1",
+            "chunk_s": 300,
+            "drain_slots": 32,
+            "slot_seconds": world.policy.slot_seconds,
+            "policy_version": world.policy.version,
+        },
         "pareto": {split: pareto(results, split) for split in {row["split"] for row in results}},
         "results": results,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     # Keep one compact, independently addressable result object per line.
-    metadata = json.dumps({k: v for k, v in report.items() if k != "results"}, sort_keys=True, allow_nan=False)
+    metadata = json.dumps({k: v for k, v in report.items() if k != "results"},
+                          sort_keys=True, allow_nan=False)
     rows = ",\n".join(json.dumps(row, sort_keys=True, allow_nan=False) for row in results)
     args.out.write_text(metadata[:-1] + ',\n"results": [\n' + rows + "\n]}\n", encoding="utf-8")
 

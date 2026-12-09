@@ -65,7 +65,8 @@ def replay(
                 yield chunk
 
         def pick(request, snapshots, original_world, mode):
-            if current is None or current.request is not request or original_world is not world or mode != "fair-share":
+            if (current is None or current.request is not request
+                    or original_world is not world or mode != "fair-share"):
                 raise RuntimeError("native replay changed its planning call sequence")
             return planner.pick(current, snapshots)
 

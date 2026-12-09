@@ -39,6 +39,11 @@ CONFIGS = {p.name: p for p in (
     Policy("weighted-fifo", order="fifo", routing="native", hold=0),
     Policy("deadline-local", routing="native", hold=0),
     Policy("deadline-spread", routing="spread", hold=0),
+    Policy("spread-protect", routing="spread"),
+    Policy("spread-forecast", routing="spread", hold=0, forecast=0.5),
+    Policy("spread-aged", routing="spread", age_slots=8),
+    Policy("spread-aged-wide", routing="spread", age_slots=8, age_work=900),
+    Policy("spread-aged-max", routing="spread", age_slots=8, age_work=1800),
     Policy("deadline-pack", hold=0),
     Policy("deadline-protect"),
     Policy("deadline-half-hold", hold=0.5),
@@ -239,12 +244,15 @@ class Planner:
             hold = max(self.policy.hold * self.remaining.get(site.id, 0),
                        self.policy.forecast * self.forecast.get(site.id, 0))
             cap = snap.capacity_s * (1 - self.world.policy.fair_share.critical_reserve_share)
-            noncritical = snap.total_load_s - snap.load_by_priority.get(self.world.policy.tiers["kritiek"].priority, 0)
+            critical_priority = self.world.policy.tiers["kritiek"].priority
+            noncritical = snap.total_load_s - snap.load_by_priority.get(critical_priority, 0)
             spare = min(snap.capacity_s - snap.total_load_s, cap - noncritical)
             if relation != "eigen" and len(destinations) > 1 and hold and work > spare - hold:
                 hold_blocked.append(cand)
 
-        open_candidates = [c for c in candidates if c.admission_reason == "accepted" and c not in hold_blocked]
+        open_candidates = [
+            c for c in candidates if c.admission_reason == "accepted" and c not in hold_blocked
+        ]
         if hold_blocked:
             self.counters["soft_hold_candidates"] += len(hold_blocked)
             if not open_candidates:
@@ -263,7 +271,9 @@ class Planner:
                 c.cost_eur, c.site,
             ))
         else:
-            chosen = min(open_candidates, key=lambda c: (c.est_delay_s, c.relation != "eigen", c.cost_eur, c.site))
+            chosen = min(
+                open_candidates, key=lambda c: (c.est_delay_s, c.relation != "eigen", c.cost_eur, c.site),
+            )
         self.counters["borrowed"] += int(chosen.borrowed)
         return _decision(req, req.model_class, label, None, chosen, tier,
                          ["Placed by deadline, local preference and receiver headroom."], candidates)
