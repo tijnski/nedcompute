@@ -1,0 +1,69 @@
+{
+  "audit": {
+    "independently_replayed_certified_height": 46,
+    "matching_validators": 4,
+    "native_checkpoint": "verified_hybrid_signatures",
+    "verified_inclusions": 4
+  },
+  "competing_bids": {
+    "higher_bid_first_allocation": 42,
+    "lower_bid_later_allocation": 44,
+    "lower_bid_retained_pending": true,
+    "provider_site": "uvo-rc1",
+    "same_submission_block": true,
+    "tier": "interactief"
+  },
+  "profile": "block-market-v2-single-host-secure-mock",
+  "public_federated": {
+    "allocation_height": 26,
+    "classification": "openbaar",
+    "consumer_delta": -2,
+    "input_tokens": 14,
+    "native_receipt_commitment": "449968eb2d6f275244d35923a5caf50eab245847d5cb9013825accbfde0e11dc",
+    "origin": "gemeenten",
+    "output_tokens": 12,
+    "provider_org": "uitvoering",
+    "provider_site": "uvo-rc1",
+    "receipt_inclusion_verified": true,
+    "refunded": 6,
+    "reserved": 8,
+    "settled": 2,
+    "settlement_height": 28,
+    "supplier_delta": 2,
+    "tariff": "pay-as-ask/v2",
+    "tier": "laag",
+    "usage_source": "mock_token_estimate",
+    "work_milli_rwu": 9
+  },
+  "refused": {
+    "lower_classification": 403,
+    "unauthorised_urgent": 403
+  },
+  "source": "2bb472400edc219ce2c40b48f22e509ca89c8378",
+  "special_at_origin": {
+    "allocation_height": 29,
+    "classification": "bijzonder",
+    "input_tokens": 14,
+    "native_receipt_commitment": "671ecd332e79ab2b60c842aa7d23a6b37b3f54fac1b9dda13c584c2ca1e6cf7b",
+    "origin": "gemeenten",
+    "output_tokens": 13,
+    "provider_org": "gemeenten",
+    "provider_site": "gem-shared",
+    "receipt_inclusion_verified": true,
+    "refunded": 1,
+    "reserved": 2,
+    "settled": 1,
+    "settlement_height": 31,
+    "tariff": "pay-as-ask/v2",
+    "tier": "batch",
+    "usage_source": "mock_token_estimate",
+    "work_milli_rwu": 3
+  },
+  "special_without_local_capacity": {
+    "dispatched": false,
+    "observed_states": [
+      "PENDING",
+      "EXPIRED"
+    ]
+  }
+}
