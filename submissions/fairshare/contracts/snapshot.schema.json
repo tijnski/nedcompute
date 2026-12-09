@@ -1,0 +1,638 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tijnski/onegov3-inferentie-netwerk/contracts/snapshot-0.1.0",
+  "title": "OneGov read-only demo snapshot — target interface 0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "fixture": {
+      "type": "boolean"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "stale_after_s": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "commit_sha": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "policy_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "routing_mode": {
+      "enum": [
+        "naive",
+        "coordinated",
+        "fair-share"
+      ]
+    },
+    "organisations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "ministerie",
+              "uitvoering",
+              "provincie",
+              "gemeenten"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "local_provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "local_provider_ids"
+        ]
+      }
+    },
+    "providers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner_org": {
+            "enum": [
+              "ministerie",
+              "uitvoering",
+              "provincie",
+              "gemeenten",
+              null
+            ]
+          },
+          "kind": {
+            "enum": [
+              "organisation",
+              "commercial"
+            ]
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "degraded",
+              "unavailable",
+              "unconfigured",
+              "unknown"
+            ]
+          },
+          "observed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "execution_mode": {
+            "enum": [
+              "mock",
+              "live"
+            ]
+          },
+          "model_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "capacity": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "limit_work_units": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "outstanding_work_units": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "unit": {
+                "const": "reference_work_units"
+              },
+              "measurement_source": {
+                "enum": [
+                  "simulator",
+                  "gateway_clock",
+                  "provider_response",
+                  "gpu_telemetry",
+                  null
+                ]
+              },
+              "physical_gpu_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "required": [
+              "limit_work_units",
+              "outstanding_work_units",
+              "unit",
+              "measurement_source",
+              "physical_gpu_count"
+            ]
+          },
+          "queued_requests": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "in_flight_requests": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "budget_remaining_eur": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "owner_org",
+          "kind",
+          "region",
+          "status",
+          "observed_at",
+          "execution_mode",
+          "model_id",
+          "capacity",
+          "queued_requests",
+          "in_flight_requests",
+          "budget_remaining_eur"
+        ]
+      }
+    },
+    "requests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attempt_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "origin_org": {
+            "enum": [
+              "ministerie",
+              "uitvoering",
+              "provincie",
+              "gemeenten"
+            ]
+          },
+          "provider_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "policy_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "data_class": {
+            "enum": [
+              "openbaar",
+              "intern",
+              "vertrouwelijk",
+              "bijzonder"
+            ]
+          },
+          "tier": {
+            "enum": [
+              "kritiek",
+              "interactief",
+              "batch"
+            ]
+          },
+          "model_profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "input_tokens_estimate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "max_output_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "reserved_work_units": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "deadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "state": {
+            "enum": [
+              "reserved",
+              "queued",
+              "running",
+              "completed",
+              "rejected",
+              "failed",
+              "cancelled",
+              "unknown"
+            ]
+          },
+          "reason_code": {
+            "enum": [
+              "accepted",
+              "policy_denied",
+              "unauthorized",
+              "invalid_request",
+              "deadline_expired",
+              "duplicate_attempt",
+              "capacity_exhausted",
+              "queue_full",
+              "local_protection",
+              "critical_reserve",
+              "fair_share_wait",
+              "budget_exhausted",
+              "provider_unavailable",
+              "provider_error",
+              "outcome_unknown",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "reserved_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "execution_mode": {
+            "enum": [
+              "mock",
+              "live"
+            ]
+          },
+          "measurement_source": {
+            "enum": [
+              "simulator",
+              "gateway_clock",
+              "provider_response",
+              "gpu_telemetry",
+              null
+            ]
+          },
+          "usage": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "input_tokens_actual": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "output_tokens_actual": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "usage_source": {
+                "enum": [
+                  "estimated",
+                  "provider_reported",
+                  "unavailable"
+                ]
+              },
+              "cost_eur": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "tariff_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "input_tokens_actual",
+              "output_tokens_actual",
+              "usage_source",
+              "cost_eur",
+              "tariff_version"
+            ]
+          }
+        },
+        "required": [
+          "request_id",
+          "attempt_id",
+          "origin_org",
+          "provider_id",
+          "policy_version",
+          "data_class",
+          "tier",
+          "model_profile",
+          "model_id",
+          "input_tokens_estimate",
+          "max_output_tokens",
+          "reserved_work_units",
+          "deadline",
+          "state",
+          "reason_code",
+          "reserved_at",
+          "started_at",
+          "finished_at",
+          "execution_mode",
+          "measurement_source",
+          "usage"
+        ]
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attempt_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "origin_org": {
+            "enum": [
+              "ministerie",
+              "uitvoering",
+              "provincie",
+              "gemeenten"
+            ]
+          },
+          "selected_provider_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason_code": {
+            "enum": [
+              "accepted",
+              "policy_denied",
+              "unauthorized",
+              "invalid_request",
+              "deadline_expired",
+              "duplicate_attempt",
+              "capacity_exhausted",
+              "queue_full",
+              "local_protection",
+              "critical_reserve",
+              "fair_share_wait",
+              "budget_exhausted",
+              "provider_unavailable",
+              "provider_error",
+              "outcome_unknown",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "excluded_provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "attempt_id",
+          "origin_org",
+          "selected_provider_id",
+          "allowed",
+          "reason_code",
+          "explanation",
+          "excluded_provider_ids"
+        ]
+      }
+    },
+    "shares": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "org_id": {
+            "enum": [
+              "ministerie",
+              "uitvoering",
+              "provincie",
+              "gemeenten"
+            ]
+          },
+          "tier": {
+            "enum": [
+              "kritiek",
+              "interactief",
+              "batch"
+            ]
+          },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "reserved_work_units": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "served_work_units": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "borrowed_work_units": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "unit": {
+            "const": "reference_work_units"
+          },
+          "measurement_source": {
+            "enum": [
+              "simulator",
+              "gateway_clock",
+              "provider_response",
+              "gpu_telemetry",
+              null
+            ]
+          }
+        },
+        "required": [
+          "org_id",
+          "tier",
+          "weight",
+          "reserved_work_units",
+          "served_work_units",
+          "borrowed_work_units",
+          "unit",
+          "measurement_source"
+        ]
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "provider_id",
+          "code",
+          "message"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "fixture",
+    "generated_at",
+    "stale_after_s",
+    "run_id",
+    "commit_sha",
+    "policy_version",
+    "routing_mode",
+    "organisations",
+    "providers",
+    "requests",
+    "decisions",
+    "shares",
+    "errors"
+  ]
+}
