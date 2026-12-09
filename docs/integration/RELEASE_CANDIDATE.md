@@ -1,6 +1,10 @@
 # Release candidate: what was combined and how
 
-Branch `hackathon/release-candidate`, built on `hackathon/integration` at `b413677` on 9 December 2026. It is a proposal for the integration branch: nothing was merged on GitHub, nothing was pushed to `hackathon/integration` or `main`, the repository's visibility was not changed and nothing was submitted.
+Branch `hackathon/release-candidate`, built on `hackathon/integration` at `b413677` on 9 December 2026.
+
+**Adopted.** On 9 December at 21:34 CET [pull request #13](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/13) was merged into `hackathon/integration` on GitHub from the repository owner's account, at candidate head `dbcf337`. The merge commit `ea40bf0` has the same tree as `dbcf337`. The integrator who built this branch did not perform that merge. Pull requests #5 to #10 are thereby merged; #11 and #12 were closed, their content being part of #7's branch.
+
+**Follow-up, not yet on the integration branch.** Commits after `dbcf337` on this branch: the self-hosted gate on this branch, the repairs from two reviews and corrected documents. Nothing was pushed to `main`, the repository's visibility was not changed and nothing was submitted.
 
 Synthetic prototype. The limits of each part are those of its own documents; combining the parts verified that they work side by side, not that they form one production system.
 
@@ -51,8 +55,8 @@ The parts are in one codebase and one portal, and they pass one gate. They are n
 1. Which blob design is wanted: the commitment-plus-sidecar design here, or ciphertext inside blocks. See `submissions/fairshare/zk-audit/BLOB_LEDGER.md`.
 2. #5 names four real public organisations as illustrative mock validators and replaces the sentence that the portal shows no real organisations. That is a presentation decision.
 3. Evidence and documents of #6 and #10 contain machine, instance and account identifiers, an SSH host alias and billing observations. See [Before publication](#before-publication).
-4. **Hosted CI does not start.** The account's payment or spending limit stops every hosted `validate` job before its first step; a re-run on 9 December at 21:14 CET ([run 48385948163](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48385948163)) was refused the same way. Only the account owner can lift that. A draft pull request for this branch starts `validate` by itself once it is lifted.
-5. **Self-hosted CI has not seen this branch.** The Google Cloud workflow runs only on a push to `hackathon/integration`, and nothing was pushed there. Its last run, on `b413677`, passed. Both workflow files now install the gateway's requirements, which the gate needs. The self-hosted job keeps its limit of 18 minutes because that bounds paid runner time; the gate itself now takes about eleven minutes on the integrator's machine against under six before, so the limit may be too tight for the combined version.
+4. **Hosted CI does not start.** The account's payment or spending limit stops every hosted `validate` job before its first step; a re-run on 9 December at 21:14 CET ([run 48385948163](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48385948163)) was refused the same way. Only the account owner can lift that. A pull request against the integration branch starts `validate` by itself once it is lifted.
+5. **Self-hosted CI.** The Google Cloud workflow passed on the adopted candidate: [run 48399192878](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48399192878) on `ea40bf0`, the gate itself in 606 seconds, the job in under eleven minutes of its 18. On the owner's instruction the same workflow now also runs on a push to this branch and to the branch of an open pull request; the autoscaler's list of branches was extended to match. Each such run uses paid runner time, and a commit that reaches two listed branches is qualified twice.
 
 ## Independent review of the merges
 
@@ -76,7 +80,21 @@ Known and left as they are:
 - **The gateway's publisher and the rule of #12.** A staged replica with less than the minimum lifetime left is offered every second until it expires, at most a minute. A stream that exhausts its quota of 4,096 replicas per retention period keeps retrying and holds later intervals.
 - **A block whose blob expired** before three validators stored a vote cannot be completed.
 
-The reviewer confirmed, among other things: one validator-side sidecar implementation and one `register_blob`; no duplicate definitions and no import of a missing name; hybrid votes signed and stored correctly in both branches of the lock logic, with no silent downgrade; the erasure hook called for every sequence position before the durable marks; three writable portal routes, each behind a loopback host check, with every other method answering 405; and conserved credits across escrow, job holds and worker settlement.
+The reviewer confirmed, among other things: one validator-side sidecar implementation and one `register_blob`; no duplicate definitions and no import of a missing name; hybrid votes signed and stored correctly in both branches of the lock logic, with no silent downgrade; the erasure hook called for every sequence position before the durable marks; three writable portal routes, each behind a loopback host check, with PUT, PATCH, DELETE and every other POST path answering 405; and conserved credits across escrow, job holds and worker settlement.
+
+## Review of the follow-up commits
+
+A further review read the follow-up commits for bugs and ran the affected tests. Its findings, with what was done:
+
+| Finding | Repair |
+|---|---|
+| A proof was thrown away when a validator's storage refused the block, and the interval was proved again. The second proof does not fit the block the validators prepared, so the chain stopped. Older than the merges. | A storage refusal is now one of the answers after which the same proof is offered again. Tested at the pipeline and against a real validator process. |
+| With the reviewed default restored, a chain with a retention under two minutes and no stated minimum lifetime was accepted but could never hold a replica, and nothing said so. | Such a genesis is refused (`blob_min_lifetime_required`). A stated minimum must lie below the retention. The pipeline reports `replica_lifetime_too_short` when a chain's own rule leaves no room. |
+| A validator that voted for a proposal that never got its quorum kept that proposal's expiry when the others certified the same bytes with another one. Older than the merges. | The certified block decides: on commit an existing row takes the committed expiry and height. |
+| A new test compared a constant with itself. | It now drives a validator process into a storage refusal and checks the answer against the retry rules. |
+| The workflow listed the branches of pull requests, but a push starts a run only if the pushed commit carries that list, and those branches carried the old file. | Moot after adoption. The list is now the integration branch, this branch and the one open pull request. |
+| Two worklogs of other workstreams had been edited to remove absolute home paths, against the rule that each workstream updates only its own worklog. | Reverted. The paths are listed under [Before publication](#before-publication). |
+| These documents still described the state before the adoption and before the Linux run. | Corrected. |
 
 ## Before publication
 
@@ -104,6 +122,8 @@ The history of this branch was scanned with Gitleaks (143 commits, no leaks foun
 | Audit demo | 7 certified blocks and 3 proofs verified |
 | Live selftest | An open and a sealed job each finished with a verified proof; the replica was held by 4 validators |
 
-The earlier head `9f0fe4b` passed the same gate with 546 Python tests. No Linux run of this branch exists; see open points 4 and 5.
+The earlier head `9f0fe4b` passed the same gate with 546 Python tests.
+
+**Linux.** The self-hosted Google Cloud runner passed the same gate on `ea40bf0`, the merge of candidate head `dbcf337` into the integration branch, on 9 December at 21:47 CET: [run 48399192878](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48399192878). `dbcf337` differs from `3825795` in documents and the two workflow files only. Hosted runners have not run it; see open point 4.
 
 Observed by hand with `python -m inferentienet.netcompute --api`, outside the gate: a request through the OpenAI SDK and one through OpenCode 2.4.2, both against the local API, returned the mock answer. Each was registered and proven on the gateway's audit ledger within about 18 seconds, its credits were reserved in provider escrow, and its replica was held by 4 validators. A payout needs a cohort of five requests and was not observed. A live job completed next to it in the same portal. The answers are simulated: no model ran.

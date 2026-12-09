@@ -2,19 +2,14 @@ name: OneGov Google Cloud integration
 
 on:
   push:
+    # The integration branch, the release candidate and the branches of open pull requests.
     # The same list is configured in the autoscaler, which starts a runner only for these
     # branches. A branch that is here but not there would wait for a runner that never comes.
+    # A push starts a run only when the pushed commit itself carries this list.
     branches:
       - hackathon/integration
       - hackathon/release-candidate
-      - hackathon/mock-validator-roster
-      - hackathon/physical-gpu-runtime
-      - hackathon/netcompute-demo
-      - hackathon/openai-compatible-audit-gateway
-      - hackathon/held-provider-adapter
-      - hackathon/dual-gpu-vllm
-      - hackathon/netcompute-pq-votes
-      - hackathon/netcompute-blob-ledger
+      - hackathon/block-driven-compute-market
 
 permissions:
   contents: read

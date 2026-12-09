@@ -10,7 +10,7 @@ The [portal/backend qualification record](../../evidence/integration/20261209-po
 
 The frontend consumes advertised market/audit capabilities and their independent recorded summaries, preserves correct unit and lifecycle meanings, and clears unavailable module values. [Portal contract](../../submissions/fairshare/contracts/portal.md) · [Capability tests](../../tooling/tests/test_portal_capabilities.py) · [Browser data-to-screen tests](../../submissions/fairshare/dashboard/test_dashboard.py)
 
-The [earlier combined result](../../evidence/integration/20261209-combined/README.md) remains tied to `33d2d891` and its recorded code-equivalent candidates. No Linux run of the release candidate exists; local qualification does not imply a Linux pass. Historical evidence below retains its original source identity.
+The [earlier combined result](../../evidence/integration/20261209-combined/README.md) remains tied to `33d2d891` and its recorded code-equivalent candidates. On Linux the self-hosted runner passed the same gate on the adopted candidate, `ea40bf0` ([run 48399192878](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48399192878)); results stay scoped to their revisions. Historical evidence below retains its original source identity.
 
 ## Claim-to-source map
 
