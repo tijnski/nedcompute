@@ -78,12 +78,15 @@ def settlement(service, view):
         if not verify_proof(seq.network.genesis, block["header"], record["votes"], proof(block, index)):
             raise RuntimeError("settlement has no valid inclusion proof")
         receipt = block["transactions"][index]["payload"]
+        unit_price = json.loads(receipt["wire"])["payload"]["unit_price"]
+    assert (receipt["units"] * unit_price + 9_999) // 10_000 == view["cost"]
     return {
         "classification": view["classification"], "tier": view["tier"], "provider_site": view["site"],
         "allocation_height": view["allocation_height"], "settlement_height": view["receipt_height"],
         "native_receipt_commitment": view["receipt"], "receipt_inclusion_verified": True,
         "input_tokens": receipt["input_tokens"], "output_tokens": receipt["output_tokens"],
         "usage_source": receipt["source"], "work_milli_rwu": receipt["units"], "tariff": TARIFF,
+        "price_credit_hundredths_per_100_milli_rwu": unit_price,
         "reserved": view["escrow"], "settled": view["cost"], "refunded": view["refund"],
     }
 
