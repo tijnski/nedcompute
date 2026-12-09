@@ -99,16 +99,21 @@ class StrictGateway:
         self.origin_rows = {}
         self.local = {}
         self.mock = MockBackend()
+        shared_policy = gateway.world.policy
+        fair_share = getattr(shared_policy, "fair_share", None)
+        self.policy_version = getattr(shared_policy, "version", "runtime-demo-0.1")
         for site_id, st in gateway.own.items():
             capacity = st.rate * st.slot_seconds
             if capacity <= 0:
                 continue
-            # Frozen admission interface. Agent 1's policy configuration needs combined review.
+            # Production uses the same absolute policy as Agent 1's planner.
             policy = (
                 admission_policy(site_id, capacity)
                 if admission_policy
+                else fair_share.admission_policy(capacity, self.policy_version, st.site)
+                if fair_share is not None
                 else api.AdmissionPolicy(
-                    version="runtime-demo-0.1",
+                    version=self.policy_version,
                     max_queue_requests=32,
                     max_request_work_units=capacity,
                     local_reserved_work_units=capacity * (1 - st.site.max_external_share),
@@ -125,15 +130,15 @@ class StrictGateway:
         self.cloud = None
         if live:
             policy = api.AdmissionPolicy(
-                version="runtime-demo-0.1",
+                version=self.policy_version,
                 max_queue_requests=8,
                 max_request_work_units=100,
                 local_reserved_work_units=0,
                 critical_reserved_work_units=0,
-                org_weights={o: 1.0 for o in ORGS},
+                org_weights=dict(fair_share.org_weights) if fair_share else {o: 1.0 for o in ORGS},
                 tier_order=TIERS,
-                borrow_idle=True,
-                window_seconds=900,
+                borrow_idle=fair_share.borrow_idle if fair_share else True,
+                window_seconds=fair_share.window_seconds if fair_share else 900,
             )
             # This is a gateway-side reference work limit, never a cloud GPU claim.
             self.cloud = ReceiverRuntime(
@@ -214,9 +219,21 @@ class StrictGateway:
                         snap.outstanding_work_units - (rt.capacity - rt.policy.critical_reserved_work_units),
                     ),
                     load_by_priority=loads,
+                    reserved_by_org_tier=snap.reserved_by_org_tier,
+                    served_by_org_tier=snap.served_by_org_tier,
+                    pending_by_org_tier=snap.pending_by_org_tier,
+                    queued_requests=snap.queued_requests,
+                    now=snap.now,
+                    window_started_at=snap.window_started_at,
                     utilisation=snap.outstanding_work_units / rt.capacity,
                 )
-        return {"org": self.gw.org, "simulated": True, "runtime": True, "sites": sites}
+        return {
+            "org": self.gw.org,
+            "simulated": True,
+            "runtime": True,
+            "policy_version": self.policy_version,
+            "sites": sites,
+        }
 
     def snapshots(self):
         result = {}
@@ -228,7 +245,12 @@ class StrictGateway:
                 continue
             try:
                 status, body, _ = request_json(url + "/federation/v1/status", timeout=self.gw.timeout)
-                if status != 200 or body.get("org") != org or body.get("runtime") is not True:
+                if (
+                    status != 200
+                    or body.get("org") != org
+                    or body.get("runtime") is not True
+                    or body.get("policy_version") != self.policy_version
+                ):
                     continue
                 for sid, st in body["sites"].items():
                     site = self.gw.world.network.sites.get(sid)
@@ -240,11 +262,26 @@ class StrictGateway:
 
     @staticmethod
     def site_snapshot(st):
+        # The frozen starter still supports the old constructor in isolated tests.
+        fields = SiteSnapshot.__dataclass_fields__
+        attributed = {
+            name: st[name]
+            for name in (
+                "reserved_by_org_tier",
+                "served_by_org_tier",
+                "pending_by_org_tier",
+                "queued_requests",
+                "now",
+                "window_started_at",
+            )
+            if name in fields
+        }
         return SiteSnapshot(
             capacity_s=st["capacity_s"],
             load_by_priority={int(k): v for k, v in st["load_by_priority"].items()},
             external_load_s=st["external_load_s"],
             external_by_tier=st["external_by_tier"],
+            **attributed,
         )
 
     @staticmethod
@@ -416,7 +453,7 @@ class StrictGateway:
                 attempt_id=aid,
                 origin_org=org,
                 provider_id=selected,
-                policy_version="runtime-demo-0.1",
+                policy_version=self.policy_version,
                 data_class=dc,
                 tier=tier,
                 model_profile=task,
@@ -667,7 +704,7 @@ class StrictGateway:
             stale_after_s=10,
             run_id=self.run_id,
             commit_sha=self.commit_sha,
-            policy_version="runtime-demo-0.1",
+            policy_version=self.policy_version,
             routing_mode=self.mode,
             organisations=orgs,
             providers=providers,

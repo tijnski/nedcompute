@@ -109,7 +109,23 @@ def req(aid, work=40, origin="gemeenten", tier="interactief", deadline=None, eli
     )
 
 
+@pytest.fixture(params=["double", "real"])
+def admission_api(request):
+    if request.param == "double":
+        return API
+    return pytest.importorskip("inferentienet.admission", reason="agent 1 not present in isolated branch")
+
+
+def policy_for(api, **overrides):
+    return api.AdmissionPolicy(**vars(policy(**overrides)))
+
+
+def request_for(api, q):
+    return api.AdmissionRequest(**vars(q)) if isinstance(q, SimpleNamespace) else q
+
+
 def submit(rt, q, b):
+    q = request_for(rt.api, q)
     return rt.submit(
         q, BackendRequest(q.request_id, q.attempt_id, q.origin_org, "uvo-rc1", "test", [], 1), b, 1
     )
@@ -120,9 +136,15 @@ def outstanding(rt):
         return rt._snapshot().outstanding_work_units
 
 
-def test_concurrent_hardcap_external_and_critical():
+def test_concurrent_hardcap_external_and_critical(admission_api):
     b = BlockingMock()
-    rt = ReceiverRuntime(org="uitvoering", admission=API, policy=policy(), capacity=100, concurrency=1)
+    rt = ReceiverRuntime(
+        org="uitvoering",
+        admission=admission_api,
+        policy=policy_for(admission_api),
+        capacity=100,
+        concurrency=1,
+    )
     try:
         gate = threading.Barrier(8)
 
@@ -153,13 +175,13 @@ def test_concurrent_hardcap_external_and_critical():
         rt.close()
 
 
-def test_queue_bound_expiry_cancellation_and_window():
+def test_queue_bound_expiry_cancellation_and_window(admission_api):
     b = BlockingMock()
     clock = [100.0]
     rt = ReceiverRuntime(
         org="uitvoering",
-        admission=API,
-        policy=policy(max_queue_requests=1),
+        admission=admission_api,
+        policy=policy_for(admission_api, max_queue_requests=1),
         capacity=100,
         concurrency=1,
         clock=lambda: clock[0],
@@ -182,9 +204,15 @@ def test_queue_bound_expiry_cancellation_and_window():
         rt.close()
 
 
-def test_duplicate_foreign_attempt_and_io_outside_lock():
+def test_duplicate_foreign_attempt_and_io_outside_lock(admission_api):
     b = BlockingMock()
-    rt = ReceiverRuntime(org="uitvoering", admission=API, policy=policy(), capacity=100, concurrency=1)
+    rt = ReceiverRuntime(
+        org="uitvoering",
+        admission=admission_api,
+        policy=policy_for(admission_api),
+        capacity=100,
+        concurrency=1,
+    )
     try:
         q = req("a")
         a = submit(rt, q, b)
@@ -201,7 +229,7 @@ def test_duplicate_foreign_attempt_and_io_outside_lock():
         rt.close()
 
 
-def test_budget_concurrent_timeout_retains_reservations():
+def test_budget_concurrent_timeout_retains_reservations(admission_api):
     entered = threading.Event()
     release = threading.Event()
 
@@ -216,7 +244,12 @@ def test_budget_concurrent_timeout_retains_reservations():
     live = backend(t)
     charge = live.reserve_cost(request())
     rt = ReceiverRuntime(
-        org="uitvoering", admission=API, policy=policy(), capacity=100, concurrency=1, budget=charge
+        org="uitvoering",
+        admission=admission_api,
+        policy=policy_for(admission_api),
+        capacity=100,
+        concurrency=1,
+        budget=charge,
     )
 
     def call(i):
@@ -226,7 +259,7 @@ def test_budget_concurrent_timeout_retains_reservations():
         b = BackendRequest(
             q.request_id, aid, q.origin_org, b.provider_id, b.model_id, b.messages, b.max_output_tokens
         )
-        return rt.submit(q, b, live, 1)
+        return rt.submit(request_for(admission_api, q), b, live, 1)
 
     try:
         with ThreadPoolExecutor(max_workers=6) as pool:
@@ -422,4 +455,78 @@ def test_greenpt_gateway_end_to_end_with_transport_double(world, tmp_path, monke
         for g, server, _ in started:
             server.shutdown()
             server.server_close()
+            g.runtime.close()
+
+
+def test_real_fairshare_http_attribution_and_policy(world):
+    pytest.importorskip("inferentienet.admission", reason="agent 1 not integrated on this branch")
+    from inferentienet.router import Request, planning_admission
+
+    client = {o: "client-" + o + "-x" * 20 for o in ORGS}
+    peer = {o: "peer-" + o + "-x" * 20 for o in ORGS}
+    started = start_all(
+        world,
+        use_default_ports=False,
+        runtime_options=dict(creds=(client, peer, {o: "" for o in ORGS}), mode="fair-share"),
+    )
+    gws = {g.org: g for g, _, _ in started}
+    urls = {g.org: f"http://127.0.0.1:{s.server_address[1]}" for g, s, _ in started}
+    block = BlockingMock()
+    for g in gws.values():
+        g.runtime.mock = block
+        for site_id, rt in g.runtime.local.items():
+            site = world.network.sites[site_id]
+            assert rt.policy == world.policy.fair_share.admission_policy(
+                rt.capacity, world.policy.version, site
+            )
+    headers = {
+        "Authorization": "Bearer " + client["gemeenten"],
+        "X-Data-Class": "vertrouwelijk",
+        "X-Request-Id": str(uuid.uuid4()),
+        "X-Attempt-Id": str(uuid.uuid4()),
+    }
+    body = {"model": "auto", "messages": [{"role": "user", "content": "Fictieve taak"}], "max_tokens": 64}
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(
+                request_json, urls["gemeenten"] + "/v1/chat/completions", body, headers, timeout=15
+            )
+            try:
+                assert block.started.wait(3)
+                snapshots = gws["gemeenten"].runtime.snapshots()
+                active = [(sid, st) for sid, st in snapshots.items() if st.external_load_s > 0]
+                assert len(active) == 1
+                sid, st = active[0]
+                site = world.network.sites[sid]
+                assert site.owner != "gemeenten"
+                assert st.reserved_by_org_tier["gemeenten"]["interactief"] == pytest.approx(
+                    st.external_load_s
+                )
+                assert st.total_load_s == pytest.approx(st.external_load_s)
+                assert st.queued_requests == 0 and st.pending_by_org_tier == {}
+                assert st.now >= st.window_started_at > 0
+                q = Request("gemeenten", "interactief", "vertrouwelijk", "chat", 8, 8, id="probe")
+                d = planning_admission(q, st, site, 1.0, world, "middel")
+                assert d.allowed, d.reason_code
+                _, snap, _ = request_json(urls["ministerie"] + "/demo/v1/snapshot")
+                assert snap["policy_version"] == world.policy.version
+                assert any(
+                    row["state"] == "running" and row["attempt_id"] == headers["X-Attempt-Id"]
+                    for row in snap["requests"]
+                )
+            finally:
+                block.release.set()
+            status, response, _ = future.result(timeout=10)
+        assert status == 200 and response["routing"]["outcome"] == "federatie"
+        st = gws["gemeenten"].runtime.snapshots()[sid]
+        assert st.external_load_s == 0
+        assert st.served_by_org_tier["gemeenten"]["interactief"] > 0
+        assert block.calls == 1
+        assert request_json(urls["gemeenten"] + "/v1/chat/completions", body, headers)[1] == response
+        assert block.calls == 1
+    finally:
+        block.release.set()
+        for g, srv, _ in started:
+            srv.shutdown()
+            srv.server_close()
             g.runtime.close()
