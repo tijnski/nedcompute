@@ -1,0 +1,14 @@
+# Operator ceilings; the regional pricing endpoint must confirm them at live startup.
+# Default mock only; a nonzero allocation requires explicit server configuration.
+version: greenpt-eu-ceilings-2026-12-09
+provider_id: greenpt-eu
+base_url: https://api.eu.greenpt.ai/v1
+model_id: gemma4
+input_eur_per_million: '0.50'
+output_eur_per_million: '1.50'
+account_budget_eur: '0'
+org_budgets_eur:
+  ministerie: '0'
+  uitvoering: '0'
+  provincie: '0'
+  gemeenten: '0'
