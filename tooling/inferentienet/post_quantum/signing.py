@@ -383,47 +383,71 @@ class HybridRegistry:
         validate_payload: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         """Accept exactly once in this registry, after both signatures and freshness."""
+        with self._transaction() as db:
+            return self._accept_in_transaction(
+                db,
+                wire,
+                expected_kind=expected_kind,
+                expected_issuer=expected_issuer,
+                expected_audience=expected_audience,
+                now=now,
+                validate_payload=validate_payload,
+            )
+
+    def _accept_in_transaction(
+        self,
+        db: sqlite3.Connection,
+        wire: bytes,
+        *,
+        expected_kind: str,
+        expected_issuer: str,
+        expected_audience: str,
+        now: int | None = None,
+        validate_payload: Callable[[dict[str, Any]], None] | None = None,
+    ) -> dict[str, Any]:
+        """Internal seam: caller owns the immediate transaction on this registry DB."""
+        if not db.in_transaction:
+            raise RuntimeError("active registry transaction required")
         now = _now(now)
         header = _decode(wire)
         _validate_header(header)
         if header["issuer"] != expected_issuer:
             raise Rejected("unexpected_issuer")
-        with self._transaction() as db:
-            row = db.execute(
-                "SELECT ed,pq,active_from,status FROM key_records WHERE key_id=? AND org=?",
-                (header["key_id"], expected_issuer),
-            ).fetchone()
-            if row is None or row[3] != "active":
-                raise Rejected("unknown_retired_or_revoked_key")
-            body = verify_signature(
-                wire,
-                HybridPublicKey(expected_issuer, row[0], row[1]),
-                expected_kind=expected_kind,
-                expected_issuer=expected_issuer,
-                expected_audience=expected_audience,
-            )
-            if (
-                now < row[2]
-                or body["issued_at"] < row[2]
-                or body["issued_at"] > now + MAX_SKEW
-                or body["expires_at"] <= now
-            ):
-                raise Rejected("stale_future_or_pre_activation")
-            if validate_payload is not None:
-                validate_payload(body)
-            scope = (expected_issuer, expected_kind, expected_audience)
-            highest = db.execute(
-                "SELECT highest FROM sequences WHERE org=? AND kind=? AND audience=?", scope
-            ).fetchone()
-            if highest is not None and body["sequence"] <= highest[0]:
-                raise Rejected("replayed_or_out_of_order_sequence")
-            try:
-                db.execute("INSERT INTO messages VALUES (?,?,?,?)", (*scope, body["message_id"]))
-            except sqlite3.IntegrityError:
-                raise Rejected("duplicate_message_id") from None
-            db.execute(
-                """INSERT INTO sequences VALUES (?,?,?,?)
-                ON CONFLICT(org,kind,audience) DO UPDATE SET highest=excluded.highest""",
-                (*scope, body["sequence"]),
-            )
-            return body
+        row = db.execute(
+            "SELECT ed,pq,active_from,status FROM key_records WHERE key_id=? AND org=?",
+            (header["key_id"], expected_issuer),
+        ).fetchone()
+        if row is None or row[3] != "active":
+            raise Rejected("unknown_retired_or_revoked_key")
+        body = verify_signature(
+            wire,
+            HybridPublicKey(expected_issuer, row[0], row[1]),
+            expected_kind=expected_kind,
+            expected_issuer=expected_issuer,
+            expected_audience=expected_audience,
+        )
+        if (
+            now < row[2]
+            or body["issued_at"] < row[2]
+            or body["issued_at"] > now + MAX_SKEW
+            or body["expires_at"] <= now
+        ):
+            raise Rejected("stale_future_or_pre_activation")
+        if validate_payload is not None:
+            validate_payload(body)
+        scope = (expected_issuer, expected_kind, expected_audience)
+        highest = db.execute(
+            "SELECT highest FROM sequences WHERE org=? AND kind=? AND audience=?", scope
+        ).fetchone()
+        if highest is not None and body["sequence"] <= highest[0]:
+            raise Rejected("replayed_or_out_of_order_sequence")
+        try:
+            db.execute("INSERT INTO messages VALUES (?,?,?,?)", (*scope, body["message_id"]))
+        except sqlite3.IntegrityError:
+            raise Rejected("duplicate_message_id") from None
+        db.execute(
+            """INSERT INTO sequences VALUES (?,?,?,?)
+            ON CONFLICT(org,kind,audience) DO UPDATE SET highest=excluded.highest""",
+            (*scope, body["sequence"]),
+        )
+        return body

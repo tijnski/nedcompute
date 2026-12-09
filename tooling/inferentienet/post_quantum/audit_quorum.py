@@ -253,7 +253,7 @@ class AuditNode:
     def _checkpoint(self, entries):
         return self.roster.context.bridge_from_entries(self.ledger, entries)
 
-    def attest(self, *, now: int, ttl: int = 120) -> bytes:
+    def attest(self, *, now: int, ttl: int = 120, expected_checkpoint: dict | None = None) -> bytes:
         """Vote for a local immutable snapshot, after checking anchor and last vote.
 
         Repeated current votes return the original wire; an expired vote may
@@ -264,6 +264,8 @@ class AuditNode:
         with self._transaction() as db:
             entries = tuple(self.ledger.entries())
             target = self._checkpoint(entries)
+            if expected_checkpoint is not None:
+                _require(canonical(target) == canonical(expected_checkpoint), "replica_changed_before_vote")
             anchor = self.roster.anchor
             _require(
                 anchor["size"] <= len(entries) and self._checkpoint(entries[: anchor["size"]]) == anchor,
