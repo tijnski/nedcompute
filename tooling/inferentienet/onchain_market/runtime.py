@@ -7,9 +7,9 @@ import time
 
 from ..post_quantum.signing import canonical
 from ..router import Request, hard_exclusions
-from .chain import clock_ms
+from .chain import NODE_VERSION, clock_ms
 from .market import WORKER_USAGE, accounting_units, check_dispatch, worker_profile
-from .protocol import digest, read_json, require
+from .protocol import digest, hex32, read_json, require
 from .state import settlement_claim
 
 
@@ -119,6 +119,9 @@ def execute(network, gateway, audit, token, reservation, body, *, worker=False):
         actual_input = usage["input_tokens_estimate"]
         output_bytes = response["choices"][0]["message"]["content"].encode("utf-8")
         actual_output = min(len(output_bytes) // 4, job["output"])
+    commitment = hashlib.sha256(canonical(envelope)).hexdigest()
+    if network.genesis["version"] == NODE_VERSION:
+        commitment = hex32(response["measurements"]["node_result_commitment"])
     usage = {
         "job": reservation,
         "attempt": reservation,
@@ -126,14 +129,18 @@ def execute(network, gateway, audit, token, reservation, body, *, worker=False):
         "input_tokens": actual_input,
         "output_tokens": actual_output,
         "source": WORKER_USAGE if worker else "mock_token_estimate",
-        "native_receipt": hashlib.sha256(canonical(envelope)).hexdigest(),
+        "native_receipt": commitment,
     }
     return usage, response
 
 
 def seal_settlement(genesis, gateway, job, usage):
+    return sign_settlement(genesis, gateway.signer, job, usage)
+
+
+def sign_settlement(genesis, signer, job, usage):
     now = int(time.time())
-    wire = gateway.signer.sign(
+    wire = signer.sign(
         kind="inference_receipt",
         audience="market/" + digest(genesis),
         message_id=job["job"],

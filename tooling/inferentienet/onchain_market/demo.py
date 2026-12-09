@@ -32,7 +32,9 @@ OUTPUT = 256
 SYNTHETIC_MESSAGES = [{"role": "user", "content": MESSAGE}]
 
 
-def provision(world, allocations=None, receipt_keys=None, period_ms=DEFAULT_PERIOD, sealed_classes=None):
+def provision(
+    world, allocations=None, receipt_keys=None, period_ms=DEFAULT_PERIOD, sealed_classes=None, *, workers=None
+):
     if allocations is None:
         allocations = DEFAULT_ALLOCATIONS
     require(
@@ -56,6 +58,10 @@ def provision(world, allocations=None, receipt_keys=None, period_ms=DEFAULT_PERI
         }
     for site_id, site in world.network.sites.items():
         name = f"provider-{site_id}"
+        if workers is not None:
+            if site_id in workers:
+                actors[name] = {**workers[site_id], "role": "provider", "org": site.owner}
+            continue
         keys[name] = Ed25519PrivateKey.generate()
         actors[name] = {
             "role": "provider",

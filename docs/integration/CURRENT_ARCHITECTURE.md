@@ -20,7 +20,7 @@ The GreenPT adapter belongs to the ordinary runtime and has [one recorded, bound
 
 ## Opt-in physical compute profile
 
-Registered worker sites can execute the approved synthetic workload on dedicated private inference runtimes. The physical market uses the same receiver admission and hybrid receipts with its own replayable genesis profile. A separate path registers real runtime counters in the Groth16 audit pipeline. See the [physical compute operations guide](PHYSICAL_COMPUTE.md) for the trust boundary, independent replay, Linux adapter and evidence.
+Registered worker sites can execute the approved synthetic workload on dedicated private inference runtimes. The independent profile enrolls public worker keys and makes the worker validate certified dispatch, persist its own replay fence and sign settlement locally. The physical market uses the same receiver admission and hybrid receipts with its own replayable genesis profile. A separate path registers real runtime counters in the Groth16 audit pipeline. See the [physical compute operations guide](PHYSICAL_COMPUTE.md) for the trust boundary, independent replay, Linux adapter and evidence.
 
 ## Cryptographic boundaries
 

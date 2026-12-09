@@ -13,9 +13,10 @@ from pathlib import Path
 
 from ..model import load_world
 from ..onchain_market.chain import audit_chain
-from ..onchain_market.protocol import require
+from ..onchain_market.protocol import digest, fields, read_json, require
 from .adapters import LocalHTTP, Ollama, OpenAIEngine
 from .gateway import MESSAGES, OUTPUT
+from .node_client import NodeClient
 from .profile import profile
 from .worker import Worker
 
@@ -30,6 +31,14 @@ def load_workers(filename):
         adapter = Ollama(transport) if engine == "ollama" else OpenAIEngine(transport, engine)
         workers[site] = Worker(site, adapter, **settings)
     return workers
+
+
+def load_nodes(filename):
+    nodes = {}
+    for site, settings in read_json(filename.read_bytes()).items():
+        fields(settings, "url enrollment")
+        nodes[site] = NodeClient(site, settings["url"], settings["enrollment"])
+    return nodes
 
 
 def direct(worker):
@@ -88,7 +97,8 @@ def evidence_run(market, args):
             worker = market.workers[site]
             direct_samples, mediated = [], []
             for _ in range(args.samples):
-                direct_samples.append(direct(worker))
+                if not isinstance(worker, NodeClient):
+                    direct_samples.append(direct(worker))
                 stream = []
 
                 def emit(event, data, stream=stream):
@@ -106,7 +116,9 @@ def evidence_run(market, args):
             measurements[site] = {
                 "direct_samples": direct_samples,
                 "mediated_samples_ms": mediated,
-                "median_direct_ms": statistics.median(sample["elapsed_ms"] for sample in direct_samples),
+                "median_direct_ms": statistics.median(sample["elapsed_ms"] for sample in direct_samples)
+                if direct_samples
+                else None,
                 "median_mediated_execution_ms": statistics.median(mediated),
             }
         finally:
@@ -117,7 +129,15 @@ def evidence_run(market, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workers", type=Path)
+    configuration = parser.add_mutually_exclusive_group()
+    configuration.add_argument("--nodes", type=Path, help="Public enrollments and loopback worker URLs.")
+    configuration.add_argument("--workers", type=Path, help="Legacy in-process worker configuration.")
+    parser.add_argument(
+        "--prepare", type=Path, help="Write public genesis for enrollment after provisioning."
+    )
+    parser.add_argument(
+        "--in-process", action="store_true", help="Explicitly allow legacy controller-owned workers."
+    )
     parser.add_argument("--state", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--samples", type=int, default=3, choices=range(1, 11))
@@ -135,9 +155,18 @@ def main():
         )
         print(f"Verified height {head[0]} and {state['issued']} credits")
         return
-    if not args.workers or not args.state or not (args.output or args.dashboard):
-        parser.error("--workers, --state and --output or --dashboard are required")
-    with profile(args.state, load_workers(args.workers)) as market:
+    if not args.state or not (args.nodes or args.workers and args.in_process):
+        parser.error("--state and --nodes are required, or explicitly opt in with --workers and --in-process")
+    if args.prepare and (not args.nodes or args.dashboard or args.output):
+        parser.error("--prepare needs --nodes and runs separately from the dashboard or benchmark")
+    if not (args.output or args.dashboard or args.prepare):
+        parser.error("select --prepare, --output or --dashboard")
+    workers = load_nodes(args.nodes) if args.nodes else load_workers(args.workers)
+    with profile(args.state, workers) as market:
+        if args.prepare:
+            with args.prepare.open("x") as stream:
+                json.dump(market.genesis, stream, indent=2)
+            print(digest(market.genesis))
         if args.output:
             result = evidence_run(market, args)
             with args.output.open("x") as stream:

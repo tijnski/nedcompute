@@ -10,10 +10,10 @@ from functools import partial
 from pathlib import Path
 from threading import Lock
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from ..model import load_world
-from ..onchain_market.chain import WORKER_VERSION, Network, audit_chain, clock_ms
+from ..onchain_market.chain import NODE_VERSION, WORKER_VERSION, Network, audit_chain, clock_ms
 from ..onchain_market.demo import Operator, provision
 from ..onchain_market.market import HOLDING, WORKER_OFFER_MS, WORKER_USAGE
 from ..onchain_market.protocol import digest, require
@@ -21,8 +21,8 @@ from ..onchain_market.runtime import execute, seal_settlement
 from ..secure_runtime.cluster import ClusterState, cluster, read_private, sync_directory, write_private
 from ..secure_runtime.registry import uuid_id
 from .gateway import BODY, INPUT_BUDGET, OUTPUT, MarketGateway
-
-ORIGIN = "gemeenten"
+from .node_client import NodeClient
+from .node_protocol import ORIGIN, binding, key_record, public_key
 
 
 def key_data(keys):
@@ -57,17 +57,14 @@ def profile(directory, workers):
         config_file = directory / "market.json"
         runtime_dir = directory / "runtime"
         runtime = ClusterState(runtime_dir) if runtime_dir.exists() else ClusterState.provision(runtime_dir)
+        remote = all(isinstance(worker, NodeClient) for worker in workers.values())
+        require(
+            remote or not any(isinstance(worker, NodeClient) for worker in workers.values()),
+            "mixed_worker_modes",
+        )
+        authority = runtime.identity(ORIGIN)[0] if remote else None
         worker_bindings = {
-            site: {
-                "runtime": row.adapter.name,
-                "model": row.model,
-                "model_digest": row.digest,
-                "context": row.context,
-                "hardware": row.hardware,
-                "version": row.version,
-                "observe_local_nvidia": row.observe_local_nvidia,
-            }
-            for site, row in workers.items()
+            site: worker.enrollment if remote else binding(worker) for site, worker in workers.items()
         }
         if config_file.exists():
             config = json.loads(read_private(config_file))
@@ -79,13 +76,34 @@ def profile(directory, workers):
             )
         else:
             require(not any(directory.glob("*.db")), "market_key_material_missing")
-            publics = {org: runtime.identity(org)[0].public_key for org in world.network.organisations}
-            genesis, keys, validators = provision(world, receipt_keys=publics)
-            genesis["version"] = WORKER_VERSION
-            for site, binding in worker_bindings.items():
-                actor = genesis["actors"][f"provider-{site}"]
-                actor["execution_profile"] = WORKER_USAGE
-                actor["worker_registration"] = binding
+            if remote:
+                provider_records = {}
+                ed_keys, pq_keys = {authority.public_key.ed25519}, {authority.public_key.mldsa65}
+                for site, row in worker_bindings.items():
+                    provider_key = bytes.fromhex(row["key"])
+                    Ed25519PublicKey.from_public_bytes(provider_key)
+                    public = public_key(world.network.sites[site].owner, row["receipt_key"])
+                    require(
+                        provider_key != public.ed25519
+                        and provider_key not in ed_keys
+                        and public.ed25519 not in ed_keys
+                        and public.mldsa65 not in pq_keys,
+                        "shared_worker_keys",
+                    )
+                    ed_keys.update((public.ed25519, provider_key))
+                    pq_keys.add(public.mldsa65)
+                    provider_records[site] = {**row, "execution_profile": WORKER_USAGE}
+                genesis, keys, validators = provision(world, workers=provider_records)
+                genesis["version"] = NODE_VERSION
+                genesis["worker_authority"] = key_record(authority.public_key)
+            else:
+                publics = {org: runtime.identity(org)[0].public_key for org in world.network.organisations}
+                genesis, keys, validators = provision(world, receipt_keys=publics)
+                genesis["version"] = WORKER_VERSION
+                for site, registration in worker_bindings.items():
+                    actor = genesis["actors"][f"provider-{site}"]
+                    actor["execution_profile"] = WORKER_USAGE
+                    actor["worker_registration"] = registration
             config = {
                 "genesis": genesis,
                 "keys": key_data(keys),
@@ -93,6 +111,12 @@ def profile(directory, workers):
                 "workers": worker_bindings,
             }
             atomic_json(config_file, config)
+        require(genesis["version"] == (NODE_VERSION if remote else WORKER_VERSION), "worker_mode_changed")
+        if remote:
+            require(
+                genesis["worker_authority"] == key_record(authority.public_key), "worker_authority_changed"
+            )
+            require(all(f"provider-{site}" not in keys for site in workers), "central_worker_key_present")
         streams = {}
         with (
             Network(directory, world, genesis, validators) as net,
@@ -102,6 +126,9 @@ def profile(directory, workers):
                 gateway_factory=partial(MarketGateway, workers=workers, network=net, streams=streams),
             ) as (urls, gateways),
         ):
+            if remote:
+                for worker in workers.values():
+                    worker.bind(net, authority)
             operator = Operator(net, keys)
             enrollment = directory / "employee.json"
             actors = ("dept-physical-demo", "team-physical-demo", "worker-physical-demo")
@@ -129,6 +156,7 @@ class Market:
         self.path, self.workers, self.operator, self.runtime = path, workers, operator, runtime
         self.gateways, self.streams, self.actor, self.urls = gateways, streams, actor, urls
         self.net = operator.network
+        self.genesis = self.net.genesis
         self.intake = Lock()
         self.latest = None
         self.audit = runtime.audit()
@@ -164,7 +192,9 @@ class Market:
                     {
                         "worker_id": site,
                         "organisation": owner,
-                        "runtime": worker.adapter.name,
+                        "runtime": worker.runtime_name
+                        if isinstance(worker, NodeClient)
+                        else worker.adapter.name,
                         "model": worker.model,
                         "online": False,
                         "available_slots": 0,
@@ -201,6 +231,10 @@ class Market:
             site = row["worker_id"]
             now = clock_ms()
             if row["available_slots"] and site not in state["disabled"] and row["expires_ms"] > now + 250:
+                worker = getattr(self, "workers", {}).get(site)
+                if isinstance(worker, NodeClient):
+                    self.net.finalize([worker.sign_transaction("offer")])
+                    continue
                 self.operator.send(
                     f"provider-{site}",
                     "offer",
@@ -232,6 +266,14 @@ class Market:
 
     def settlement(self, job, usage):
         site = job["site"]
+        worker = self.workers[site]
+        if isinstance(worker, NodeClient):
+            tx = worker.sign_transaction("settle", job["job"])
+            require(
+                {k: v for k, v in tx["payload"].items() if k != "wire"} == usage,
+                "worker_settlement_usage_mismatch",
+            )
+            return self.net.finalize([tx])
         owner = self.net.world.network.sites[site].owner
         sealed = seal_settlement(self.net.genesis, self.gateways[owner], job, usage)
         return self.operator.send(f"provider-{site}", "settle", sealed)
@@ -330,7 +372,7 @@ class Market:
                 "settlement_height": final["block"]["header"]["height"],
                 "reservation_height": reserved["block"]["header"]["height"],
                 "tariff": record["unit_price"],
-                "tariff_profile": WORKER_VERSION,
+                "tariff_profile": self.genesis["version"],
                 "timings_ms": {
                     "offer_refresh": round((mark - started) * 1000, 3),
                     "reservation_and_dispatch": round((mark_exec - mark) * 1000, 3),

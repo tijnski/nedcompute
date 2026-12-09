@@ -4,29 +4,21 @@ The physical profile runs one approved public synthetic chat workload with a fix
 
 ## Execution and trust
 
-1. An administrator maps a known government catalogue site to a private inference endpoint and pins the exact model and artifact. The catalogue still controls organisation ownership and policy. A catalogue ID such as `nl-middel-32b` identifies the existing reference tariff and routing class. The physical result carries the separately named, actual model and artifact.
-2. The origin verifies the receiving gateway's mTLS certificate and challenge-bound Ed25519 + ML-DSA-65 capacity announcement. The signed status includes runtime health, model identity, provisioned hardware, observation and expiry times, and slot state. The sequence in the existing challenge protocol is zero for each unique challenge. Expired and replayed responses are rejected.
-3. The existing market selects an eligible offer and freezes credits before dispatch. The explicit `onegov-market-worker/v1` genesis adds one hold per registered physical site and a maximum 15-second offer lifetime. Validators replay the original market profile unchanged. The receiving gateway checks certified dispatch, origin, site, approved workload, policy, output budget and expiry before handing the attempt to the worker. The existing SQLite receipt registry and market state fence duplicates.
-4. The worker consumes bounded NDJSON or SSE from a dedicated runtime. Text deltas reach the submitting client immediately. If the browser disconnects, the worker finishes the bounded request so the gateway can account for usage. A missing terminal frame or missing/out-of-bounds usage leaves the result unknown and the slot and escrow held.
-5. The native hybrid receipt binds the request and signed result digest to the executor, attempt and reservation. The result digest includes runtime identity, model artifact, timestamps and usage. Settlement uses integer credits and the actual runtime counters. Validators verify the hybrid settlement envelope, tariff, charge and refund. Public evidence contains commitments and counters without prompt or response bodies.
+1. An administrator maps a government catalogue site to an approved private engine and pins its actual model and artifact. The catalogue's model ID still supplies the reference tariff and routing class. The signed result commitment separately binds the runtime model and artifact.
+2. Each worker generates an Ed25519 provider transaction key and an independent Ed25519 + ML-DSA-65 key pair on its own host. It exports only a public enrollment. The controller pins those public keys, the worker registration and the origin gateway public key in `onegov-market-worker-node/v1` genesis. The worker operator confirms and pins the same genesis hash through a trusted channel. The controller verifies the worker's challenge-bound signed inventory before it offers capacity.
+3. The existing market selects an eligible offer and freezes credits before dispatch. The receiving gateway checks policy and admission, then the worker independently verifies the origin's short-lived hybrid command, the quorum certificate and the state root. It checks site, revocation, requester, classification, task, admitted slot, budget and expiry against the certified state and local policy. The daemon constructs the fixed prompt itself. It commits the local attempt fence before contacting the engine.
+4. The worker records the last certified height and state hash, refuses conflicting or older tips, and accepts a certified state no older than 15 seconds. The local SQLite journal survives a process restart and blocks repeat execution of a recorded job. An unresolved execution keeps the node unavailable for new work. The market keeps escrow until its normal reconciliation flow completes.
+5. The worker streams bounded text and signs the result and metered usage on the worker host. The controller verifies the result commitment against the stream and validates the node signature. The worker creates the offer and settlement transactions with its local provider key. Validators verify the node's hybrid settlement envelope, integer tariff, charge and refund. Public records carry commitments and counters.
 
-The tested controller, validators, organisation keys and receiver gateways ran on one control host. The second execution engine ran on a separate physical Mac through a host-authenticated SSH tunnel. The execution backend and receiver are trusted together, so raw runtime access must stay exclusive to the deployment operator. This qualifies two-machine inference and routing, with independently hosted gateway keys and a worker-side autonomous verification service still pending. Native hybrid receipts authenticate the executor's signed claim. Runtime placement logs are separate physical acceleration evidence.
+The controller, market validators and organisation gateways currently share one control host. Workers can run on separate hosts reached over host-authenticated SSH. If a worker and controller share a host, use separate service users or equivalent OS confinement. Restrict raw engine access to the worker. In the macOS rehearsal the controller was confined from the M3 key directory and raw Ollama port, and only the Mini worker port was forwarded. The Mini runtime API key was generated and used there. The validators retain their existing trust model and the workers trust the pinned quorum. Validator independence, device-backed custody, automatic key rotation and the separate on-chain encrypted retention extension are outside this prototype. Runtime placement logs supply the GPU evidence.
 
-The control path keeps durable dispatched attempts and staged completed settlements in owner-only storage. Restart reapplies a staged settlement only while its job is dispatched. If a completion was lost before staging, or a request might still have executed, the operator must use the existing dispute and receiver reconciliation procedures after examining the evidence. A subsequent process never resubmits that job. Organisation identity expiry and revocation use the existing secure gateway registry. Changing physical enrollment or rotating a ledger-pinned receipt key requires a new worker genesis for this prototype. The separate audit profile retains its own proof ledger and retention rules. The temporary encrypted on-chain blobledger remains open.
+A client disconnect does not authorize a retry. The worker continues bounded execution, keeps only usage and the result commitment in its journal, and can re-sign settlement from completed journal data. If the controller staged usage before stopping, restart can obtain the settlement again for a still-dispatched job. If it lost the result before staging, review the ledger and both journals before reconciliation. Never reset a worker journal to recover an in-flight job. Rotate or replace a registered worker by provisioning a new genesis and key directory. Existing ledgers retain their original verifier. The older in-process demo is available with explicit `--in-process --workers` and uses controller-owned keys.
 
 ## Rehearse on macOS
 
-Install the root README qualification dependencies and set the module path. Use a private scratch directory for state, keys and exports.
+Install the root README qualification dependencies on the controller. The worker CLI needs the repository code and data plus PyYAML, jsonschema and the pinned cryptography dependency with ML-DSA-65 support. On each host set `PYTHONPATH="$PWD/tooling:$PWD"` from its checkout. Keep the two worker directories private to their assigned OS identities.
 
-~~~sh
-export PYTHONPATH="$PWD/tooling:$PWD"
-umask 077
-export NETCOMPUTE_STATE="$(mktemp -d)"
-export NETCOMPUTE_DEMO_TOKEN="$(openssl rand -hex 32)"
-export NETCOMPUTE_MINI_KEY="$(openssl rand -hex 32)"
-~~~
-
-Run the installed Ollama in a dedicated loopback terminal. Run the pull in a second terminal, or select an installed, approved model and record its digest from `/api/tags`.
+Run the installed Ollama in a dedicated loopback terminal or use an already approved model. On a shared host, deny raw engine access to the controller at the OS boundary.
 
 ~~~sh
 OLLAMA_HOST=127.0.0.1:21434 OLLAMA_NO_CLOUD=1 OLLAMA_NUM_PARALLEL=1 OLLAMA_CONTEXT_LENGTH=2048 ollama serve
@@ -34,25 +26,53 @@ OLLAMA_HOST=127.0.0.1:21434 ollama pull smollm2:360m-instruct-q4_K_M
 OLLAMA_HOST=127.0.0.1:21434 ollama ps
 ~~~
 
-For the second site, run the installed Ollama on its own loopback or use the official [llama.cpp arm64 build](https://github.com/ggml-org/llama.cpp/releases/tag/b13101) with the same GGUF. Independently compare `shasum -a 256` on both hosts before enrolling that artifact. Install the same key into an owner-only file on the second host through the preexisting authenticated channel. Run llama.cpp on that host.
+For the second site, the rehearsal used the [llama.cpp arm64 build](https://github.com/ggml-org/llama.cpp/releases/tag/b13101) with the same GGUF. Independently compare `shasum -a 256` on both hosts. Generate the runtime key on the engine host and keep its file owner-only. Configure the worker there using the environment variable named in its local config.
 
 ~~~sh
-llama-server -m /path/to/smollm2-q4_k_m.gguf --alias smollm2:360m-instruct-q4_K_M \
-  --host 127.0.0.1 --port 21434 -ngl 99 -c 2048 -np 1 -lv 4 --api-key-file /path/to/private-key
+umask 077
+openssl rand -hex 32 > runtime.key
+export NETCOMPUTE_MINI_KEY="$(cat runtime.key)"
+llama-server -m /path/to/smollm2-q4_k_m.gguf --alias smollm2:360m-instruct-q4_K_M   --host 127.0.0.1 --port 21434 -ngl 99 -c 2048 -np 1 -lv 4 --api-key-file runtime.key
 ~~~
 
-Open the forwarded port on the control host with `ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:21435:127.0.0.1:21434 mac-mini`. Use the example [worker configuration](../../submissions/fairshare/compute-workers.example.json), adjusting hardware and versions from `system_profiler SPDisplaysDataType` and `sysctl hw.model hw.memsize`. Remove the second entry for a single-host rehearsal. The configured digest for Ollama is its manifest. The llama.cpp value is the checked GGUF digest. The llama.cpp HTTP API does not independently supply that digest.
+Adapt the [example worker configuration](../../submissions/fairshare/compute-workers.example.json) on each worker. For the Mini worker use its local engine URL `http://127.0.0.1:21434`. Use `system_profiler SPDisplaysDataType` and `sysctl hw.model hw.memsize` to validate hardware. Ollama's digest identifies the manifest. The llama.cpp digest identifies the GGUF, verified separately before enrollment. In a second terminal on each worker, set `SITE` to its site, `NODE_DIR` to its private key directory and run enrollment once. Keep the runtime key environment variable set on the Mini worker.
 
 ~~~sh
-cp submissions/fairshare/compute-workers.example.json "$NETCOMPUTE_STATE/workers.json"
-.venv-secure/bin/python -m inferentienet.compute_worker.demo \
-  --workers "$NETCOMPUTE_STATE/workers.json" --state "$NETCOMPUTE_STATE/market" \
-  --output "$NETCOMPUTE_STATE/market.json" --samples 3 --dashboard
+.venv-secure/bin/python -m inferentienet.compute_worker.node enroll   --workers workers.json --site "$SITE" --state "$NODE_DIR" > enrollment.json
 ~~~
 
-Open the printed **Rekeninfrastructuur** URL. Enter the local democode in the password field and select **Voer oefenvraag uit**. Read the selected site and finalized dispatch height, then watch the answer and check the hybrid receipt and credit refund. The control process prints sanitized status only. The generated synthetic answer is sent only over the submitting request's SSE stream and does not enter the dashboard API or receipt export. The normal portal stays read-only, with an explicit authorized loopback demo endpoint.
+Transfer only the two public enrollment files to the controller as `m3-public.json` and `m4-public.json` through the administrative channel. Provision the controller and record the printed hash on each worker through the trusted channel. The two URLs below address the M3 daemon and the forwarded Mini daemon.
 
-For the jury, spend about 40 seconds on worker identity and live status, one minute on the authorized streamed job, and the remaining time on the hybrid receipt, settlement, and both machines' placement evidence. The benchmark routine makes real market holds to exhaust one registered slot and exercise the other route. To demonstrate recovery, stop only the second demo-owned runtime, wait for the worker status and bounded offer expiry, submit on the reachable worker, then restore the second runtime and wait for its signed heartbeat.
+~~~sh
+umask 077
+export NETCOMPUTE_DEMO_TOKEN="$(openssl rand -hex 32)"
+export NETCOMPUTE_STATE="$(mktemp -d)"
+jq -n --slurpfile m3 m3-public.json --slurpfile m4 m4-public.json   '{"min-rc1":{"url":"http://127.0.0.1:21436","enrollment":$m3[0]},
+    "uvo-rc1":{"url":"http://127.0.0.1:21437","enrollment":$m4[0]}}' > "$NETCOMPUTE_STATE/nodes.json"
+.venv-secure/bin/python -m inferentienet.compute_worker.demo   --nodes "$NETCOMPUTE_STATE/nodes.json" --state "$NETCOMPUTE_STATE/market"   --prepare "$NETCOMPUTE_STATE/genesis.json"
+~~~
+
+Copy the public `genesis.json` to both workers and start each one with the independently confirmed hash. Forward the worker port only. The forward can be omitted for a controller-local worker.
+
+~~~sh
+.venv-secure/bin/python -m inferentienet.compute_worker.node serve   --workers workers.json --site "$SITE" --state "$NODE_DIR"   --genesis genesis.json --genesis-hash "$TRUSTED_MARKET_GENESIS" --port 21436
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:21437:127.0.0.1:21436 mac-mini
+~~~
+
+For a controller on the M3 alongside Ollama, the physical rehearsal used this per-process macOS confinement, with the private worker directory expanded before launch. On production hosts put the controller and worker under separate service identities and isolate the engine socket or port.
+
+~~~sh
+# M3_NODE_DIR is the absolute physical path of the M3 worker's private directory.
+cat > "$NETCOMPUTE_STATE/controller.sb" <<EOF
+(version 1)
+(allow default)
+(deny file-read* file-write* (subpath "$M3_NODE_DIR"))
+(deny network-outbound (remote tcp "localhost:21434"))
+EOF
+sandbox-exec -f "$NETCOMPUTE_STATE/controller.sb"   .venv-secure/bin/python -m inferentienet.compute_worker.demo   --nodes "$NETCOMPUTE_STATE/nodes.json" --state "$NETCOMPUTE_STATE/market"   --output "$NETCOMPUTE_STATE/market.json" --samples 3 --dashboard
+~~~
+
+Open the printed **Rekeninfrastructuur** URL. Enter the local democode in the password field and select **Voer oefenvraag uit**. Read the selected site and finalized dispatch height, then watch the answer and check the hybrid receipt and credit refund. The submitting request's SSE stream carries the generated synthetic output. The dashboard API and ledger exports retain metadata and commitments. The benchmark holds one registered slot to exercise the other route through the same market. The independent profile measures mediated latency without opening a bypass to benchmark the raw engine from the controller. To show recovery, stop only a demo-owned node, allow the signed offer to expire, submit on the reachable node and restart the first daemon with its existing journal and keys.
 
 ## Verify the ledgers
 
