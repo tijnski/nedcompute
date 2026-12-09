@@ -190,7 +190,7 @@ function render(s){
   clouds.push(append(el("article",null,"future"),el("p","FEDERATIE / BELEID","eyebrow"),el("h3","Rechtstreekse routes"),el("p","Eigen, federatieve en externe bestemmingen zijn taakafhankelijk. Zie hieronder de gemelde routekeuzes en uitgesloten providers."),el("p","Bijzonder blijft bij de eigenaar; GreenPT-demo uitsluitend openbaar / synthetisch (ontwerpgrens).","note")));
   replace("cloud",...clouds);
   const counts=[];
-  const unique=new Set(s.requests.map(r=>r.request_id));
+  const unique=new Set(s.requests.map(r=>JSON.stringify([r.origin_org,r.request_id])));
   counts.push(append(el("div",null,"count"),el("strong",num(unique.size)),el("span","Zichtbare unieke aanvragen")));
   counts.push(append(el("div",null,"count"),el("strong",num(s.requests.length)),el("span","Zichtbare pogingrecords")));
   for(const [state,title] of Object.entries(states)){
@@ -233,7 +233,7 @@ function renderDetails(s){
     append(card,rowTop(d.request_id,tag(d.allowed?"Toegestaan":"Geweigerd",d.allowed?"":"bad")),
       append(el("div",null,"route-line"),el("span",org(d.origin_org),"route-node"),el("span",d.allowed?"→":"⊘","route-arrow"),el("span",d.selected_provider_id==null?"Geen bestemming bevestigd":providerName(d.selected_provider_id,s),"route-node"),tag(d.allowed?kind:"Niet toegelaten")),
       el("p",(reasons[d.reason_code]||d.reason_code)+" ("+d.reason_code+")"),
-      el("p",d.explanation,"sub"),
+      el("p","Routeruitleg (eventuele verwachtingen en kosten zijn schattingen, geen TTFT of factuur): "+d.explanation,"sub"),
       dl([["Poging",d.attempt_id],["Modus",r?attemptLabel(r,s):unknown],["Uitgesloten",d.excluded_provider_ids.length?d.excluded_provider_ids.map(id=>providerName(id,s)).join(", "):"Geen gemeld"],["Overige toegelaten bestemmingen","Onbekend (niet geleverd)"]]));
     return card;
   });
@@ -269,8 +269,62 @@ async function refresh(){
     if(snapshot)updateFreshness();else renderUnknown();
   }finally{loading=false;$("refresh").disabled=false;}
 }
+const evalModes=["naive","coordinated","fair-share"];
+const evalLabels={"werkdag":"Werkdag","drukke-dag":"Drukke dag","storing-ministerie":"Storing ministerie","piek-uitvoering":"Piek uitvoering","netcongestie":"Netcongestie"};
+const percent=new Intl.NumberFormat("nl-NL",{style:"percent",minimumFractionDigits:2,maximumFractionDigits:2});
+function evalMetric(row){
+  if(row?.metrics?.on_time_share!=null)return percent.format(row.metrics.on_time_share);
+  if(row?.status==="not comparable")return "Niet vergelijkbaar";
+  return row?.status==="evaluated"?"Onbekend":"Niet beschikbaar";
+}
+function renderEvaluation(data){
+  const host=$("evaluation-output");
+  if(data.source==="not_configured"){
+    replace("evaluation-output",el("p","Geen afzonderlijke evaluatierapporten ingeladen.","note"));
+    return;
+  }
+  $("comparison-default").hidden=true;
+  const sourceCard=append(el("article",null,"eval-source"),
+    el("p","OPGESLAGEN SIMULATIE / GEEN LIVE METING","eyebrow"),
+    el("h3","Aandeel tijdig afgerond oorspronkelijk referentiewerk"),
+    el("p","Noemer = AL het oorspronkelijk aangeboden referentiewerk, ook geweigerd, mislukt, geannuleerd, resterend en onbekend."),
+    el("p","Uitgevoerde coderevisie: "+data.commit_sha+" · invoer-, werkmanifest- en rapporthashes gecontroleerd. De bron kan afwijken van de huidige runtime of fixture.","sub"));
+  const summary=table("Vergelijkbare scenariorapporten",["Scenario / beleid","Aangeboden werk (fictieve ref.-GPU-s)",...evalModes],
+    data.scenarios.map(s=>[(evalLabels[s.scenario]||s.scenario)+" · "+s.policy_version,num(s.offered_ref_work),...evalModes.map(m=>evalMetric(s.modes[m]))]),true);
+  const detail=el("div",null,"eval-detail");
+  const select=el("select");select.id="evaluation-scenario";
+  const label=el("label","Bekijk effect op werk van elke organisatie");label.htmlFor=select.id;
+  for(const s of data.scenarios){
+    const option=el("option",evalLabels[s.scenario]||s.scenario);option.value=s.scenario;select.append(option);
+  }
+  function showDetail(){
+    const s=data.scenarios.find(x=>x.scenario===select.value);
+    const rows=Object.keys(names).map(orgId=>[names[orgId],...evalModes.map(m=>{
+      const r=s.modes[m], g=r.by_org?.[orgId];
+      return g?.on_time_share!=null?percent.format(g.on_time_share):evalMetric({status:r.status,metrics:null});
+    })]);
+    detail.replaceChildren(table("Tijdig afgerond werk per organisatie",["Herkomst",...evalModes],rows,true),
+      el("p","Werk van de eigen gebruikers, ongeacht uitvoeringslocatie. Dit is geen fysieke GPU-belasting en geen meting van uitsluitend lokaal uitgevoerde taken.","note"));
+  }
+  select.addEventListener("change",showDetail);
+  const control=append(el("div",null,"filter-panel"),append(el("div"),label,select));
+  host.replaceChildren(sourceCard,summary,control,detail);
+  showDetail();
+}
+async function loadEvaluation(){
+  try{
+    const response=await fetch("/api/evaluation",{cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.error||"Evaluatiebron onleesbaar");
+    if(data.source!=="not_configured"&&(data.source!=="saved_simulator_reports"||data.schema_version!=="0.1.0"))throw Error("Onbekende evaluatiebron");
+    renderEvaluation(data);
+  }catch(e){
+    $("comparison-default").hidden=false;
+    replace("evaluation-output",el("div","EVALUATIERAPPORTEN GEWEIGERD · "+(e.message||"Onbekende fout")+" · Geen vergelijking getoond.","notice bad"));
+  }
+}
 $("refresh").addEventListener("click",refresh);
 for(const control of [originFilter,modeFilter])control.addEventListener("change",()=>{if(snapshot)renderDetails(snapshot);});
-renderUnknown();refresh();
+renderUnknown();refresh();loadEvaluation();
 setInterval(updateFreshness,1000);
 setInterval(()=>{if(source==="runtime")refresh();},5000);

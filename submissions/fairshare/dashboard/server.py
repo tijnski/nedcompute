@@ -11,6 +11,8 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, ProxyHandler, build_opener
 
+from evaluation_view import InvalidEvaluation, load_evaluation
+
 ROOT = Path(__file__).resolve().parent
 CONTRACTS = ROOT.parent / "contracts"
 SCHEMA = json.loads((CONTRACTS / "snapshot.schema.json").read_text())
@@ -138,7 +140,7 @@ def load_snapshot(source, endpoint=None):
     return snap
 
 
-def make_handler(source, endpoint):
+def make_handler(source, endpoint, evaluation=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             # No URLs, payloads, tokens or upstream error bodies in logs.
@@ -170,6 +172,9 @@ def make_handler(source, endpoint):
                 return
             if self.path == "/api/config":
                 self.json(200, {"source": source})
+            elif self.path == "/api/evaluation":
+                self.json(502 if evaluation and "error" in evaluation else 200,
+                          evaluation if evaluation is not None else {"source": "not_configured"})
             elif self.path == "/api/snapshot":
                 try:
                     snap = load_snapshot(source, endpoint)
@@ -200,6 +205,7 @@ def main():
     parser.add_argument("--port", type=int, default=8033)
     parser.add_argument("--source", required=True, choices=["fixture", "runtime"])
     parser.add_argument("--runtime-url")
+    parser.add_argument("--evaluation-dir", type=Path, help="optionele lokale map met Agent 4 scenario-evidence")
     args = parser.parse_args()
     if args.source == "runtime" and not args.runtime_url:
         parser.error("--source runtime vereist --runtime-url (zie data/network.yaml)")
@@ -209,7 +215,13 @@ def main():
         endpoint = runtime_endpoint(args.runtime_url) if args.runtime_url else None
     except ValueError as exc:
         parser.error(str(exc))
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(args.source, endpoint))
+    evaluation = None
+    if args.evaluation_dir:
+        try:
+            evaluation = load_evaluation(args.evaluation_dir)
+        except InvalidEvaluation:
+            evaluation = {"source": "saved_simulator_reports", "error": "Rapporten onvolledig, gewijzigd of niet vergelijkbaar"}
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(args.source, endpoint, evaluation))
     print(f"OneGov dashboard: http://{args.host}:{args.port}/ ({args.source})", flush=True)
     try:
         server.serve_forever()

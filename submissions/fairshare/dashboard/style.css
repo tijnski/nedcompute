@@ -30,3 +30,9 @@ section{scroll-margin-top:5.25rem}
 .skip{z-index:5}
 @media(max-width:650px){.top{gap:.35rem}.topright{gap:.3rem}.top-source{font-size:.68rem;max-width:13ch;padding:.3rem .4rem}.top button{font-size:.78rem;padding:.45rem .5rem}.brand{font-size:.75rem}.filter-panel>div{flex:1;min-width:0}.filter-panel select{width:100%}.filter-panel p{flex-basis:100%}.route-overview{padding:.7rem}}
 .route-overview{margin-top:.9rem}
+[hidden]{display:none!important}
+#evaluation-output>.table-wrap,#evaluation-output>.eval-source{margin-top:.8rem}
+.eval-source{border-left:4px solid #799aaf}
+.eval-source h3{font-size:1.05rem}
+.eval-source p{margin:.45rem 0}
+.eval-detail{margin-top:.6rem}

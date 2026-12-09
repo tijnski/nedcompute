@@ -65,12 +65,13 @@
   </section>
   <section id="comparison" aria-labelledby="comparison-title">
     <div class="section-head"><div><p class="eyebrow">06 / EVALUATIE</p><h2 id="comparison-title">Drie beleidsmodi</h2></div><p>Vergelijk alleen dezelfde workload, capaciteit, tarieven en beleid.</p></div>
-    <div class="comparison-grid">
+    <div id="comparison-default" class="comparison-grid">
       <article><h3>naive</h3><p>Prestatie-/kostengestuurde routekeuze.</p><span>Resultaat: niet beschikbaar</span></article>
       <article><h3>coordinated</h3><p>Extra bescherming van de ontvangende organisatie.</p><span>Resultaat: niet beschikbaar</span></article>
       <article><h3>fair-share</h3><p>Gewogen aandelen met tijdelijk leenbare ruimte.</p><span>Resultaat: niet beschikbaar</span></article>
     </div>
-    <p class="note">Snapshot 0.1.0 levert geen vergelijkbare scenarioresultaten of volledige aangeboden workload. Geen winnaar, GPU-besparing, TTFT of tijdigheidspercentage afgeleid. Simulator: fictieve referentiearbeid in slots van 15 minuten.</p>
+    <div id="evaluation-output" aria-live="polite"></div>
+    <p class="note">Snapshot 0.1.0 levert zelf geen scenarioresultaten. Optioneel ingeladen rapporten zijn opgeslagen simulatie-evaluaties, onafhankelijk van de snapshotbron. Simulator: fictieve referentie-GPU-seconden in slots van 15 minuten, geen fysieke GPU-telemetrie, TTFT of echte kosten.</p>
   </section>
   <section id="issues" aria-labelledby="issues-title"><div class="section-head"><div><p class="eyebrow">07 / BETROUWBAARHEID</p><h2 id="issues-title">Storingen en grenzen</h2></div></div><div id="errors" class="stack"></div><p class="note">HELD: toekomstige adapter, niet aangesloten. Dit dashboard ontvangt geen prompts, volledige antwoorden of providersleutels.</p></section>
 </main>
