@@ -1,10 +1,10 @@
 # OneGov Inference Network | Fair capacity sharing
 
-**Private hackathon integration, 9 December 2026.** The combined development branch includes the fair-share scheduler, strict mock runtime with GreenPT EU adapter, dashboard, evaluation, and standalone distributed-trust and hybrid post-quantum modules. All organisations, demand, capacities, model coefficients and simulation tariffs are fictitious.
+**Private hackathon integration, 9 December 2026.** The combined development branch includes all seven workstreams: fair-share scheduler, strict runtime with GreenPT EU adapter, dashboard, evaluation/governance, distributed trust and semantic audit, standalone hybrid post-quantum module, and independent government-inspired UI. Organisations and simulated capacities/model coefficients/tariffs are fictitious.
 
 ## Current combined qualification (read first for the techscan)
 
-Executed code revision `ae835c1ea2da00fd853b18f494ed64e673b9b638`: **225 tooling tests and 17 trust tests passed locally, no skips; nine simulation reports verified; actual mock runtime connected to the dashboard in Chromium**. The planner and receiver use policy 0.2 and attributed capacity metadata. See [combined evidence, commands and limitations](evidence/integration/ae835c1/README.md), [comparison JSON](evidence/integration/ae835c1/scenarios/comparison.json) and [browser preflight](evidence/integration/ae835c1/browser/preflight.log).
+Executed code revision `8afb969420f90b85da1758773d6401cbebb35e75`: **233 tooling tests and 22 trust tests passed locally, no skips; nine simulation reports verified.** The government UI and actual mock runtime were separately browser-tested at `fde8b85`; the full suite at `8afb969` also exercises actual gateway-to-dashboard Chromium integration. The planner and receiver use policy 0.2 and attributed capacity metadata. See [combined evidence and limitations](evidence/integration/8afb969/README.md), [comparison JSON](evidence/integration/8afb969/scenarios/comparison.json) and [browser screenshots](evidence/integration/8afb969/browser-fde8b85). Earlier six-agent qualification remains available [here](evidence/integration/ae835c1/README.md).
 
 | Scenario | Naive | Coordinated | Fair-share |
 |---|---:|---:|---:|
@@ -12,12 +12,12 @@ Executed code revision `ae835c1ea2da00fd853b18f494ed64e673b9b638`: **225 tooling
 | drukke-dag | 53.28% | 51.71% | 49.98% |
 | storing-ministerie | 99.19% | 98.99% | 97.10% |
 
-All-offered on-time reference work, same-input policy 0.2 comparisons. These are simulation metrics, not physical GPU savings. Fair-share protects capacity at a cost under peak demand. The evaluator's full native attempt-history reconciliation remains pending.
+All-offered on-time reference work, same-input policy 0.2 comparisons. These are simulation metrics, not physical GPU savings. Fair-share protects capacity at a cost under peak demand. Full native attempt-history reconciliation remains pending.
 
-- [Strict runtime and GreenPT EU adapter](submissions/fairshare/runtime/README.md): implemented, mock/transport-double tested; real provider inference not verified. Local policy defaults are now aligned with `data/policy.yaml` in the combined revision.
-- [Dashboard](submissions/fairshare/dashboard/README.md): implemented and exercised against actual strict mock gateways.
-- [Distributed trust](submissions/fairshare/trust/README.md) and [post-quantum module](submissions/fairshare/post_quantum/README.md): standalone synthetic tests passed on combined checkout, not yet enforced in gateway transport or live settlement.
-- Hosted CI remains blocked; Google Cloud runner registration pending access to the existing controller. Main remains unchanged while [integration PR #1](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1) is under review.
+- [Strict runtime and GreenPT EU adapter](submissions/fairshare/runtime/README.md): implemented and mock-tested. Authenticated EU discovery passed; one real inference attempt returned HTTP 402, so successful live generation is not verified. [Sanitised provider evidence](submissions/fairshare/runtime/evidence/424edb91-d8b7-4479-895d-43590949159f.json).
+- [Government-inspired read-only dashboard](submissions/fairshare/dashboard/README.md): tested against actual strict mock gateways, with separate validated offline evaluation source. To display the current report set, use `--evaluation-dir evidence/integration/8afb969/scenarios` when starting the dashboard.
+- [Distributed trust](submissions/fairshare/trust/README.md), [semantic audit](submissions/fairshare/trust/SEMANTIC_AUDIT.md) and [post-quantum module](submissions/fairshare/post_quantum/README.md): synthetic tests passed on combined checkout; gateway transport and live settlement enforcement remain unintegrated.
+- Hosted CI remains blocked. Existing Google Cloud autoscaler reachable, both pools idle, one-runner cap unchanged. GitHub App access for this repository must be granted before cloud runner registration. Main remains unchanged while [integration PR #1](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1) is under review.
 
 The remaining sections below preserve the earlier agent-4 baseline and design rationale. Their branch-specific status and policy-0.1 results refer to the historical evaluator revision, not the current combined qualification above.
 
