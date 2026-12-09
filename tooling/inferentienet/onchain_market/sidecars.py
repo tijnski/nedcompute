@@ -28,6 +28,9 @@ class Sidecars:
         return type(data) is bytes and len(data) == size and hashlib.sha256(data).hexdigest() == digest
 
     def prepare(self, items, staged, height, now):
+        # A committed digest is final. Without this, a second commitment could rewrite how
+        # long the validators keep the bytes; the validator checks it too, before it calls.
+        self.check_new(items)
         for item in items:
             digest, size = item["digest"], item["size"]
             require(item["expires_ms"] > now, "sidecar_expired")
@@ -36,8 +39,7 @@ class Sidecars:
             if data is None and present:
                 data = present[0]
             # The bytes say which transaction they belong to. Bytes that were sealed for another
-            # stream or interval fit no vote, so nobody can commit to them a second time and
-            # change how long the validators keep them.
+            # stream or interval fit no vote.
             require(
                 self.matches(data, digest, size) and data.startswith(bytes.fromhex(item.get("prefix", ""))),
                 "sidecar_unavailable",

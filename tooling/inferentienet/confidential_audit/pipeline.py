@@ -26,7 +26,7 @@ import sqlite3
 import threading
 import time
 
-from ..onchain_market.chain import clock_ms
+from ..onchain_market.chain import STORAGE_UNAVAILABLE, clock_ms
 from ..onchain_market.protocol import MarketRejected, digest, transaction
 from . import fieldhash as fh
 from . import records, replica
@@ -40,7 +40,7 @@ from .vault import VaultError
 
 RECOVERABLE = {"validator_unavailable", "validator_timeout", "quorum_unavailable", "verifier_unavailable"}
 # A replica stays sealed and the same bytes are offered again after any of these.
-RETRY_REPLICA = RECOVERABLE | {"invalid_quorum", "recover_prepared_block_first", "validator_storage_error"}
+RETRY_REPLICA = RECOVERABLE | {"invalid_quorum", "recover_prepared_block_first", STORAGE_UNAVAILABLE}
 # A replica that cannot be sealed or placed is tried again with growing pauses, this long.
 REPLICA_PATIENCE_S = 600
 REPAIR_EVERY = 50
