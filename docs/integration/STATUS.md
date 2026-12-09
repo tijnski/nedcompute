@@ -1,14 +1,39 @@
 # Integration status
 
-[Draft PR #1](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1) tracks `hackathon/integration`. Official upstream is `govtechnl/onegov3-inferentie-netwerk@c81608da3e368592b72e409346fea0f96d481634`. The prototype is suitable for a labelled mock demonstration. Final submission and production use remain gated by the [release checklist](RELEASE_CHECKLIST.md).
+[Draft PR #1](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1) tracks `hackathon/integration`. All twelve implementation workstreams are integrated: the ten ordinary contributions plus the compute market and confidential audit. Promotion to `main`, public submission and production use remain gated by the [release checklist](RELEASE_CHECKLIST.md). Official upstream remains `govtechnl/onegov3-inferentie-netwerk@c81608da3e368592b72e409346fea0f96d481634`.
 
-- Ten active contribution branches are integrated. The secure loopback runtime uses hybrid mTLS for peer discovery and inference, commits signed completions to its native ledger and reports three-of-four checkpoint coverage to the local dashboard. The legacy trust/settlement bridge remains separately testable.
-- The seven-page government portal is integrated. It displays the hybrid mock snapshot alongside separately labelled saved scenario and optional security evidence. Its browser checks include keyboard interaction, reflow, reduced motion and automated axe-core checks. Manual assistive-technology qualification remains open.
-- Strict peer status now requires the existing peer identity. The policy still checks local-only `bijzonder` at the receiver. The demo exercised a real loopback gateway outage and restart, alongside automatic peer inference and the runtime-backed dashboard.
-- The evaluator retains native attempts and the simulator's cutoff evidence. All nine initial native-history reports verified on `1a9ed440001edfc4db703678d60fd3ef77cb6250`. Full local qualification on `aef7b9a689f1e3a05a4d077a0f1c372442902a34` passed 302 tooling and 22 trust tests with zero skips, verified Chromium and reproduced eighteen reports byte for byte. [Exact local evidence](../../evidence/integration/aef7b9a/README.md)
-- Google Cloud CI recovered on `25d21918ed10f6e14c1af5c9f295081b64a55ee8`. The scoped eight-vCPU Linux runner passed 270 tooling tests, 22 trust tests and nine verified scenario reports. The first expanded run failed to launch Chromium because the isolated VM lacked `libnspr4.so`. The current workflow resolves required Playwright distro packages within the non-root runner's job directory. [Expanded run failure](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48282508736) [Recovery run](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48281378269)
-- The GitHub-hosted `validate` job remains blocked at job startup by account billing/spending. The existing Google Cloud App, standard pool and one-runner cap are used through the one authorized integration workflow. The high-CPU pool and Mac mini workloads were outside the qualification run.
-- The bounded GreenPT EU smoke test completed with HTTP 200 on `glm-5.3-flash` at `25d27e6a53bb08bf609b0121243d82f6179a2c68`. GreenPT reported 29 input and 64 output tokens for the public synthetic fixture. [Sanitised provider request evidence](../../submissions/fairshare/runtime/evidence/55d293f9-e311-4880-a052-34521d4a6efb.json)
+## Current combined qualification
+
+The integrator's complete local qualification of source **`33d2d891cf0ae5994b37c1b480a5bfe36418e090`** passed with exit status 0 in **335.4 seconds**. Published integration candidate **`56fb96109e3cf1d308ece825c5015a1b75926cba`** differs only in documentation; its `tooling`, `submissions`, `data`, `gateways` and `.github` trees are identical. These results identify the executed source and do not claim a new Linux run. [Combined evidence record](../../evidence/integration/20261209-combined/README.md)
+
+| Local stage | Recorded result |
+|---|---|
+| Python suite | 460 passed, no failures or skips |
+| Separate trust suite | 22 passed |
+| Scenario replay | All 18 scenario/mode reports reproduced byte for byte |
+| Go audit module | Soundness tests, static checks and prover checks passed |
+| Dependency and secret scans | Dependency audit clean; Gitleaks found no leaks in 86 commits |
+| Browser and runtime | Chromium portal checks and mock-runtime checks passed |
+| Audit replay | 7 certified blocks and 3 proofs independently verified |
+
+The local environment uses Python 3.15.2 and OpenSSL 3.5.10; the audit module selects Go 1.26.8. The Google Cloud workflow pins Python 3.15.3 and now installs the Go toolchain and hybrid-capable OpenSSL prerequisites.
+
+| CI check | Latest observed state |
+|---|---|
+| [Google Cloud run 48334139474](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48334139474), job 148410363846 | Queued; no current-candidate Linux pass observed |
+| [Hosted validate run 48334152389](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48334152389) | Did not start because of the account payment/spending limit |
+
+The autoscaler's global one-runner cap was occupied by [HELDprotocol run 48310963545](https://github.com/tijnski/HELDprotocol/actions/runs/48310963545), Mythril job 148327701022, with another older HELD job queued. The observed OneGov delay is a runner queue condition; it is not a recorded failure of the combined Linux tests. Earlier CI passes remain evidence for their own revisions.
+
+## Integrated profiles and remaining boundaries
+
+- **Ordinary federation:** four strict mock gateways, local and peer routes, local-only refusal, receiver protection, authenticated capacity, listener outage/restart and the seven-page runtime dashboard. Hybrid mTLS and signed native receipts remain connected to actual mock dispatch. Manual assistive-technology qualification remains open.
+- **Compute market:** a separate launch profile adds four local validators, signed offers, internal credit escrow and receipt-based settlement over mock government routes. The simplified quorum log has one sequencer and no view-change protocol.
+- **Confidential audit:** another launch profile adds encrypted local records, registrar attestations, Groth16 batch proofs, an organisation-scoped auditor API and managed-record expiry. Confidential financial settlement is unavailable. The vault lifecycle does not erase native runtime receipt copies or legacy market transactions; automatic runtime generation teardown is still open. The requested temporary on-chain encrypted blobledger is not implemented.
+
+Native receipts and registrar attestations use Ed25519 + ML-DSA-65; peer key establishment uses hybrid TLS. Outer market/audit transactions and validator votes remain classical Ed25519, and Groth16 is classical with a development trusted setup. Integration does not establish post-quantum security for the entire network. [Current architecture](CURRENT_ARCHITECTURE.md)
+
+The bounded GreenPT EU smoke test remains separate live evidence: HTTP 200 on `glm-5.3-flash` at `25d27e6a53bb08bf609b0121243d82f6179a2c68`, with 29 input and 64 output tokens reported for the public synthetic fixture. No new live-provider result is claimed by this combined mock qualification. [Sanitised provider evidence](../../submissions/fairshare/runtime/evidence/55d293f9-e311-4880-a052-34521d4a6efb.json)
 
 ## Benchmark interpretation
 
@@ -16,4 +41,4 @@ Same-input policy 0.2 simulations use the share of all originally offered refere
 
 ## Maintainer handoff
 
-The [agent matrix](AGENT_MATRIX.md) records ownership and available tips. [Blockers](BLOCKERS.md) records exit evidence and owners. [Decisions](DECISIONS.md) documents the trust branch selection, strict capacity access and evaluator compatibility.
+The [agent matrix](AGENT_MATRIX.md) records ownership, included tips and deliberate reference-branch exclusions. [Blockers](BLOCKERS.md) records remaining gates. [Decisions](DECISIONS.md) documents the trust branch selection, strict capacity access and evaluator compatibility.

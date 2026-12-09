@@ -1,6 +1,14 @@
 # Submission evidence index
 
-**Modes:** the gateway demo uses deterministic inference responses served by actual loopback HTTP. Simulation uses fictional workload/capacity inputs. Trust and PQ demos use synthetic local ledgers and self-generated keys. Each evidence set records its executed revision. Run the version under review with the commands in the [quickstart](../../README.md#quickstart).
+**Modes:** the ordinary federation, compute market and confidential audit are three separately launched profiles in the integrated source. Their default inference is mock, their organisations and capacity are synthetic, and their ledgers and keys run locally. The recorded GreenPT request is separate live-provider evidence. Run the version under review with the [quickstart and profile commands](../../README.md#quickstart).
+
+## Current combined result
+
+The [combined qualification record](../../evidence/integration/20261209-combined/README.md) records the integrator's local run of **`33d2d891cf0ae5994b37c1b480a5bfe36418e090`**: exit 0 in 335.4 seconds; 460 Python tests with no failures or skips; 22 separate trust tests; 18 byte-identical scenario/mode replays; Go soundness, static and prover checks; clean dependency and Gitleaks scans over 86 commits; Chromium UI/mock-runtime checks; and independent replay of 7 audit blocks with 3 proofs. The environment used Python 3.15.2, OpenSSL 3.5.10 and the module-selected Go 1.26.8 toolchain.
+
+Candidate **`56fb96109e3cf1d308ece825c5015a1b75926cba`** changes only documentation relative to that executed source. Its `tooling`, `submissions`, `data`, `gateways` and `.github` trees are identical. This equivalence does not turn a queued CI job into a pass: [Google Cloud run 48334139474](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48334139474) was queued at the latest observation, while [hosted validate 48334152389](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48334152389) never started because of account payment/spending restrictions. See [status](STATUS.md) for the observed runner-capacity condition. Historical evidence below remains tied to its recorded revisions.
+
+## Claim-to-source map
 
 | Claim | Implementation and reproducibility |
 |---|---|
@@ -8,7 +16,10 @@
 | M2 / S1 · Explainable inputs and rules | [Policy catalogue](../../data/policy.yaml), [router](../../tooling/inferentienet/router.py), [schema](../../submissions/fairshare/contracts/snapshot.schema.json), [routing inputs](../routing-criteria.md). |
 | M3 / S2 · Cooperation covenant with accession and SLA | [Governance design](../team/GOVERNANCE.md) identifies accountable origin and receiver roles, voting, dispute escalation and pilot limits. |
 | M4 · Bound capacity, lend idle share and reserve critical work | [Admission rules](../../tooling/inferentienet/admission.py), [lifecycle stress suite](../../tooling/tests/test_fairshare_state_machine.py), [native evidence](../../evidence/integration/aef7b9a/scenarios/comparison.json). |
-| M4 / C2 · Two-sided settlement | [Synthetic trust demo](../../submissions/fairshare/trust/demo.py), [store tests](../../submissions/fairshare/trust/tests/test_trust.py), [tariff example](../team/GOVERNANCE.md#settlement-m4-c2). Operational invoices and usage are unknown. |
+| M4 / C2 · Two-sided settlement | [Synthetic trust demo](../../submissions/fairshare/trust/demo.py), [store tests](../../submissions/fairshare/trust/tests/test_trust.py), [tariff example](../team/GOVERNANCE.md#settlement-m4-c2). The [market profile](../../submissions/fairshare/onchain-market/README.md) adds credit escrow and settlement against hybrid receipts. Operational invoices and physical usage remain unknown. |
+| Permissioned compute market | [Market source](../../tooling/inferentienet/onchain_market/), [market tests](../../tooling/tests/test_onchain_market.py), [profile-selection regressions](../../tooling/tests/test_ledger_profiles.py). Four local validators and separate mock market execution; no general Byzantine-liveness or cross-host custody qualification. |
+| Confidential usage auditing | [Audit source](../../tooling/inferentienet/confidential_audit/), [circuit specification](../../submissions/fairshare/zk-audit/SPEC.md), [audit reproduction](../../submissions/fairshare/zk-audit/README.md). Local combined verification covers real Groth16 proofs over synthetic usage. |
+| Scoped audit retention | [Retention matrix](../../submissions/fairshare/zk-audit/RETENTION.md) and [lifecycle tests](../../tooling/tests/test_confidential_audit_lifecycle.py). Expiry covers managed local vault/registrar records, tested with an injected clock; native runtime copies and legacy market data are not erased by this lifecycle. Temporary on-chain encrypted job blobs are not implemented. |
 | M5 · Open-source delivery | [Code licence](../../LICENSE) and [data licence](../../LICENSE-DATA) preserve upstream terms. Public repository and Alkemio entry are owner gates. |
 | S3 · Failure recovery and reproducibility | Canonical demo stops and restarts a real listener. [Qualification](../../tooling/scripts/qualify.sh) runs with a clean checkout and repeats every scenario. [Google Cloud CI recovery](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48281378269) applies to `25d2191`. |
 | C1 / C3 · Interoperability and scale | [Governance](../team/GOVERNANCE.md#interoperability-and-scale-c1-c3) covers the four EIF layers, joining and a future metadata distribution design. |
@@ -19,6 +30,8 @@
 | Independent security | [Agent 10 findings and scoped evidence](../../submissions/fairshare/red-team/README.md), [required integration regressions](../../submissions/fairshare/red-team/tests/test_reliability.py). RT-01 to RT-03 remain High for production use. |
 | Dashboard metrics and access | [Evaluation validation](../../submissions/fairshare/dashboard/evaluation_view.py), [browser test](../../submissions/fairshare/dashboard/test_evaluation_view.py), [portal browser checks](../../submissions/fairshare/dashboard/test_government_ui.py), [historical screenshots](../../submissions/fairshare/dashboard/evidence/portal). |
 | GreenPT EU | [Sanitised HTTP 200 receipt](../../submissions/fairshare/runtime/evidence/55d293f9-e311-4880-a052-34521d4a6efb.json), [bounded profile](../../submissions/fairshare/runtime/README.md). One public synthetic request at `25d27e6`, with 29 input and 64 output tokens reported by the provider. |
+
+The [cryptographic layer map](CURRENT_ARCHITECTURE.md#cryptographic-boundaries) separates hybrid native receipts/registrar attestations and TLS from classical Ed25519 outer transactions/validator votes and classical Groth16 proofs. The integrated ledger is not qualified as wholly post-quantum secure.
 
 The jury's potential differentiators are explainable local control, hard receiver limits, reproducibility of trade-offs and a concrete administrative design. Lead with the actual mock routes and benchmark evidence. The synthetic audit and PQ work are supporting proofs. [Official criteria](../judging-criteria.md) · [Three-minute flow](../team/DEMO.md)
 
