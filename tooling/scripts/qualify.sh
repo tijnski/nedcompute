@@ -65,7 +65,10 @@ mkdir "$reports/browser"
 git archive HEAD submissions/fairshare/dashboard submissions/fairshare/contracts | tar -xf - -C "$reports/browser"
 browser="$reports/browser/submissions/fairshare/dashboard"
 "$python" "$browser/test_dashboard.py"
-"$python" "$browser/test_government_ui.py"
+"$python" -c 'from axe_playwright_python.sync_playwright import Axe'
+"$python" "$browser/test_government_ui.py" --evaluation-dir "$reports/scenarios" \
+    --security-evidence-dir "$root/evidence/post_quantum"
+"$python" "$browser/test_security_view.py" --security-evidence-dir "$root/evidence/post_quantum"
 "$python" "$browser/test_evaluation_view.py" --evaluation-dir "$reports/scenarios" \
     --evidence-revision "$(git rev-parse HEAD)"
 

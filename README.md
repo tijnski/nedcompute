@@ -19,7 +19,7 @@ Launch the **offline demo** and open the loopback dashboard URL it prints. Inter
 .venv-secure/bin/python -m submissions.fairshare.demo
 ~~~
 
-The demo starts four gateways on free loopback ports. It runs local-only and peer mock inference, verifies local-only refusal, stops and restarts a peer listener, and loads the resulting snapshot and saved simulation reports. The secure stage runs mTLS, signed capacity and durable receipts for four mock completions. Three hybrid audit identities attest the checkpoint. The dashboard displays their reported status. The `--legacy` option explicitly selects only the bearer-authenticated mock profile. Use `--check-only` for a non-interactive run or `--evaluation-dir PATH` for fresh reports. [Three-minute flow](docs/team/DEMO.md)
+The demo starts four gateways on free loopback ports. It runs local-only and peer mock inference, verifies local-only refusal, stops and restarts a peer listener, and loads the resulting snapshot and saved simulation reports. The secure stage runs mTLS, signed capacity and durable receipts for four mock completions. Three hybrid audit identities attest the checkpoint. Open **Veiligheid** for the gateway’s reported hybrid status and **Capaciteit** for the saved simulation reports. The `--legacy` option explicitly selects only the bearer-authenticated mock profile. Use `--check-only` for a non-interactive run or `--evaluation-dir PATH` for fresh reports. [Three-minute flow](docs/team/DEMO.md)
 
 ## Qualification
 

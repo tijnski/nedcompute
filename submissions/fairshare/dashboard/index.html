@@ -3,128 +3,510 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OneGov | Inferentienetwerk</title>
+  <title>Overzicht | OneGov Inferentienetwerk</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
-  <script src="/app.js" defer></script>
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Naar hoofdinhoud</a>
-<header class="top">
-  <div class="top-inner">
-    <div class="brand">
-      <svg class="mark" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-        <rect x="1" y="1" width="46" height="46" rx="8" fill="#14365a"/>
-        <g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 14L33 10 37 31 16 37 12 14M12 14l25 17M33 10L16 37"/></g>
-        <g fill="#fff" stroke="#14365a" stroke-width="1.5"><circle cx="12" cy="14" r="4.3"/><circle cx="33" cy="10" r="4.3"/><circle cx="37" cy="31" r="4.3"/><circle cx="16" cy="37" r="4.3"/></g>
-      </svg>
-      <div><span class="brand-name">OneGov</span><span class="brand-sub">Inferentienetwerk</span></div>
-    </div>
-    <div class="topright"><span class="prototype">Hackathonprototype · geen officiële overheidsdienst</span><span id="top-source" class="top-source">Bron laden…</span><span class="read-only">Alleen lezen</span></div>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 20 20"><path d="M10 3.2l7.2 13H2.8zM10 8.2v4.2M10 14.6v.2"/></symbol>
+    <symbol id="i-block" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.6"/><path d="M5.4 14.6l9.2-9.2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.6"/><path d="M10 9.2v4.4M10 6.4v.2"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 20 20"><path d="M7.5 4.5l5.5 5.5-5.5 5.5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 20 20"><path d="M3.5 10h13M11.5 5l5 5-5 5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.9-4.4M16 3.6v3.8h-3.8"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 4.5v11M13 4.5v11"/></symbol>
+    <symbol id="i-play" viewBox="0 0 20 20"><path d="M6.5 4.5l9 5.5-9 5.5z"/></symbol>
+    <symbol id="i-gateway" viewBox="0 0 20 20"><path d="M10 2.8l6.2 3.6v7.2L10 17.2l-6.2-3.6V6.4zM10 7.2v5.6M7.4 10h5.2"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 20 20"><rect x="5.5" y="5.5" width="9" height="9"/><path d="M8 2.8v2.7M12 2.8v2.7M8 14.5v2.7M12 14.5v2.7M2.8 8h2.7M2.8 12h2.7M14.5 8h2.7M14.5 12h2.7"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 20 20"><path d="M6 15.5a3.7 3.7 0 0 1-.5-7.4 4.8 4.8 0 0 1 9.2 1.1 3.2 3.2 0 0 1-.4 6.3z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 20 20"><path d="M10 2.8l6 2.2v4.6c0 3.6-2.5 6.3-6 7.6-3.5-1.3-6-4-6-7.6V5z"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 20 20"><path d="M5 2.8h10v14.4l-2.5-1.6-2.5 1.6-2.5-1.6L5 17.2zM7.6 7h4.8M7.6 10h4.8"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 20 20"><path d="M10 3.2v13.6M6 16.8h8M4 6h12M4 6l-2 5.2a2.3 2.3 0 0 0 4 0zM16 6l-2 5.2a2.3 2.3 0 0 0 4 0z"/></symbol>
+    <symbol id="i-route" viewBox="0 0 20 20"><circle cx="4.6" cy="14.6" r="1.8"/><circle cx="15.4" cy="5.4" r="1.8"/><path d="M6.4 14.6h4.2a2.6 2.6 0 0 0 0-5.2H9.4a2.6 2.6 0 0 1 0-5.2h4.2"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 20 20"><path d="M3.5 6h13M3.5 10h13M3.5 14h13"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.6"/><path d="M10 6.2V10l2.6 1.8"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 20 20"><path d="M7.6 3.5L6 16.5M14 3.5l-1.6 13M3.8 7.4h13M3.2 12.6h13"/></symbol>
+  </defs>
+</svg>
+
+<header class="masthead">
+  <div class="phase">
+    <div class="wrap"><strong class="phase-tag">Prototype</strong><span class="prototype">Gebouwd voor de OneGov-hackathon. Dit is geen officiële overheidsdienst en toont geen echte organisaties of gegevens.</span></div>
   </div>
-  <nav class="navigation" aria-label="Hoofdnavigatie">
-    <div class="nav-inner">
-      <a href="#main">Overzicht</a>
-      <a href="#network">Organisaties</a>
-      <a href="#work">Capaciteit</a>
-      <a href="#routes">Routering</a>
-      <a href="#usage">Verrekening</a>
-      <a href="#issues">Veiligheid</a>
-      <a href="#about">Over dit netwerk</a>
+  <div class="wrap masthead-inner">
+    <a class="brand" href="/">
+      <svg class="mark" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" focusable="false">
+        <rect width="44" height="44" fill="#0c2340"/>
+        <path d="M12 12h20v20H12zM12 12l20 20M32 12L12 32" fill="none" stroke="#9fc0e6" stroke-width="1.5"/>
+        <path d="M8.5 8.5h7v7h-7zM28.5 8.5h7v7h-7zM8.5 28.5h7v7h-7zM28.5 28.5h7v7h-7z" fill="#fff"/>
+      </svg>
+      <span class="brand-text"><span class="brand-name">OneGov <span class="brand-product">Inferentienetwerk</span></span><span class="brand-payoff">Gedeelde rekenkracht, eigen zeggenschap</span></span>
+    </a>
+    <p class="read-only"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg>Alleen lezen</p>
+    <button class="menu-button" id="menu-button" type="button" aria-expanded="false" aria-controls="navigation"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg>Menu</button>
+  </div>
+  <nav class="navigation" id="navigation" aria-label="Hoofdnavigatie">
+    <div class="wrap nav-inner">
+      <a href="/">Overzicht</a>
+      <a href="/organisaties">Organisaties</a>
+      <a href="/capaciteit">Capaciteit</a>
+      <a href="/routering">Routering</a>
+      <a href="/verrekening">Verrekening</a>
+      <a href="/veiligheid">Veiligheid</a>
+      <a href="/over">Over dit netwerk</a>
     </div>
   </nav>
 </header>
-<main id="main" tabindex="-1">
-  <div class="hero">
-    <div>
-      <p class="eyebrow">OneGov 03 · Federatieve AI-infrastructuur</p>
-      <h1>Grip op gedeelde AI-capaciteit</h1>
-      <p class="lead">Organisaties delen toegestane inferentiecapaciteit en behouden zeggenschap over hun eigen dienstverlening. Bekijk de gemelde belasting, routebeslissingen en verantwoording.</p>
-      <div class="hero-actions"><a class="primary-link" href="#network">Bekijk het netwerk</a><a href="#comparison">Vergelijk scenario’s</a></div>
+
+<section class="sourcebar" id="sourcebar" aria-label="Gegevensbron en versheid">
+  <div class="wrap sourcebar-inner">
+    <p class="sourcebar-source"><span class="sourcebar-label">Gegevensbron</span><span id="top-source" class="top-source">Bron laden…</span></p>
+    <p id="notice" class="notice" role="status" aria-live="polite">Snapshot laden…</p>
+    <div class="sourcebar-actions">
+      <button id="auto-refresh" class="button quiet" type="button" aria-pressed="true" disabled>Automatisch verversen</button>
+      <button id="refresh" class="button" type="button"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-refresh"/></svg>Vernieuwen</button>
     </div>
-    <aside class="source" aria-label="Snapshotbron">
-      <div class="row-top"><p class="eyebrow">Gegevensbron</p><button id="refresh" type="button">Vernieuwen <span aria-hidden="true">↻</span></button></div>
-      <h2 id="source-name">Bron laden…</h2>
-      <p id="connection" role="status" aria-live="polite">Verbinding controleren</p>
-      <div id="metadata"></div>
-      <div class="refresh-control"><button id="auto-refresh" type="button" aria-pressed="true" disabled>Automatisch verversen</button><span id="auto-refresh-status" class="sub">Bron laden…</span></div>
-    </aside>
   </div>
-  <div id="notice" class="notice" role="status" aria-live="polite">Snapshot laden…</div>
-  <section id="network" aria-labelledby="network-title">
-    <div class="section-head"><div><p class="eyebrow">01 / Organisaties</p><h2 id="network-title">Het federatieve netwerk</h2></div><p>Iedere organisatie heeft een eigen gateway. Federatieroutes zijn rechtstreeks en per taak toegestaan, zonder centrale promptbroker.</p></div>
-    <div class="network-summary">
-      <div class="network-legend"><strong>Organisatiegrenzen</strong><span>Lokale uitvoering per gateway · toegestane routes staan hieronder</span></div>
-      <div id="orgs" class="org-grid"></div>
-      <div class="route-preview"><div class="row-top"><h3>Gemelde routes (maximaal 3)</h3><button id="animate-routes" type="button" aria-describedby="motion-help" disabled>Toon routeanimatie</button></div><p id="motion-help" class="sub">Korte illustratie van gemelde toegestane routes, geen live verkeer.</p><p id="motion-status" class="sub" role="status"></p><div id="route-preview" class="preview-grid"><p>Gegevens laden…</p></div><a href="#routes">Alle routebeslissingen bekijken</a></div>
-    <div class="route-overview">
-      <div class="row-top"><h3>Gemelde routes in één oogopslag</h3><span class="tag">Beslisrecords, geen netwerkpolicy</span></div>
-      <p class="sub">Van organisatie (rij) naar bestemming (kolom). Gekozen en uitgesloten routes zijn afzonderlijke beslisrecords, gegroepeerd per eigenaar. Niet gemeld betekent niet verboden.</p>
-      <div id="route-overview"></div>
+</section>
+
+<main id="main" tabindex="-1">
+  <noscript><p class="wrap notice bad">Dit portaal leest de snapshot met JavaScript. Zonder JavaScript is er geen gegevensweergave.</p></noscript>
+
+  <!-- ─────────────── Overzicht ─────────────── -->
+  <section class="page" id="page-overzicht" data-path="/" data-title="Overzicht" hidden>
+    <header class="page-head">
+      <div class="wrap">
+        <h1>Gedeelde AI-capaciteit, eigen zeggenschap</h1>
+        <p class="lead">Vier overheidsorganisaties wisselen toegestaan inferentiewerk uit via rechtstreekse routes tussen hun eigen gateways. De ontvangende organisatie beslist zelf over toelating. Er is geen centrale partij die prompts ziet.</p>
+      </div>
+    </header>
+
+    <section id="network" class="band band-flush" aria-labelledby="network-title">
+      <div class="wrap">
+        <div class="net" id="net">
+          <div class="net-toolbar">
+            <div>
+              <h2 id="network-title">Het netwerk volgens deze snapshot</h2>
+              <p class="sub" id="net-summary">Routes worden getekend uit gemelde beslisrecords. Wat niet gemeld is, staat er niet.</p>
+            </div>
+            <fieldset class="segmented" id="net-filter">
+              <legend>Toon routes</legend>
+              <label><input type="radio" name="net-filter" value="all" checked><span>Alle</span></label>
+              <label><input type="radio" name="net-filter" value="chosen"><span>Gekozen</span></label>
+              <label><input type="radio" name="net-filter" value="excluded"><span>Uitgesloten</span></label>
+              <label><input type="radio" name="net-filter" value="denied"><span>Geweigerd</span></label>
+            </fieldset>
+          </div>
+          <div class="net-body">
+            <div class="net-stage" id="net-stage">
+              <div class="net-zone net-federation">
+                <p class="net-zone-label">Federatie: vier organisaties, elk binnen de eigen grens</p>
+                <div id="orgs" class="net-orgs"></div>
+              </div>
+              <div class="net-zone net-external">
+                <p class="net-zone-label">Buiten de organisaties: EU-cloud</p>
+                <div id="cloud" class="net-cloud"></div>
+              </div>
+              <svg id="net-routes" class="net-routes" aria-hidden="true" focusable="false"></svg>
+            </div>
+            <aside class="net-panel" id="net-panel" aria-labelledby="net-panel-title">
+              <h3 id="net-panel-title">Gemelde routes</h3>
+              <div id="net-panel-body"><p class="empty">Gegevens laden…</p></div>
+              <p id="motion-status" class="sub" role="status"></p>
+            </aside>
+          </div>
+          <ul class="legend" aria-label="Legenda van routes">
+            <li><span class="key key-local"></span>Lokaal uitgevoerd</li>
+            <li><span class="key key-fed"></span>Rechtstreekse federatie</li>
+            <li><span class="key key-eu"></span>EU-cloud</li>
+            <li><span class="key key-excluded"></span>Uitgesloten bestemming</li>
+            <li><span class="key key-denied"></span>Geweigerd, geen bestemming</li>
+          </ul>
+          <details class="disclosure" id="matrix-disclosure">
+            <summary>Dezelfde routes als tabel</summary>
+            <p class="sub">Van organisatie (rij) naar bestemming (kolom). Gekozen, uitgesloten en geweigerd zijn afzonderlijke beslisrecords, gegroepeerd per eigenaar. Niet gemeld betekent niet verboden.</p>
+            <div id="route-overview"></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="status-title">
+      <h2 id="status-title">Stand van het netwerk</h2>
+      <div class="status-grid">
+        <div>
+          <div id="status-facts" class="facts"></div>
+          <p class="note">Capaciteit is uitgedrukt in referentiewerkeenheden (RWU): een rekeneenheid voor werk, geen gemeten GPU-bezetting.</p>
+        </div>
+        <aside class="source" aria-label="Snapshotbron">
+          <h3 id="source-name">Bron laden…</h3>
+          <p id="connection" class="source-connection" role="status" aria-live="polite">Verbinding controleren</p>
+          <div id="metadata"></div>
+          <p id="auto-refresh-status" class="sub">Bron laden…</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="ladder-title">
+      <div class="section-head">
+        <h2 id="ladder-title">Wat is aangetoond, en hoe sterk</h2>
+        <p>Elk getal in dit portaal hoort bij één van vier bewijsniveaus. Hoe lager op de ladder, hoe dichter bij een werkend netwerk.</p>
+      </div>
+      <ol id="evidence-ladder" class="ladder"></ol>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-title">
+      <h2 id="guide-title">Verder in dit portaal</h2>
+      <ul class="guide">
+        <li><a href="/organisaties">Organisaties</a><span>Per organisatie de eigen gateway, lokale capaciteit en gemelde routes.</span></li>
+        <li><a href="/capaciteit">Capaciteit</a><span>Benutting, eerlijk aandeel, tijdelijk lenen en scenariovergelijking.</span></li>
+        <li><a href="/routering">Routering</a><span>Waarom een aanvraag deze route kreeg, of geweigerd werd.</span></li>
+        <li><a href="/verrekening">Verrekening</a><span>Tokens, kosten en wat nog niet verrekend kan worden.</span></li>
+        <li><a href="/veiligheid">Veiligheid</a><span>Receipts, auditcontrole en post-quantum bewijs.</span></li>
+        <li><a href="/over">Over dit netwerk</a><span>Uitgangspunten, begrippen en grenzen van dit prototype.</span></li>
+      </ul>
+    </section>
+  </section>
+
+  <!-- ─────────────── Organisaties ─────────────── -->
+  <section class="page" id="page-organisaties" data-path="/organisaties" data-title="Organisaties" hidden>
+    <header class="page-head">
+      <div class="wrap">
+        <h1>Organisaties</h1>
+        <p class="lead">Iedere organisatie heeft een eigen gateway en eigen lokale capaciteit. Federatieroutes lopen rechtstreeks van gateway naar gateway en zijn per taak toegestaan.</p>
+      </div>
+    </header>
+    <section class="wrap section" aria-labelledby="org-profiles-title">
+      <h2 id="org-profiles-title">Vier organisatiegrenzen</h2>
+      <div id="org-profiles" class="profiles"></div>
+    </section>
+    <section class="band" aria-labelledby="external-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="external-title">Externe aanbieders</h2>
+          <p>Capaciteit buiten de vier organisaties. GreenPT EU is de verplichte EU-cloudadapter; in de demo alleen voor openbare of synthetische inhoud.</p>
+        </div>
+        <div id="external-profiles" class="profiles"></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ─────────────── Capaciteit ─────────────── -->
+  <section class="page" id="page-capaciteit" data-path="/capaciteit" data-title="Capaciteit" hidden>
+    <header class="page-head">
+      <div class="wrap page-head-inner">
+        <div>
+          <h1>Capaciteit</h1>
+          <p class="lead">Hoeveel werk staat er uit, hoe wordt vrije ruimte verdeeld en wat doet dat met tijdig afgerond werk? Een reservering is nog geen levering.</p>
+        </div>
+        <nav class="onpage" aria-label="Op deze pagina">
+          <h2>Op deze pagina</h2>
+          <ul>
+            <li><a href="#utilisation">Benutting per aanbieder</a></li>
+            <li><a href="#shares">Eerlijk aandeel en lenen</a></li>
+            <li><a href="#work">Werk in het netwerk</a></li>
+            <li><a href="#comparison">Scenariovergelijking</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <section id="utilisation" class="wrap section" aria-labelledby="utilisation-title">
+      <div class="section-head">
+        <h2 id="utilisation-title">Benutting per aanbieder</h2>
+        <p>Uitstaand werk ten opzichte van de gemelde limiet, op één gedeelde schaal.</p>
+      </div>
+      <div id="utilisation-chart" class="chart"></div>
+    </section>
+
+    <section id="shares" class="band" aria-labelledby="shares-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="shares-title">Eerlijk aandeel en tijdelijk lenen</h2>
+          <p>Gewichten verdelen vrije ruimte binnen een serviceklasse. Wie zijn aandeel niet gebruikt, leent het uit. Lenen gaat over werkruimte, niet over geld.</p>
+        </div>
+        <div id="share-chart" class="chart"></div>
+        <details class="disclosure">
+          <summary>Fair-sharegegevens als tabel</summary>
+          <div id="share-data"></div>
+        </details>
+        <p class="note">Het contract bevat geen uitleenteller, geen effect op eigen dienstverlening en geen geldverrekening per organisatie; die blijven onbekend. Terugvorderen geldt voor toekomstige toewijzingen, niet voor onderbreking van lopend werk (ontwerpregel).</p>
+      </div>
+    </section>
+
+    <section id="work" class="wrap section" aria-labelledby="work-title">
+      <div class="section-head">
+        <h2 id="work-title">Werk in het netwerk</h2>
+        <p>Een poging is geen unieke aanvraag: één aanvraag kan meerdere pogingen hebben.</p>
+      </div>
+      <div id="counts" class="counts"></div>
+      <p class="note" id="work-note"></p>
+    </section>
+
+    <section id="comparison" class="band" aria-labelledby="comparison-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="comparison-title">Scenariovergelijking</h2>
+          <p>Aandeel van al het oorspronkelijk aangeboden referentiewerk dat op tijd is afgerond. Geweigerd, mislukt en resterend werk telt mee in de noemer.</p>
+        </div>
+        <div id="evaluation-output" aria-live="polite"></div>
+        <div id="comparison-default">
+          <div class="evaluation-panel" id="comparison-static">
+            <div class="chart-head">
+              <h3>Tijdig afgerond oorspronkelijk referentiewerk</h3>
+              <span class="prov prov-simulation" title="Opgeslagen offline simulatie met fictief referentiewerk"><span class="prov-swatch"></span><span>Simulatie · vaste overname</span></span>
+            </div>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="Scenariovergelijking; horizontaal scrollbaar indien nodig">
+              <table class="evaluation-table">
+                <thead><tr><th scope="col">Scenario</th><th scope="col">Naive</th><th scope="col">Coordinated</th><th scope="col">Fair-share</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Werkdag</th><td><span class="cellbar mode-naive" data-share="1"></span><strong>100,00%</strong></td><td><span class="cellbar mode-coordinated" data-share="1"></span><strong>100,00%</strong></td><td class="unavailable">Niet beschikbaar</td></tr>
+                  <tr><th scope="row">Drukke dag</th><td><span class="cellbar mode-naive" data-share="0.5328142083487327"></span><strong>53,28%</strong></td><td><span class="cellbar mode-coordinated" data-share="0.5171011003845404"></span><strong>51,71%</strong></td><td class="unavailable">Niet beschikbaar</td></tr>
+                  <tr><th scope="row">Storing ministerie</th><td><span class="cellbar mode-naive" data-share="0.9918850658355309"></span><strong>99,19%</strong></td><td><span class="cellbar mode-coordinated" data-share="0.9898689017380222"></span><strong>98,99%</strong></td><td class="unavailable">Niet beschikbaar</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="chart-source">Bron: <code>evidence/evaluation/scenarios/comparison.json</code>, bewijscommit <code>ce12e018b65a</code>, uitgevoerde code <code>80ee24b78915</code>. Vaste overname van zes eerder geverifieerde rapporten; fair-share was op die meetrevisie niet beschikbaar. Geen meting van de gecombineerde implementatie.</p>
+          </div>
+          <ul class="mode-notes">
+            <li><h3>Naive</h3><p>Routekeuze op prestatie en kosten, zonder bescherming van de ontvanger.</p><span>Resultaat: zie offline simulatie</span></li>
+            <li><h3>Coordinated</h3><p>Extra bescherming van de ontvangende organisatie.</p><span>Resultaat: zie offline simulatie</span></li>
+            <li><h3>Fair-share</h3><p>Gewogen aandelen met tijdelijk leenbare ruimte.</p><span>Resultaat: niet beschikbaar</span></li>
+          </ul>
+        </div>
+        <p class="note">De snapshot levert zelf geen scenarioresultaten. Ingeladen rapporten zijn opgeslagen simulaties, los van de snapshotbron. De simulator rekent met fictieve referentie-GPU-seconden in slots van 15 minuten: geen fysieke GPU-telemetrie, geen TTFT, geen echte kosten en geen energie.</p>
+      </div>
+    </section>
+  </section>
+
+  <!-- ─────────────── Routering ─────────────── -->
+  <section class="page" id="page-routering" data-path="/routering" data-title="Routering" hidden>
+    <header class="page-head">
+      <div class="wrap">
+        <h1>Routering</h1>
+        <p class="lead">Waarom kreeg een aanvraag deze route? Hier staan alleen gerapporteerde beslissingen. Een toegestane route betekent nog niet dat de uitvoering is afgerond.</p>
+      </div>
+    </header>
+    <div class="wrap section">
+      <div class="filter-slot"></div>
+      <section id="routes" aria-labelledby="routes-title">
+        <div class="section-head">
+          <h2 id="routes-title">Routebeslissingen</h2>
+          <p id="route-filter-summary" role="status"></p>
+        </div>
+        <div id="decisions" class="records"></div>
+      </section>
     </div>
-      <div id="cloud" class="cloud-grid"></div>
+    <section id="attempts" class="band" aria-labelledby="attempts-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="attempts-title">Aanvragen en pogingen</h2>
+          <p>De levensloop van elke poging: gereserveerd, gestart, geëindigd. Open een regel voor de details.</p>
+        </div>
+        <div id="requests" class="records"></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ─────────────── Verrekening ─────────────── -->
+  <section class="page" id="page-verrekening" data-path="/verrekening" data-title="Verrekening" hidden>
+    <header class="page-head">
+      <div class="wrap">
+        <h1>Verrekening</h1>
+        <p class="lead">Wat is er verbruikt en wat kost het? Schatting, werkelijk verbruik en kosten zijn afzonderlijke velden. Onbekend is geen nul.</p>
+      </div>
+    </header>
+    <div class="wrap section">
+      <div class="filter-slot"></div>
+      <section id="usage" aria-labelledby="usage-title">
+        <div class="section-head">
+          <h2 id="usage-title">Tokens en kosten per poging</h2>
+          <p>Kostengrondslag is het gerapporteerde bedrag met de tariefversie. De bron van tokens is niet automatisch de bron van kosten.</p>
+        </div>
+        <div id="usage-summary" class="facts"></div>
+        <div id="usage-data"></div>
+      </section>
     </div>
-    <p class="note">Capaciteit is uitgedrukt in referentiewerkeenheden (RWU), geen gemeten GPU-bezetting. De voortgangsbalk toont uitstaand werk ten opzichte van de gemelde limiet.</p>
+    <section class="band" aria-labelledby="settlement-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="settlement-title">Van verbruik naar verrekening</h2>
+          <p>Vier stappen scheiden een gemeld verbruik van een verrekend bedrag. Dit portaal laat zien hoe ver het bewijs reikt.</p>
+        </div>
+        <ol id="settlement-steps" class="steps"></ol>
+        <p class="evidence-label"><strong>Nettoverrekening: niet beschikbaar.</strong> De snapshot bevat geen afgewikkelde posities tussen organisaties. Er wordt geen totaal en geen saldo afgeleid.</p>
+      </div>
+    </section>
   </section>
-  <section id="work" aria-labelledby="work-title">
-    <div class="section-head"><div><p class="eyebrow">02 / Capaciteit</p><h2 id="work-title">Werk in het netwerk</h2></div><p>Een poging is geen unieke aanvraag. Reservering is geen afgeronde levering.</p></div>
-    <div id="counts" class="counts"></div>
-    <p class="note" id="work-note"></p>
-    <div class="filter-panel">
-      <div><label for="origin-filter">Focus op herkomst</label>
-      <select id="origin-filter"><option value="">Alle organisaties</option><option value="ministerie">Ministerie</option><option value="uitvoering">Uitvoering</option><option value="provincie">Provincie</option><option value="gemeenten">Gemeenten</option></select></div>
-      <div><label for="mode-filter">Uitvoeringsmodus</label>
-      <select id="mode-filter"><option value="">Alle modi</option><option value="mock">Mock</option><option value="live">Live</option><option value="unknown">Onbekend</option></select></div>
-      <p class="sub">Filtert pogingdetails, routingbeslissingen en tokens/kosten. De netwerktellers blijven ongewijzigd.</p>
-      <p id="filter-summary" class="sub" role="status"></p>
+
+  <!-- ─────────────── Veiligheid ─────────────── -->
+  <section class="page" id="page-veiligheid" data-path="/veiligheid" data-title="Veiligheid" hidden>
+    <header class="page-head">
+      <div class="wrap page-head-inner">
+        <div>
+          <h1>Veiligheid</h1>
+          <p class="lead">Wat is cryptografisch aangetoond, en wat niet? Een gemelde operationele status is geen bewijs. Een handtekening bewijst wie iets verklaart, niet dat een model correct heeft gerekend.</p>
+        </div>
+        <nav class="onpage" aria-label="Op deze pagina">
+          <h2>Op deze pagina</h2>
+          <ul>
+            <li><a href="#boundary">Wat dit portaal ontvangt</a></li>
+            <li><a href="#security-evidence">Cryptografisch bewijs</a></li>
+            <li><a href="#operations">Operationele meldingen</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <div id="issues">
+      <section id="boundary" class="wrap section" aria-labelledby="boundary-title">
+        <h2 id="boundary-title">Wat dit portaal wel en niet ontvangt</h2>
+        <div class="boundary">
+          <div>
+            <h3><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Wel</h3>
+            <ul>
+              <li>Opgeschoonde operationele metadata uit één vaste, alleen-lezen snapshot</li>
+              <li>Identificatoren van aanvragen en pogingen, redencodes en tellers</li>
+              <li>Optioneel: lokaal aangewezen bewijsbestanden, na hashcontrole</li>
+            </ul>
+          </div>
+          <div>
+            <h3><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-block"/></svg>Niet</h3>
+            <ul>
+              <li>Prompts, antwoorden of persoonsgegevens</li>
+              <li>Sleutels, tokens of providergegevens</li>
+              <li>Schrijfrechten: het portaal plant niets in en roept geen provider aan</li>
+            </ul>
+          </div>
+        </div>
+        <p class="note">De ontvangende gateway beslist over toelating. Onbekende velden in een snapshot worden geweigerd voordat ze de browser bereiken.</p>
+      </section>
+
+      <section id="security-evidence" class="band" aria-labelledby="security-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="security-title">Cryptografisch bewijs</h2>
+            <p>De mockruntime meldt haar hybride profiel in de snapshot. Opgeslagen testbewijs heeft een eigen bron en beschrijft afzonderlijke cryptografische tests met synthetische gegevens.</p>
+          </div>
+          <p class="evidence-label" id="security-caveat"><strong>Geen quantumveilige status toegekend.</strong> Er is geen verklaring dat het netwerk, een gateway of GreenPT quantumveilig is.</p>
+          <article id="security-profile" class="evidence" hidden>
+            <h3>Gemeld hybride profiel</h3>
+            <p id="security-profile-source" class="evidence-state"></p>
+            <p id="security-profile-message" lang="en"></p>
+          </article>
+          <div id="security-output" aria-live="polite"></div>
+          <div id="security-default" class="evidence-grid">
+            <article class="evidence"><h3>Ondertekende receipts</h3><p class="evidence-state"><span class="prov prov-none"><span class="prov-swatch"></span><span>Niet beschikbaar</span></span></p><p>Geen bewijsbestanden ingeladen. Zonder bewijs toont dit portaal geen receiptstatus.</p></article>
+            <article class="evidence"><h3>Auditlog en checkpoints</h3><p class="evidence-state"><span class="prov prov-none"><span class="prov-swatch"></span><span>Niet beschikbaar</span></span></p><p>Geen controleerbare auditroot, inclusion proof of checkpointattestatie ingeladen.</p></article>
+            <article class="evidence"><h3>Post-quantum beveiliging</h3><p class="evidence-state"><span class="prov prov-none"><span class="prov-swatch"></span><span>Niet beschikbaar</span></span></p><p>Geen gerapporteerde dubbele handtekening of bewijs van hybride TLS-onderhandeling ingeladen.</p></article>
+          </div>
+        </div>
+      </section>
+
+      <section id="operations" class="wrap section" aria-labelledby="operations-title">
+        <div class="section-head">
+          <h2 id="operations-title">Operationele meldingen</h2>
+          <p>Door de producer gemelde fouten per aanbieder. Geen melding is geen bewijs dat alles gezond is.</p>
+        </div>
+        <div id="errors" class="records"></div>
+      </section>
     </div>
-    <details class="disclosure" open><summary>Aanvragen en pogingen</summary><div id="requests" class="stack"></div></details>
   </section>
-  <section id="shares" aria-labelledby="shares-title">
-    <div class="section-head"><div><p class="eyebrow">02 / Capaciteit · fair-share</p><h2 id="shares-title">Eerlijke verdeling en tijdelijk lenen</h2></div><p>Gewichten verdelen vrije ruimte binnen een serviceklasse. Lenen betreft werkruimte, geen geldbudget.</p></div>
-    <div id="share-data"></div>
-    <p class="note">De contractversie bevat geen uitleenteller, eigen-service-impact of geldverrekening per organisatie. Deze zijn onbekend. Herclaim geldt voor toekomstige toewijzingen, niet voor onderbreking van lopende taken (ontwerpregel).</p>
-  </section>
-  <section id="comparison" aria-labelledby="comparison-title">
-    <div class="section-head"><div><p class="eyebrow">02 / Capaciteit · evaluatie</p><h2 id="comparison-title">Scenariovergelijking</h2></div><p>Vergelijk alleen dezelfde workload, capaciteit, tarieven en beleid.</p></div>
-    <div id="comparison-default" class="comparison-grid">
-      <article><h3>naive</h3><p>Prestatie-/kostengestuurde routekeuze.</p><span>Resultaat: niet beschikbaar</span></article>
-      <article><h3>coordinated</h3><p>Extra bescherming van de ontvangende organisatie.</p><span>Resultaat: niet beschikbaar</span></article>
-      <article><h3>fair-share</h3><p>Gewogen aandelen met tijdelijk leenbare ruimte.</p><span>Resultaat: niet beschikbaar</span></article>
+
+  <!-- ─────────────── Over dit netwerk ─────────────── -->
+  <section class="page" id="page-over" data-path="/over" data-title="Over dit netwerk" hidden>
+    <header class="page-head">
+      <div class="wrap">
+        <h1>Over dit netwerk</h1>
+        <p class="lead">OneGov laat zien hoe overheidsorganisaties rekenkracht voor AI kunnen delen zonder zeggenschap over hun eigen dienstverlening en gegevens uit handen te geven.</p>
+      </div>
+    </header>
+    <div id="about">
+      <section class="wrap section prose-grid" aria-labelledby="principles-title">
+        <h2 id="principles-title">Uitgangspunten</h2>
+        <dl class="principles">
+          <div><dt>Geen centrale tussenpartij</dt><dd>Elke organisatie heeft een eigen gateway. Routes lopen rechtstreeks van gateway naar gateway; er is geen centrale partij die prompts doorgeeft of inziet.</dd></div>
+          <div><dt>De ontvanger beslist</dt><dd>Toelating gebeurt bij de ontvangende organisatie. Beleidscontrole, registratie van de poging en reservering van capaciteit vormen één ondeelbare stap.</dd></div>
+          <div><dt>Eigen dienst eerst</dt><dd>De kritieke reserve valt binnen het harde capaciteitsbudget. Ongebruikte aandelen zijn leenbaar; terugvorderen geldt voor nieuw werk, niet voor lopend werk.</dd></div>
+          <div><dt>Gegevensklasse bepaalt de route</dt><dd>Bijzondere gegevens blijven bij de eigenaar. Vertrouwelijk werk mag binnen de eigen organisatie of de federatie. De EU-clouddemo accepteert alleen openbare of synthetische inhoud.</dd></div>
+          <div><dt>Onzekerheid blijft zichtbaar</dt><dd>Een time-out met onzekere acceptatie leidt niet tot stille herhaling elders. De poging blijft “uitkomst onbekend” en houdt haar reservering vast.</dd></div>
+        </dl>
+      </section>
+
+      <section class="band" aria-labelledby="levels-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="levels-title">Vier bewijsniveaus</h2>
+            <p>Het portaal mengt deze niveaus nooit. Elke grafiek en elke regel draagt het teken van zijn niveau.</p>
+          </div>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Bewijsniveaus; horizontaal scrollbaar indien nodig">
+          <table class="levels">
+            <thead><tr><th scope="col">Niveau</th><th scope="col">Wat het is</th><th scope="col">Wat het niet bewijst</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><span class="prov prov-fixture"><span class="prov-swatch"></span><span>Fixture</span></span></th><td>Synthetische voorbeelddata uit het gedeelde contract. Toont de interface.</td><td>Dat er iets is uitgevoerd. Een fixture is geen run.</td></tr>
+              <tr><th scope="row"><span class="prov prov-simulation"><span class="prov-swatch"></span><span>Simulatie</span></span></th><td>Opgeslagen offline simulaties met fictief referentiewerk in slots van 15 minuten.</td><td>GPU-bezetting, energie, TTFT of echte kosten.</td></tr>
+              <tr><th scope="row"><span class="prov prov-mock"><span class="prov-swatch"></span><span>Mock-runtime</span></span></th><td>Echte gateways en echte toelating, met nagebootste modeluitvoering.</td><td>Dat een provider is aangeroepen of dat een model heeft gerekend.</td></tr>
+              <tr><th scope="row"><span class="prov prov-live"><span class="prov-swatch"></span><span>Live gemeld</span></span></th><td>Een afgeronde poging met een door de producer gemelde providerrespons.</td><td>Onafhankelijke verificatie. Het portaal vertrouwt de gemelde metadata.</td></tr>
+              <tr><th scope="row"><span class="prov prov-recorded"><span class="prov-swatch"></span><span>Opgenomen testbewijs</span></span></th><td>Lokaal uitgevoerde beveiligingstests op synthetische gegevens, met gecontroleerde hashes.</td><td>Integratie in de gateways, productie-PKI of een quantumveilig netwerk.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap section prose-grid" aria-labelledby="terms-title">
+        <h2 id="terms-title">Begrippen</h2>
+        <dl class="principles">
+          <div><dt>RWU</dt><dd>Referentiewerkeenheid: een rekeneenheid voor de omvang van inferentiewerk. Geen gemeten GPU-bezetting; het aantal fysieke GPU's blijft onbekend tenzij het is opgegeven.</dd></div>
+          <div><dt>Aanvraag en poging</dt><dd>Een aanvraag is één logisch verzoek. Een poging is één mogelijke uitvoering daarvan. Een herhaling is een nieuwe poging, geen nieuw aangeboden werk.</dd></div>
+          <div><dt>Naive, coordinated, fair-share</dt><dd>Drie routeermodi. Naive kiest op prestatie en kosten. Coordinated beschermt daarnaast de ontvanger. Fair-share verdeelt vrije ruimte naar gewogen aandelen, met tijdelijk lenen.</dd></div>
+          <div><dt>GreenPT EU</dt><dd>De verplichte EU-cloudadapter. Een geslaagde aanroep bewijst de koppeling; de fysieke capaciteit bij de aanbieder blijft onbekend.</dd></div>
+          <div><dt>HELD</dt><dd>Een mogelijke toekomstige adapter. Niet aangesloten en niet getest.</dd></div>
+        </dl>
+      </section>
+
+      <section class="band" aria-labelledby="colophon-title">
+        <div class="wrap prose-grid">
+          <h2 id="colophon-title">Verantwoording</h2>
+          <div class="prose">
+            <p><strong>Prototype.</strong> Dit portaal is gebouwd voor de OneGov-hackathon. Het is geen officiële dienst en geen beveiligingscertificering. Organisaties, vraag, capaciteit en tarieven zijn fictief.</p>
+            <p><strong>Vormgeving.</strong> De identiteit van OneGov is origineel. Het portaal gebruikt geen Rijkswapen, geen logo van de Rijksoverheid en geen beschermde lettertypen, en is geen uiting in de Rijkshuisstijl.</p>
+            <p><strong>Toegankelijkheid.</strong> Gebouwd naar WCAG 2.2 niveau AA: toetsenbordbediening, zichtbare focus, tekstalternatieven voor elke grafiek en ondersteuning voor verminderde beweging. Getest met geautomatiseerde browsercontroles; een handmatige audit met schermlezers is nog niet uitgevoerd.</p>
+            <p><strong>Contract.</strong> Snapshotcontract 0.1.0, alleen lezen. Lokale demonstratie op <code>127.0.0.1</code>.</p>
+          </div>
+        </div>
+      </section>
     </div>
-    <div id="evaluation-output" aria-live="polite"></div>
-    <p class="note">Snapshot 0.1.0 levert zelf geen scenarioresultaten. Optioneel ingeladen rapporten zijn opgeslagen simulatie-evaluaties, onafhankelijk van de snapshotbron. Simulator: fictieve referentie-GPU-seconden in slots van 15 minuten, geen fysieke GPU-telemetrie, TTFT of echte kosten.</p>
-  </section>
-  <section id="routes" aria-labelledby="routes-title">
-    <div class="section-head"><div><p class="eyebrow">03 / Routering</p><h2 id="routes-title">Waarom deze route?</h2></div><p>Alleen gerapporteerde beslissingen, geen afgeleide toelatingslijst. Een toegestane route betekent niet dat uitvoering is afgerond.</p></div>
-    <p id="route-filter-summary" class="note"></p>
-    <div id="decisions" class="stack"></div>
-  </section>
-  <section id="usage" aria-labelledby="usage-title">
-    <div class="section-head"><div><p class="eyebrow">04 / Verrekening</p><h2 id="usage-title">Tokens en kosten</h2></div><p>Werkelijk verbruik, schattingen en kosten zijn afzonderlijke velden. Onbekend is geen nul.</p></div>
-    <div id="usage-data"></div>
-    <p class="evidence-label"><strong>Nettoverrekening: niet beschikbaar.</strong> De snapshot bevat geen afgewikkelde posities tussen organisaties.</p>
-  </section>
-  <section id="issues" aria-labelledby="issues-title">
-    <div class="section-head"><div><p class="eyebrow">05 / Veiligheid</p><h2 id="issues-title">Vertrouwen en controleerbaarheid</h2></div><p>Gerapporteerde operationele status is geen cryptografisch bewijs. Een handtekening is geen bewijs van correcte modeluitvoering.</p></div>
-    <div class="security-grid">
-      <article><h3>Identiteit en ondertekende receipts</h3><p class="evidence-label"><strong>Niet beschikbaar</strong></p><p>Geen afgesproken verificatie-interface of ondertekende inferentieverklaring in dit snapshotcontract.</p></article>
-      <article><h3>Auditlog en checkpoints</h3><p class="evidence-label"><strong>Niet beschikbaar</strong></p><p>Geen controleerbare auditroot, inclusion proof of checkpointattestatie aangeleverd.</p></article>
-      <article><h3>Post-quantum beveiliging</h3><p class="evidence-label"><strong>Niet beschikbaar</strong></p><p>Deze snapshot bevat geen zelfstandig verifieerbare handtekeningen of TLS-bewijzen. Geen quantumveilige status toegekend.</p></article>
-    </div>
-    <div id="security-profile" class="stack" hidden></div>
-    <h3 class="subheading">Operationele meldingen</h3><div id="errors" class="stack"></div>
-    <p class="note">Dit dashboard ontvangt geen prompts, volledige antwoorden of providersleutels. De ontvangende gateway beslist over toelating.</p>
-  </section>
-  <section id="about" aria-labelledby="about-title">
-    <div class="section-head"><div><p class="eyebrow">06 / Over dit netwerk</p><h2 id="about-title">Van ontwerp naar bewijs</h2></div><p>Een onafhankelijk hackathonprototype, geen officiële dienst of beveiligingscertificering.</p></div>
-    <div class="comparison-grid">
-      <article><h3>Voorbeelddata</h3><p>Synthetische fixture. Toont de interface, niet een uitgevoerde run.</p></article>
-      <article><h3>Simulatie</h3><p>Fictieve referentiewerkeenheden. De getoonde baseline komt uit een controleerbaar afzonderlijk rapport, niet uit de fixture.</p></article>
-      <article><h3>Runtime en live</h3><p>Runtime kan mock of live zijn. Alleen gemelde afgeronde live providerrespons telt als gerapporteerd providerbewijs, niet als onafhankelijke verificatie.</p></article>
-    </div>
-    <p class="note">HELD: toekomstige adapter, niet aangesloten. Snapshotcontract 0.1.0. Lokale demonstratie met fictieve organisaties. De visuele identiteit is origineel en gebruikt geen Rijkswapen of officiële Rijkshuisstijl.</p>
   </section>
 </main>
-<footer><div><strong>OneGov · Inferentienetwerk</strong><p>Hackathonprototype | Alleen lezen | Geen officiële overheidsdienst</p></div><a href="#main">Naar boven ↑</a></footer>
+
+<!-- Shared filter, moved into the page that is open -->
+<div id="filters" class="filter-panel" hidden>
+  <div class="field"><label for="origin-filter">Focus op herkomst</label>
+    <select id="origin-filter"><option value="">Alle organisaties</option><option value="ministerie">Ministerie</option><option value="uitvoering">Uitvoering</option><option value="provincie">Provincie</option><option value="gemeenten">Gemeenten</option></select></div>
+  <div class="field"><label for="mode-filter">Uitvoeringsmodus</label>
+    <select id="mode-filter"><option value="">Alle modi</option><option value="mock">Mock</option><option value="live">Live</option><option value="unknown">Onbekend</option></select></div>
+  <p class="filter-note"><span id="filter-summary" role="status"></span><span class="sub">Het filter geldt voor routebeslissingen, pogingen en tokens en kosten. Netwerktellers blijven ongewijzigd.</span></p>
+</div>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div>
+      <p class="footer-name">OneGov Inferentienetwerk</p>
+      <p>Hackathonprototype. Alleen lezen. Geen officiële overheidsdienst.</p>
+    </div>
+    <ul>
+      <li><a href="/over">Over dit netwerk</a></li>
+      <li><a href="/veiligheid">Veiligheid</a></li>
+      <li><a href="#main">Naar boven</a></li>
+    </ul>
+  </div>
+</footer>
 </body>
 </html>

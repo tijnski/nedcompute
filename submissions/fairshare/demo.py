@@ -191,7 +191,8 @@ def main():
                         options = {"executable_path": str(chrome)} if chrome.exists() else {}
                         browser = pw.chromium.launch(headless=True, **options)
                         page = browser.new_page()
-                        page.goto(url)
+                        page.goto(url + "/veiligheid")
+                        expect(page.locator("#security-profile")).to_be_visible()
                         expect(page.locator("#security-profile")).to_contain_text(
                             "Accepted receipts 4, covered by 3-of-4 checkpoints 4"
                         )

@@ -1,0 +1,22 @@
+Browser Chromium 158.0.8127.108
+PASS Dutch landmarks, seven navigation items, prototype and identity disclaimers, same-origin resources only
+PASS seven pages with own URL, single visible h1, document title, heading focus, back button and direct load
+PASS skip link, visible focus on every stop, keyboard page change, disclosure by keyboard, one filter state across pages (native popup keyboard not verified)
+PASS network draws 5 routes from 3 decision records, filter, organisation and route selection, keyboard-started single replay, no autoplay or loop
+PASS reduced-motion preference disables replay, transitions and page cross-fade, also when changed during use
+PASS labelled meters and images, row headers, static baseline (6 values, fair-share unavailable), fixture hatching, evidence ladder shows fixture only
+PASS 30 design-token contrast pairs; lowest text pair 6.09:1 (min 4.5), lowest non-text pair 3.45:1 (min 3)
+PASS reflow at 320x700 on all seven pages, no horizontal scroll, targets >= 24px
+PASS reflow at 390x844 on all seven pages, no horizontal scroll, targets >= 24px
+PASS reflow at 768x1024 on all seven pages, no horizontal scroll, targets >= 24px
+PASS reflow at 1024x768 on all seven pages, no horizontal scroll, targets >= 24px
+PASS reflow at 1440x900 on all seven pages, no horizontal scroll, targets >= 24px
+PASS reflow at 1920x1080 on all seven pages, no horizontal scroll, targets >= 24px
+PASS 200% text size on all seven pages without page-level horizontal overflow
+PASS forced-colours focus, bar outlines and text status labels
+PASS axe-core WCAG 2.0/2.1/2.2 A+AA and best-practice rules: 0 violations on 7 pages at 1440px and 390px (642 rule passes)
+PASS axe-core: 0 violations on the pages that show loaded simulation and security evidence
+PASS saved simulation reports and recorded security evidence shown with their own evidence labels
+PASS runtime: fresh ready status, solid (not hatched) bars, polling pause (5.5 s without requests), manual refresh, animated capacity change 35 to 80 RWU, resume
+PASS controlled dense payload: 10 decision records drawn as 12 routes, counts, EU-cloud route, gateway bars sized to their routes, borrowing chart, desktop and mobile
+ALL PORTAL UI CHECKS PASSED (synthetic fixture, saved evidence and controlled local runtime only)

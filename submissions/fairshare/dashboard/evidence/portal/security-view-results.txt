@@ -1,0 +1,8 @@
+PASS recorded evidence loads: 6 + 4 files match their manifests; allow-listed summary, no paths or commands
+PASS 5 integrity cases refused: changed file, wrong hash, missing file, unlisted file, unknown status
+PASS 7 self-consistent but misleading cases refused: non-hybrid group, completed downgrade, accepted tampered receipt, markup, NaN, impossible quorum, unknown case
+PASS evidence without the audit continuation loads without an audit section; missing directory refused
+PASS endpoint serves the same summary; page shows hybrid group, 3-of-4 quorum, 10 hash checks, and keeps the no-quantum-safe-status caveat
+PASS changed evidence: 502, nothing shown, three sections stay 'Niet beschikbaar', refusal visible on the overview
+PASS no evidence configured: explicit 'not loaded' state, no fallback content
+ALL SECURITY EVIDENCE CHECKS PASSED (recorded synthetic evidence only; no claim about a running network)

@@ -108,10 +108,12 @@ with sync_playwright() as pw:
     page.goto(sys.argv[1])
     expect(page.locator('#top-source')).to_have_text('Runtime · actueel', timeout=10000)
     expect(page.locator('#orgs .org')).to_have_count(4)
+    expect(page.locator('#cloud')).to_contain_text('Niet geconfigureerd')
+    page.get_by_role('link', name='Routering', exact=True).first.click()
+    expect(page.locator('#decisions')).to_be_visible()
     expect(page.locator('#decisions')).to_contain_text('Lokaal')
     expect(page.locator('#decisions')).to_contain_text('Rechtstreekse federatie')
     expect(page.locator('#decisions')).to_contain_text('Geweigerd')
-    expect(page.locator('#cloud')).to_contain_text('Niet geconfigureerd')
     assert 'SYNTHETIC-DEMO-NOT-METADATA' not in page.locator('body').inner_text()
     assert not errors, errors
     print('Actual gateway -> dashboard proxy -> Chromium PASS', browser.version)

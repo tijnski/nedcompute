@@ -15,3 +15,5 @@
 11. **Require the secure mock profile in release qualification.** Preserve strict legacy HTTP for an explicit demo option and use the Agent 9 hybrid profile by default for the jury dashboard. Its native receipt leaves include full hybrid evidence. Python 3.15 and hybrid TLS support are required. The dashboard reports the gateway's status under the existing schema, and the CLI verifies receipts and checkpoint proofs.
 
 12. **Use Agent 13's criterion findings in the release evidence.** The full TechScan rehearsal, scoring and private research pointers stay on `hackathon/techscan-audit` at `9d827c1`. Rehearsal estimates are internal and Alkemio acceptance remains unobserved. Incorporate the supported four-way result, tail-cost caveat, timed rehearsal script and exact artifact links in the release materials.
+
+13. **Keep the portal and the hybrid runtime summary.** Take Agent 7’s route and presentation layer, restore the runtime’s signed-receipt and checkpoint summary under Veiligheid, and retain operational warnings. The optional security adapter displays separate recorded tests. Keep the existing snapshot and native report adapters.

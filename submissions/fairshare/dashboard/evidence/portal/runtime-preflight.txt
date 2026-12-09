@@ -1,0 +1,18 @@
+Source export, not a combined Git revision:
+Scheduler: 3141166ff4871338838253005315163ee4e43cf1
+Runtime: 39ab2cc932ad3d3b0eb414c74b5be98167d97722
+Policy catalogue: 0.2
+PASS four actual strict mock gateways started with real admission module
+OBS uitvoering /v1/chat/completions 200 completed completed
+OBS provincie /federation/v1/chat/completions 200 completed completed
+OBS provincie /federation/v1/chat/completions 403 rejected policy_denied
+PASS actual local-only, allowed peer and denied sensitive peer requests
+OBS gemeenten /v1/chat/completions 200 completed completed
+PASS original gateway automatically dispatched a nonlocal model request
+PASS auto-dispatched attempt recorded on a peer organisation
+PASS actual producer snapshot conforms to Draft 2020-12 and dashboard validation; no content or credentials
+OBS snapshot policy: runtime-demo-0.1 code revision: None
+OBS attempt policy versions: ['runtime-demo-0.1']
+OBS completed 3 rejected 1
+PASS actual runtime snapshot via dashboard HTTP and Chromium, desktop/mobile, no browser errors
+PREFLIGHT PASS: real source components, mock inference only, not a combined-release certification.

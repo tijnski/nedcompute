@@ -6,4 +6,5 @@ ruff==0.17.6
 openapi-spec-validator==0.9.0
 -r ../submissions/fairshare/post_quantum/requirements.txt
 playwright==1.65.3
+axe-playwright-python==0.1.10
 pip-audit==2.10.1
