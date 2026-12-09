@@ -42,6 +42,8 @@ Use the root [profile commands](../../../README.md#additional-demo-profiles) to 
 
 Market figures are internal credits, and audit figures are approved aggregates/proof metadata. Their fixed observation times do not become current when runtime polling refreshes. An unavailable source has an explicit status; missing balances, proofs and usage remain unknown. The audit demo labels its injected retention clock and the managed vault scope.
 
+The Security page includes a static roster of the seven OneGov #3 challenge contacts as illustrative mock validator representatives, using the names and affiliations in the [challenge brief](../../../CHALLENGE.md). The roster is presentation-only, not an actual node registration, signing identity, participation claim or endorsement. The four technical demo validators and their quorum remain unchanged. Market and audit detail pages link to the roster. Names are not added to operational API payloads, receipts or ledger state.
+
 The capacity view separates outstanding reservations, the borrowed part of those reservations, and completed work in the accounting window. The network view labels chosen routes rather than implying completed execution. Aggregate runtime provenance is neutral; individual attempts distinguish mock execution, live configuration and completed provider-reported results. Source age also updates the status cards and evidence ladder.
 
 ## Preserved gateway behaviour

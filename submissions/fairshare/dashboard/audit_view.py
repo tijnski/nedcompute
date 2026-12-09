@@ -453,6 +453,7 @@ def page(data, portalconfig=None):
       <h2 id="audit-ledger">Grootboek en sleutel</h2>
       {key}
       <p class="note"><a href="/api/audit/v1">Samenvatting als JSON</a></p>
+      <p class="note"><a href="/veiligheid#mock-validatoren">Bekijk de zeven mock-validatorvertegenwoordigers</a>. Deze lijst staat los van de technische validatoren en ondertekenaars hierboven.</p>
     </section>
     <section class="wrap section" aria-labelledby="audit-limits">
       <h2 id="audit-limits">Wat dit wel en niet aantoont</h2>

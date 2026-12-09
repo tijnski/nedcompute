@@ -239,6 +239,7 @@ assert not re.search(r"<script|<style|<img|<iframe|\sstyle=|\son[a-z]+=", html),
 assert set(re.findall(r'(?:href|src)="([^"]*)"', html)) == {
     "/favicon.svg", "/style.css", "#main", "/", "/organisaties", "/capaciteit",
     "/routering", "/verrekening", "/veiligheid", "/over", "/audit", "/api/audit/v1",
+    "/veiligheid#mock-validatoren",
 }
 assert all(refused(value) for value in (None, [], "audit", 5, {}))
 for name, change in {**PLANTED, **REFUSED}.items():
@@ -368,11 +369,13 @@ with sync_playwright() as pw:
         names = page.locator(".table-wrap").evaluate_all("els => els.map(e => e.getAttribute('aria-label'))")
         assert len(names) == 5 and len(set(names)) == 5, names
         stops = []
-        for _ in range(len(names) + 1):
+        for _ in range(len(names) + 2):
             page.keyboard.press("Tab")
             stops.append(page.evaluate("""(() => { const e = document.activeElement;
                 return [e.getAttribute('aria-label') || e.textContent.trim(), getComputedStyle(e).outlineStyle]; })()"""))
-        assert stops == [[name, "solid"] for name in names + ["Samenvatting als JSON"]], stops
+        assert stops == [[name, "solid"] for name in names + [
+            "Samenvatting als JSON", "Bekijk de zeven mock-validatorvertegenwoordigers",
+        ]], stops
         for width in (390, 320):
             page.set_viewport_size({"width": width, "height": 700})
             no_overflow(page)

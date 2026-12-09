@@ -252,6 +252,7 @@ def page(data, portalconfig=None):
       <p class="note">De transacties en validatorstemmen in dit marktprofiel gebruiken klassieke Ed25519-handtekeningen.
       Hybride uitvoeringsreceipts maken deze buitenste grootboeklaag niet post-quantumveilig.</p>
       <p><a href="/api/market/v1">Samenvatting als JSON</a></p>
+      <p class="note"><a href="/veiligheid#mock-validatoren">Bekijk de zeven mock-validatorvertegenwoordigers</a>. Deze lijst staat los van de technische validatoren en ondertekenaars hierboven.</p>
     </section>
   </main>
   {footer()}

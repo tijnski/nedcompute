@@ -41,7 +41,7 @@ def header(current_path, portalconfig=None):
   <header class="masthead">
     <div class="phase">
       <div class="wrap"><strong class="phase-tag">Prototype</strong><span class="prototype">Gebouwd voor de
-      OneGov-hackathon. Dit is geen officiële overheidsdienst en toont geen echte organisaties of gegevens.</span></div>
+      OneGov-hackathon. Dit is geen officiële overheidsdienst. De operationele demo-organisaties en validatoridentiteiten zijn fictief.</span></div>
     </div>
     <div class="wrap masthead-inner">
       <a class="brand" href="/">

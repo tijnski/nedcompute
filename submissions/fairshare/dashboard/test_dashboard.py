@@ -364,6 +364,39 @@ with sync_playwright() as pw:
             go(desktop, "/veiligheid")
             expect(fact_value(desktop, "#audit-integration", "Blokhoogte")).to_have_text("17")
             expect(desktop.locator("#audit-integration")).to_contain_text("los van de native receiptcheckpoints")
+            roster = desktop.locator("#mock-validatoren")
+            names = [
+                "Guido Scheuerman", "Sahin Özaltun", "Melior Hoekstra", "Lennart Marijs",
+                "Lotte Schipper", "Bas Kooistra", "Bas Nijhuis",
+            ]
+            expect(roster.locator("dt")).to_have_text(names)
+            expect(roster).to_contain_text("Hoofd-challenge-owner namens het GovTechNL-netwerk")
+            expect(roster).to_contain_text("geen registratie van cryptografische validatoridentiteiten")
+            expect(roster).to_contain_text("vier lokale demovalidators en hun quorum van drie")
+            expect(roster.locator("dd")).to_have_text([
+                re.compile(r"Provincie Zuid-Holland.*Hoofd-challenge-owner namens het GovTechNL-netwerk"),
+                "Provincie Zuid-Holland (PZH)",
+                "Ministerie van Binnenlandse Zaken en Koninkrijksrelaties (MinBZK)",
+                "Ministerie van Binnenlandse Zaken en Koninkrijksrelaties (MinBZK)",
+                "Ministerie van Binnenlandse Zaken en Koninkrijksrelaties (MinBZK)",
+                "Vereniging van Nederlandse Gemeenten (VNG)",
+                "Belastingdienst",
+            ])
+            for endpoint in ("/api/config", "/api/snapshot", "/api/market/v1", "/api/audit/v1"):
+                response = desktop.request.get(base + endpoint)
+                assert response.ok
+                assert all(name not in response.text() for name in names)
+            assert desktop.request.get(base + "/api/market/v1").json() == MARKET
+            assert desktop.request.get(base + "/api/audit/v1").json() == AUDIT
+            for path in ("/markt", "/audit"):
+                desktop.goto(base + path)
+                roster_link = desktop.get_by_role("link", name="Bekijk de zeven mock-validatorvertegenwoordigers")
+                expect(roster_link).to_have_attribute("href", "/veiligheid#mock-validatoren")
+                roster_link.click()
+                expect(roster).to_be_visible()
+                expect(roster.locator("dt")).to_have_text(names)
+                assert desktop.url.endswith("/veiligheid#mock-validatoren")
+            print("PASS named mock roster is presentation-only; market/audit payloads and validator identities unchanged", flush=True)
 
             # Saved inside qualify.sh's disposable browser export, never source evidence.
             # These screenshots are controlled synthetic inputs, not executed ledger evidence.
