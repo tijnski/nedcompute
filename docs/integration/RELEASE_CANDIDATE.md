@@ -82,6 +82,41 @@ Known and left as they are:
 
 The reviewer confirmed, among other things: one validator-side sidecar implementation and one `register_blob`; no duplicate definitions and no import of a missing name; hybrid votes signed and stored correctly in both branches of the lock logic, with no silent downgrade; the erasure hook called for every sequence position before the durable marks; three writable portal routes, each behind a loopback host check, with PUT, PATCH, DELETE and every other POST path answering 405; and conserved credits across escrow, job holds and worker settlement.
 
+## Second follow-up: #14, #15, #16 and the auction behind the chat
+
+On the owner's instruction to bring all the latest code to the demo host and to make the pitch's claims run there, the candidate branch took three more pull requests and one new connection between them.
+
+| Pull request | Head | Content | Merge |
+|---|---|---|---|
+| #16 `hackathon/huggingface-chat` | `42f34db` | Hugging Face Chat UI at `/chat`, public portal profile, Mac mini operations | Clean |
+| #14 `hackathon/block-driven-compute-market` | `4079462` | Block-driven market: a block every 500 ms, four priorities and Automatisch, delegated credit limits | Clean |
+| #15 `hackathon/jury-acceptance-check` | `1d9f4b3` | Jury criteria map and rehearsal cases; documentation only | Clean |
+
+Three test expectations were stale on #16, whose branch had not run the full gate: the portal's new name on two detail pages, the chat link in the navigation, and the chat button as first focus stop. The gate failed on each in turn; the assertions now match the portal.
+
+**New: the chat bids in the market.** #14 ran only behind its own token-protected API with a fixed request body, and the public chat talked to the audited gateway alone, so the priorities and the auction of the pitch were not reachable from the site.
+
+- `python -m inferentienet.netcompute --api --auction` starts the block-driven market in the same process (`netcompute/auction.py`).
+- The API lists `nedcompute-veiling-automatisch`, `-spoed`, `-normaal`, `-laag` and `-batch` before the audited `nedcompute-auto`. A chat completion for one of them is a bid of one synthetic employee. It is answered after a certified block allocated it, the mock runtime executed it and the receipt was settled; the answer ends with class, multiplier, block, site, credits charged and what is left of the limit. The gateway's handler is subclassed in `netcompute/api.py`, not edited.
+- The market accepts free text from a profile that was given it, in the public class only; the special-category path keeps its fixed corpus.
+- The portal has a public, read-only page `/veiling` with blocks, priorities, queue, providers, recent jobs and the employee's budget. It shows no content, account names or tokens.
+- Requests through the audited API are now kept for the profile's maximum of 30 days instead of one hour; the employee's budget period is a week, next to the daily limit.
+
+**Not one path.** A request through a priority model is settled in the market with a hybrid receipt. It does not pass the Groth16 audit pipeline or the blob ledger; a request through `nedcompute-auto` does, and has no priority auction. The live demo page joins the older per-job market with the audit pipeline for one job.
+
+**Deployed and observed on the demo host** (Mac mini, `https://tijnhoorneman.com`, release `2a47ab78bdd9`, 10 December 2026, 00:02 CET), in a headless browser from another machine:
+
+- Portal pages, `/chat/`, `/demo`, `/verkenner` and `/veiling` answer 200; `/gateway`, `/v1/models` and the gateway's status route answer 404; `www` redirects.
+- A first-time visitor at phone size opens `/chat`, gets Automatisch as the model, sends one message and receives the simulated answer with the auction's outcome in under three seconds. Spoed charged 6 credits, Normaal 4, Batch 1; the limit counted down from 2,000.
+- Blocks arrived between 0.38 and 0.55 seconds apart after the service left the background priority band; before, between 0.4 and 1 second.
+- A live demo job finished all nine steps: escrow of 38 credits, a verified hybrid receipt, settlement of 3 credits with 35 refunded, an encrypted record with 720 hours retention, a 244-byte proof and a replica at four validators.
+- Special-category jobs ran at the organisation's own site for all four organisations; where that site has no model for the task, the job was refused and not sent elsewhere.
+- Through the audited model, a request was registered and proven within twelve seconds and its replica held by four validators, expiring after 29.96 days. Its receipt is readable without content. Content is refused without an approved disclosure; the positive case is covered by the gateway's tests, not exercised on the host.
+
+All of it is simulated inference with fictional credits, local validator processes and one shared synthetic employee. The host's ledgers reset when the service restarts.
+
+Gate on this second follow-up, same machine: exit 0 on `5c0ee73` and on `70ad9c3`, each with 579 Python tests, 15 gateway tests and 22 trust tests, none failed or skipped, and all browser checks including the new auction page. Later commits change the order of the model list and these documents; their run is on the pull request.
+
 ## Review of the follow-up commits
 
 A further review read the follow-up commits for bugs and ran the affected tests. Its findings, with what was done:
