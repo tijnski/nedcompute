@@ -1,0 +1,64 @@
+# Hugging Face Chat UI for the OneGov demo
+
+This package builds the real [Hugging Face Chat UI](https://github.com/huggingface/chat-ui) at `/chat` and connects its server to NEDcompute's mandatory audited OpenAI gateway. It is a separate Node process with a dedicated MongoDB database; the existing portal reverse-proxies `/chat` without stripping that prefix.
+
+Upstream is pinned to [`4c3e8dbcc6af77dea2f6703c0140349f194f4e61`](https://github.com/huggingface/chat-ui/tree/4c3e8dbcc6af77dea2f6703c0140349f194f4e61), package version 0.20.0, Apache-2.0. The source and dependencies stay in ignored `.runtime/chat-ui/`. The bootstrap uses the pinned upstream npm lockfile. Our explicit source modifications live in `patch_upstream.py` and `adapter.ts`; the patcher refuses unknown local edits and is idempotent.
+
+## Build and start
+
+Requirements: Git, Python 3.9+, Node 22.19+ (tested with Node 25.8.2 on macOS arm64), npm, and an isolated MongoDB deployment. No Hugging Face token or account is required.
+
+From this directory:
+
+```sh
+python3 runtime.py build
+python3 -m unittest -v test_runtime.py
+node --test test_adapter.mjs
+```
+
+Copy `demo.env.example` to an operator-owned configuration directory. Set `OPENAI_API_KEY_FILE` to a mode-600 file containing the audited gateway credential. The launcher reads the file only on the server and never prints the credential. Set `ORIGIN` to the external scheme and host, without `/chat`. For the demo, defaults are loopback gateway port 8185, Mongo port 18193, chat port 18192, database `nedcompute_chat`, and origin `https://tijnhoorneman.com`.
+
+```sh
+python3 runtime.py check --env-file /absolute/private/demo.env
+python3 runtime.py run --env-file /absolute/private/demo.env
+```
+
+`check` verifies the compiled build metadata, private credential file, gateway URL configuration, and actual MongoDB retention index. It does not send an inference request. `run` performs those checks before starting Node. Keep both database and chat listener private; the runtime requires the chat listener and audited gateway URL to use loopback.
+
+`APP_BASE=/chat` is compiled into the build. The reverse proxy must preserve the complete path, support streaming responses, and send the public host/origin consistently. Preserve `/chat/_app/` assets and route `/chat`, `/chat/`, and all descendants to the service.
+
+### Moving the native artifact
+
+Build on the same OS/architecture as the deployment target. Copy these items from `.runtime/chat-ui/` together:
+
+- `build/`
+- `node_modules/`
+- `package.json` and `package-lock.json`
+- `nedcompute-build.json`
+- Upstream `LICENSE`
+
+Copy this integration package's `runtime.py`, `patch_upstream.py`, `adapter.ts`, and `upstream.json` together into a sibling operator-owned directory. Run with `--source /absolute/artifact/path`. The source Git checkout is not needed to run a built artifact. A native dependency installation cannot be reused across OS/CPU architectures.
+
+## Demo behavior and limits
+
+The UI identifies itself as **NEDcompute** and shows **“OneGov hackathon-demo · Gesimuleerde modelantwoorden”**. The current audited backend is `secure_mock`: a successful conversation demonstrates the integration and audit flow, not a live model inference.
+
+The patch maintains the gateway's narrow contract:
+
+- Requests contain only model, plain text messages, stream, max_tokens, and metadata. Output is capped at 256 tokens; requests are limited to 16 messages, 16,000 UTF-8 bytes of message text, and 24 KiB of serialized JSON.
+- `metadata.userID` is derived from Chat UI's authenticated database user ID, or its already-hashed anonymous session ID. `nedcompute.session` uses the conversation ID. The raw session cookie is never forwarded.
+- The gateway credential remains server-side. The service credential is the authenticated gateway principal; browser metadata provides attribution, not proof of a separately authenticated human identity. Anonymous identity changes when that browser's session is cleared.
+- OpenAI SDK retries are disabled. The non-HuggingChat profile disables the upstream provider fallback. An ambiguous failure is shown to the user rather than automatically reissuing a possibly executed request.
+- No default system prompt is added; title generation is disabled, so starting a conversation does not trigger a second summarization request.
+- MCP/tool execution is skipped at the server entry point. Uploads are rejected before file processing, and upload, MCP, sharing, model tuning, and transcription controls are hidden or disabled. Web-fetch and public sharing routes are blocked. The demo uses a fixed plain-text model profile.
+- The gateway's SSE interface works with Chat UI. The current simulation backend buffers its answer; streaming UI behavior should not be described as proof of token-by-token live inference.
+
+For a new deployment, use the dedicated MongoDB database. The launcher creates and awaits a **30-day TTL on conversation createdAt**, and refuses to start if a conflicting index prevents enforcement. Reading or updating a conversation does not extend its maximum age. MongoDB expires records asynchronously, so the TTL is not an exact wall-clock deletion guarantee.
+
+**Chat UI adds its own MongoDB history store. That history is not encrypted by NEDcompute's audit-ledger encryption.** The conversation TTL does not make claims about gateway retention, MongoDB snapshots/backups, session and settings collections, or upstream operational event collections. Upload and sharing features are disabled to avoid creating their extra content stores. Protect the Mongo volume, document backup retention separately, and include it in any deletion procedure.
+
+## Verification
+
+The focused tests cover the allowed request envelope, identity/session metadata, byte and message limits, blocked feature routes, private key-file handling, pin/base/patch metadata, patch idempotence, and preservation of unexpected local edits. `runtime.py build` writes source pin and patch digest metadata only after the actual Svelte/Vite Node build succeeds.
+
+A complete deployment smoke test should open `/chat`, send a synthetic prompt, observe the answer and demo caveat, verify a corresponding gateway audit record, reload history, and confirm the gateway credential does not appear in client responses. Keep smoke-test prompts synthetic.

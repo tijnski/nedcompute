@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/huggingface/chat-ui.git",
+  "commit": "4c3e8dbcc6af77dea2f6703c0140349f194f4e61",
+  "version": "0.20.0",
+  "license": "Apache-2.0",
+  "base": "/chat"
+}

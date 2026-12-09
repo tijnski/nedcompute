@@ -1,0 +1,62 @@
+/** NEDcompute's intentionally small, audited demo request contract. */
+type PlainMessage = { role: "system" | "developer" | "user" | "assistant"; content: string };
+
+export function nedcomputeBody(input: {
+	model: string;
+	messages: unknown[];
+	stream: boolean;
+	subject?: string;
+	conversation?: string;
+}) {
+	if (!input.subject || !/^[A-Za-z0-9_-]{1,128}$/.test(input.subject)) {
+		throw new Error("Chat session missing. Reload the page before sending a message.");
+	}
+	if (!input.conversation || !/^[A-Za-z0-9][A-Za-z0-9_./:-]{0,127}$/.test(input.conversation)) {
+		throw new Error("Chat conversation missing. Start a new conversation.");
+	}
+	if (input.messages.length < 1 || input.messages.length > 16) {
+		throw new Error("This demo allows 16 messages per request. Start a new conversation.");
+	}
+	let bytes = 0;
+	const messages: PlainMessage[] = input.messages.map((value) => {
+		const message = value as Record<string, unknown> | null;
+		if (
+			!message || typeof message !== "object" ||
+			!["system", "developer", "user", "assistant"].includes(String(message.role)) ||
+			typeof message.content !== "string"
+		) {
+			throw new Error("This demo accepts text messages only.");
+		}
+		bytes += Buffer.byteLength(message.content, "utf8");
+		return { role: message.role as PlainMessage["role"], content: message.content };
+	});
+	if (bytes > 16000) {
+		throw new Error("This demo allows 16,000 UTF-8 bytes of conversation. Start a new conversation or shorten your message.");
+	}
+	const body = {
+		model: input.model,
+		messages,
+		stream: input.stream,
+		max_tokens: 256,
+		metadata: {
+			userID: `nedchat_${input.subject}`,
+			"nedcompute.session": input.conversation,
+		},
+	};
+	if (Buffer.byteLength(JSON.stringify(body), "utf8") > 24 * 1024) {
+		throw new Error("This demo request is too large. Shorten your message.");
+	}
+	return body;
+}
+
+/** Feature boundary for the public text-only hackathon deployment. */
+export function nedcomputeBlockedPath(path: string): boolean {
+	return [
+		/^\/r(?:\/|$)/,
+		/^\/conversation\/[^/]+\/(?:share|output|elicitation|btw|wake|queue)(?:\/|$)/,
+		/^\/api\/(?:mcp|fetch-url|transcribe)(?:\/|$)/,
+		/^\/api\/v2\/(?:spaces|trackio|debug|files|uploads)(?:\/|$)/,
+		/^\/api\/v2\/conversations\/import-share(?:\/|$)/,
+		/^\/(?:slack|admin|__debug)(?:\/|$)/,
+	].some((rule) => rule.test(path));
+}
