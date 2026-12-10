@@ -47,8 +47,10 @@ def test_every_priority_is_cleared_in_a_block_and_pays_by_its_multiplier(tmp_pat
                 "height": job["receipt_height"],
                 "kind": "settle",
             }
-            assert f"/veiling/tx/{tx_id}" in auction.chat_footer(job, completion)
-            assert "binnen de limiet" not in auction.chat_footer(job, completion)
+            receipt = auction.chat_footer(job, completion)
+            assert f"/veiling/tx/{tx_id}" in receipt and "binnen de limiet" not in receipt
+            # When the auction chose the class itself, the receipt says so.
+            assert ("Automatisch koos " + SERVICES[job["tier"]].label in receipt) == (priority == "automatic")
             assert auction.transaction("0" * 64) is None
             # The portal's page of that settlement: the digest, the block and the kind, nothing
             # of the job; and no inline style, which the portal's content policy would refuse.
@@ -58,7 +60,9 @@ def test_every_priority_is_cleared_in_a_block_and_pays_by_its_multiplier(tmp_pat
             assert view.transaction("0" * 64) == (404, None) and view.transaction("../state") == (404, None)
             page = auction_view.transaction_page(view.transaction(tx_id)[1]).decode()
             assert tx_id in page and f"<dd>{job['receipt_height']}</dd>" in page and "style=" not in page
-            assert "niet beschikbaar" in auction_view.transaction_page(None).decode()
+            missing = auction_view.transaction_page(None).decode()
+            assert "niet beschikbaar" in missing and "herstart" in missing and "<dd>" not in missing
+            assert "niet bereikbaar" in auction_view.transaction_page(None, unavailable=True).decode()
             cost[priority] = job["cost"]
         # A faster class pays more for the same work.
         assert cost["batch"] <= cost["laag"] <= cost["interactief"] <= cost["kritiek"]
@@ -160,7 +164,21 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
             "nedcompute.auction_speed": "normaal",
             "nedcompute.classification": "openbaar",
         }
-        stream = json.dumps({**body, "model": PREFIX + "batch", "stream": True, "metadata": chat}).encode()
+        # The speed preference belongs to the automatic model. A model named after a priority
+        # keeps it: its own speed is accepted, another one is refused, not guessed at.
+        named = {**body, "model": PREFIX + "batch", "metadata": chat}
+        status, refused, _ = request_json(api + "/v1/chat/completions", named, auth, timeout=60)
+        assert status == 400 and refused["error"]["code"] == "auction_speed_conflicts_with_model"
+        own = {**named, "metadata": {**chat, "nedcompute.auction_speed": "batch"}}
+        status, kept, _ = request_json(api + "/v1/chat/completions", own, auth, timeout=60)
+        assert status == 200 and "Batch (0,25×)" in kept["choices"][0]["message"]["content"]
+        # Without a preference the automatic model lets the auction choose, and the receipt says so.
+        free = {**body, "model": PREFIX + "automatisch", "metadata": {"userID": "nedchat_test"}}
+        status, chosen, _ = request_json(api + "/v1/chat/completions", free, auth, timeout=60)
+        assert status == 200 and "Automatisch koos " in chosen["choices"][0]["message"]["content"]
+        stream = json.dumps(
+            {**body, "model": PREFIX + "automatisch", "stream": True, "metadata": chat}
+        ).encode()
         request = urllib.request.Request(
             api + "/v1/chat/completions", stream, {**auth, "Content-Type": "application/json"}
         )
@@ -224,7 +242,8 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
                 auth,
             )
             assert status == 400 and error["error"]["code"] == "invalid_classification"
-        assert auction.snapshot()["totals"]["settled"] == 2
+        # Four answered requests so far; no refusal above reached the market.
+        assert auction.snapshot()["totals"]["settled"] == 4
 
         # The audited model is still the gateway's: registered for proof, not a bid.
         audited = {
@@ -246,4 +265,4 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
                 auth,
             )
             assert status == 403 and error["error"]["code"] == "workload_policy_denied"
-        assert auction.snapshot()["totals"]["settled"] == 2
+        assert auction.snapshot()["totals"]["settled"] == 4

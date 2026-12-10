@@ -11,7 +11,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from inferentienet.netcompute.auction import auction_profile
-from inferentienet.netcompute.engine import BRIEF, DemoEngine, Engine, EngineError, load, whole
+from inferentienet.netcompute.engine import (
+    BRIEF,
+    PATIENCE_S,
+    URGENT,
+    DemoEngine,
+    Engine,
+    EngineError,
+    allowance,
+    load,
+    margin,
+    weight,
+    whole,
+)
 from inferentienet.providers.backends import BackendRequest
 
 QUESTION = [{"role": "user", "content": "Wat is de hoofdstad van Nederland? (synthetische vraag)"}]
@@ -91,7 +103,7 @@ def test_a_reachable_engine_writes_the_answer_and_the_accounting_stays_the_mock_
     (call,) = seen
     assert call["path"] == "/v1/chat/completions" and call["auth"] == "Bearer sleutel"
     assert call["body"]["model"] == "qwen-test" and call["body"]["top_p"] == 0.9
-    brief = {"role": "system", "content": BRIEF + " Antwoord in een enkele korte zin."}
+    brief = {"role": "system", "content": BRIEF + URGENT["kritiek"][2]}
     assert call["body"]["messages"] == [brief, *QUESTION] and 16 <= call["body"]["max_tokens"] <= 36
     (shown,) = backend.status()
     assert shown == {
@@ -152,12 +164,64 @@ def test_a_request_at_the_parsers_limit_goes_to_the_engine_without_a_brief():
     assert briefed(full, "") == full
     many = [{"role": "user" if i % 2 == 0 else "assistant", "content": "x"} for i in range(16)]
     assert briefed(many, "") == many
-    # What is reserved: the briefed request, an output limit no larger than was asked, and a
+    # What is reserved: the briefed request, the answer that was asked for, and on top of it a
     # margin that grows with the request because an engine counts more input than the estimate.
     messages, limit = DemoEngine.prepare(QUESTION, "kritiek", 256)
     assert messages[0]["role"] == "system" and 36 < limit < 100
-    assert DemoEngine.prepare(QUESTION, "kritiek", 8)[1] == 8
+    assert limit == 36 + margin(weight(messages))
+    assert DemoEngine.prepare(QUESTION, "kritiek", 8)[1] == 8 + margin(weight(messages))
+    # Never beyond the bound of the gateways' parser.
     assert DemoEngine.prepare(full, "interactief", 256)[1] == 256
+    assert DemoEngine.prepare(QUESTION, "batch", 256)[1] == 256
+
+
+def test_the_output_limit_decides_the_length_and_spoed_stays_one_short_sentence():
+    # Every priority but Spoed: the length that was asked, with the time and wording it needs.
+    for priority in ("interactief", "laag", "batch", "automatic", None):
+        short, medium, long = (allowance(priority, limit) for limit in (64, 128, 256))
+        assert [row[1] for row in (short, medium, long)] == [64, 128, 256]
+        assert short[0] < medium[0] < long[0] <= PATIENCE_S - 1.0
+        assert len({short[2], medium[2], long[2]}) == 3
+        assert allowance(priority) == medium  # no limit named: the ordinary length
+        assert allowance(priority, 8) == (short[0], 8, short[2])
+        assert allowance(priority, 100) == (medium[0], 100, medium[2])
+        assert allowance(priority, 10_000) == long
+    # Spoed keeps its deadline: one sentence, whatever length the slider is on.
+    seconds, tokens, wording = URGENT["kritiek"]
+    assert [allowance("kritiek", limit) for limit in (None, 64, 256)] == [(seconds, tokens, wording)] * 3
+    assert allowance("kritiek", 8) == (seconds, 8, wording)
+    # A request reserves the answer plus its margin; the wording of the brief follows the length.
+    for limit, (_, _, wording) in zip((64, 128, 256), (short, medium, long), strict=True):
+        messages, reserved = DemoEngine.prepare(QUESTION, "interactief", limit)
+        assert messages[0]["content"] == BRIEF + wording
+        assert reserved == min(256, limit + margin(weight(messages)))
+
+
+def test_the_engine_writes_no_more_than_was_asked_and_leaves_the_margin_of_its_reservation():
+    def written(priority, limit, seconds=30.0):
+        with fake_engine("Een antwoord.") as (url, seen):
+            backend = DemoEngine([engine(url, tokens_per_s=40)], "elders")
+            messages, reserved = DemoEngine.prepare(QUESTION, priority, limit)
+            backend.hint(messages, priority, limit)
+            request = BackendRequest(
+                "req-1", "att-1", "ministerie", "min-rc1", "nl-middel-32b", messages, reserved
+            )
+            assert backend.generate(request, seconds).content == "Een antwoord."
+        (call,) = seen
+        assert call["body"]["messages"] == messages
+        return call["body"]["max_tokens"], reserved, margin(weight(messages))
+
+    # Short and ordinary: exactly what was asked, with the whole margin left to settle on.
+    for limit in (64, 128):
+        wrote, reserved, room = written("interactief", limit)
+        assert wrote == limit and reserved - wrote == room
+    # Long: the reservation is at the parser's bound, so the answer leaves the margin free.
+    wrote, reserved, room = written("batch", 256)
+    assert reserved == 256 and wrote == 256 - room and wrote > 128
+    # A site that gives an execution less time than the answer needs gets a shorter answer.
+    assert written("batch", 256, seconds=5.0)[0] < 128
+    # Spoed: at most its one sentence, also with the slider on long.
+    assert written("kritiek", 256)[0] <= URGENT["kritiek"][1]
 
 
 def test_the_engine_of_the_executing_site_comes_first_and_another_is_its_reserve():
@@ -316,13 +380,40 @@ def test_the_auction_settles_a_request_whose_answer_a_real_engine_wrote(tmp_path
         assert auction.footer(job, completion).startswith("Veiling · ")
 
 
+def test_a_conversation_comes_back_without_the_receipts_under_its_earlier_answers():
+    from inferentienet.netcompute.auction import RECEIPT_HEAD, RECEIPT_RULE, Auction
+
+    receipt = RECEIPT_RULE + RECEIPT_HEAD + " · Openbaar · Normaal (1×) · 34 credits (fictief)"
+    talk = [
+        {"role": "system", "content": "Kort."},
+        {"role": "user", "content": "Wat is een blok?" + receipt},  # what a visitor typed stays
+        {"role": "assistant", "content": "Een blok sluit elke 500 ms." + receipt},
+        {"role": "user", "content": "En dan?"},
+        # An answer in which the engine wrote a receipt of its own above the real one.
+        {"role": "assistant", "content": "Dan volgt het volgende." + receipt + receipt},
+        {"role": "assistant", "content": "Zonder bonnetje."},
+    ]
+    cleaned = Auction.without_receipts(talk)
+    assert [message["content"] for message in cleaned] == [
+        "Kort.",
+        "Wat is een blok?" + receipt,
+        "Een blok sluit elke 500 ms.",
+        "En dan?",
+        "Dan volgt het volgende.",
+        "Zonder bonnetje.",
+    ]
+    assert [message["role"] for message in cleaned] == [message["role"] for message in talk]
+    assert talk[2]["content"].endswith("(fictief)")  # the caller's list is not changed
+
+
 def test_an_answer_that_hit_its_limit_ends_on_a_whole_sentence():
     assert whole("Een zin. Nog een zin! En een halve") == "Een zin. Nog een zin!"
     assert whole("Versie 2.5 is uit. De rest volgt la") == "Versie 2.5 is uit."
-    assert (
-        whole("Geen enkel zinseinde in dit lange stuk tekst")
-        == "Geen enkel zinseinde in dit lange stuk tekst …"
-    )
+    # Without a sentence end the last word goes too: the limit usually falls inside it.
+    assert whole("Geen enkel zinseinde in dit lange stuk tek") == "Geen enkel zinseinde in dit lange stuk …"
+    assert whole("In de veiling sluit elke 500 ms een blo") == "In de veiling sluit elke 500 ms een …"
+    assert whole("Eerst dit, dan da") == "Eerst dit, dan …" and whole("Eerst dit, da") == "Eerst dit …"
+    assert whole("Onafgebrokenwoord") == "Onafgebrokenwoord …"
     # A first sentence that is only a small part of the text is not all that is kept.
     assert whole("Ja. " + "woord " * 30).endswith(" …")
 
@@ -358,12 +449,12 @@ def test_an_urgent_request_that_waited_for_its_turn_leaves_the_engine_less_time_
         backend.hint(QUESTION, "kritiek")
         assert ask(backend).content == "op tijd"
         # Submitted four seconds ago: of its five seconds nothing is left for an engine.
-        backend.hints[backend.key(QUESTION)] = ("kritiek", time.monotonic() - 4.0)
+        backend.hints[backend.key(QUESTION)] = ("kritiek", time.monotonic() - 4.0, None)
         started = time.monotonic()
         assert ask(backend).content.startswith("[gesimuleerd]") and time.monotonic() - started < 0.2
         assert len(seen) == 1 and backend.status()[0]["failed"] == 0  # not asked, so not blamed
         # A class without such a deadline is not hurried by its wait.
-        backend.hints[backend.key(QUESTION)] = ("laag", time.monotonic() - 60.0)
+        backend.hints[backend.key(QUESTION)] = ("laag", time.monotonic() - 60.0, None)
         assert ask(backend).content == "op tijd"
 
 
@@ -403,7 +494,7 @@ def test_the_api_names_the_engine_and_says_once_where_a_real_answer_came_from(tm
     from inferentienet.netcompute.auction import PREFIX
 
     zk = toolchain()
-    with fake_engine("Een echt antwoord.") as (url, _):
+    with fake_engine("Een echt antwoord.") as (url, seen):
         row = {
             "id": "gpu0",
             "base_url": url,
@@ -435,6 +526,33 @@ def test_the_api_names_the_engine_and_says_once_where_a_real_answer_came_from(tm
             status, second, _ = request_json(api + "/v1/chat/completions", again, auth, timeout=60)
             later = second["choices"][0]["message"]["content"]
             assert status == 200 and "Antwoord · Qwen-test" in later and "Let op · " not in later
+            # A chat gets a receipt under its answer and sends that answer back as the
+            # conversation. The engine then reads what was said, never the receipt: it would
+            # copy one, and every turn would pay for the receipts before it.
+            chat = {**body, "metadata": {"userID": "nedchat_test"}}
+            status, told, _ = request_json(api + "/v1/chat/completions", chat, auth, timeout=60)
+            shown = told["choices"][0]["message"]["content"]
+            assert status == 200 and shown.startswith(
+                "Een echt antwoord.\n\n---\n\n**NEDcompute · Afgerond**"
+            )
+            turn = [
+                *QUESTION,
+                {"role": "assistant", "content": shown},
+                {"role": "user", "content": "En verder?"},
+            ]
+            status, _, _ = request_json(
+                api + "/v1/chat/completions", {**chat, "messages": turn}, auth, timeout=60
+            )
+            read = seen[-1]["body"]["messages"]
+            assert status == 200 and [message["role"] for message in read] == [
+                "system",
+                "user",
+                "assistant",
+                "user",
+            ]
+            assert read[2]["content"] == "Een echt antwoord." and "NEDcompute · Afgerond" not in json.dumps(
+                read
+            )
             # Each site of this market runs as many executions at once as it offers: an engine
             # takes seconds, and dispatched work must not wait behind its own site.
             receivers = [rt for gateway in auction.service.gateways.values() for rt in gateway.local.values()]

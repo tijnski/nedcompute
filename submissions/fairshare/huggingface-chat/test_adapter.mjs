@@ -58,8 +58,9 @@ test("compute slider changes only the bounded output reservation", () => {
 	}
 });
 
-test("speed and compute are independent; only known auction models receive speed metadata", () => {
+test("speed and compute are independent; only the automatic auction model takes a speed preference", () => {
 	const model = "nedcompute-veiling-automatisch";
+	const named = ["nedcompute-veiling-batch", "nedcompute-veiling-laag", "nedcompute-veiling-normaal", "nedcompute-veiling-spoed"];
 	for (const speed of ["batch", "laag", "normaal", "spoed"]) {
 		assert.equal(nedcomputeSpeedFromCookie("other=1; nedcompute_speed=" + speed), speed);
 		for (const budget of [64, 128, 256]) {
@@ -68,12 +69,20 @@ test("speed and compute are independent; only known auction models receive speed
 			assert.equal(body.max_tokens, budget);
 			assert.equal(body.metadata["nedcompute.auction_speed"], speed);
 			assert.equal(nedcomputeBody({ ...valid(), speed, budget }).metadata["nedcompute.auction_speed"], undefined);
+			// A model that is named after a priority keeps it, whatever the slider was left on.
+			for (const fixed of named) {
+				const kept = nedcomputeBody({ ...valid(), model: fixed, speed, budget });
+				assert.equal(kept.model, fixed);
+				assert.equal(kept.max_tokens, budget);
+				assert.equal(kept.metadata["nedcompute.auction_speed"], undefined);
+			}
 		}
 	}
-	assert.equal(nedcomputeBody({ ...valid(), model }).metadata["nedcompute.auction_speed"], "normaal");
-	assert.equal(nedcomputeBody({ ...valid(), model: "nedcompute-veiling-batch" }).metadata["nedcompute.auction_speed"], "batch");
-	assert.equal(nedcomputeBody({ ...valid(), model, speed: "arbitrary" }).metadata["nedcompute.auction_speed"], "normaal");
-	for (const cookie of [null, "", "nedcompute_speed=arbitrary", "nedcompute_speed=batch; nedcompute_speed=spoed"]) {
+	// Without a preference the automatic model lets the auction choose the class.
+	assert.equal(nedcomputeBody({ ...valid(), model }).metadata["nedcompute.auction_speed"], undefined);
+	assert.equal(nedcomputeBody({ ...valid(), model, speed: "auto" }).metadata["nedcompute.auction_speed"], undefined);
+	assert.equal(nedcomputeBody({ ...valid(), model, speed: "arbitrary" }).metadata["nedcompute.auction_speed"], undefined);
+	for (const cookie of [null, "", "nedcompute_speed=auto", "nedcompute_speed=arbitrary", "nedcompute_speed=batch; nedcompute_speed=spoed"]) {
 		assert.equal(nedcomputeSpeedFromCookie(cookie), undefined);
 	}
 });

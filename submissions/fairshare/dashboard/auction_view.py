@@ -173,23 +173,36 @@ def page(portalconfig=None):
 """.encode("utf-8")
 
 
-def transaction_page(row, portalconfig=None):
-    """Render a public synthetic settlement reference without job content or identity."""
-    details = (
-        '<p>Deze verrekening is door de lokale demovalidators gecertificeerd.</p>'
-        f'<dl><dt>Transactie-ID</dt><dd><code>{escape(row["id"])}</code></dd>'
-        f'<dt>Blokhoogte</dt><dd>{row["height"]}</dd>'
-        '<dt>Type</dt><dd>Verrekening (settle)</dd></dl>'
-        if row else '<p>Deze transactie is niet beschikbaar in de huidige demosessie.</p>'
-    )
+def transaction_page(row, portalconfig=None, *, unavailable=False):
+    """Render a public synthetic settlement reference without job content or identity.
+
+    Without a row the page says why: the lookup itself failed (``unavailable``), or this
+    session's ledger does not hold the transaction.
+    """
+    if row:
+        details = (
+            '<p>Deze verrekening is door de lokale demovalidators gecertificeerd.</p>'
+            f'<dl><dt>Transactie-ID</dt><dd><code>{escape(row["id"])}</code></dd>'
+            f'<dt>Blokhoogte</dt><dd>{row["height"]}</dd>'
+            '<dt>Type</dt><dd>Verrekening (settle)</dd></dl>'
+        )  # fmt: skip
+    elif unavailable:
+        details = '<p>De veiling is nu niet bereikbaar. Probeer het over een ogenblik opnieuw.</p>'
+    else:
+        details = (
+            '<p>Deze transactie is niet beschikbaar in de huidige demosessie.</p>'
+            '<p>Het grootboek van deze demo begint opnieuw bij elke herstart van de dienst. Een verrekening '
+            'van daarvoor is dan niet meer op te zoeken, ook als een eerder gesprek de link nog toont.</p>'
+        )  # fmt: skip
     return f"""<!doctype html>
 <html lang="nl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blockchaintransactie | NEDcompute</title><link rel="stylesheet" href="/style.css">
+<title>Blockchaintransactie | NEDcompute</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
 </head><body class="document-portal">
 {header(PAGE, portalconfig)}
-<main id="main" class="wrap section">
+<main id="main" tabindex="-1" class="wrap section">
 <h1>Blockchaintransactie</h1>{details}
-<p>Dit is het marktgrootboek van de synthetische demo; geen productiebetalingen of vertrouwelijke inhoud.</p>
-<p><a href="/veiling">Terug naar de veiling</a></p>
+<p>Dit is het grootboek van de veiling in deze synthetische demo, met fictieve credits: geen productiebetalingen en geen vertrouwelijke inhoud. De pagina Verkenner toont de andere grootboeken van de demo; deze verrekening staat daar niet in.</p>
+<p><a href="/veiling">Naar de veiling</a> · <a href="/chat">Naar de chatdemo</a></p>
 </main>{footer(PAGE)}</body></html>""".encode("utf-8")

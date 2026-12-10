@@ -553,8 +553,11 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
             elif auction is not None and self.path == auction_view.ENDPOINT:
                 self.auction_read()
             elif auction is not None and self.path.startswith(auction_view.PAGE + "/tx/"):
-                status, row = auction.transaction(self.path.removeprefix(auction_view.PAGE + "/tx/"))
-                self.send_bytes(status, auction_view.transaction_page(row, config), "text/html; charset=utf-8")
+                # A link that was passed on may carry a query, a closing slash or capitals.
+                tx_id = self.path.removeprefix(auction_view.PAGE + "/tx/").split("?", 1)[0]
+                status, row = auction.transaction(tx_id.removesuffix("/").lower())
+                page = auction_view.transaction_page(row, config, unavailable=status == 503)
+                self.send_bytes(status, page, "text/html; charset=utf-8")
             elif auction is not None and self.path == auction_view.PAGE:
                 self.send_bytes(200, auction_page, "text/html; charset=utf-8")
             elif inference is not None and inference.get(self, config):

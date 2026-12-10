@@ -50,6 +50,9 @@ ORDER = ("batch", "laag", "interactief", "kritiek")
 # States after which nothing more happens to a job. UNKNOWN is not one of them: a job whose
 # deadline passed while it ran is unknown until its receipt arrives, and then settles.
 FINAL = {"SETTLED", "EXPIRED", "CANCELLED", "REJECTED", "REFUNDED", "DISPUTED"}
+# How a chat answer's receipt begins. The Chat UI sends earlier answers back as the
+# conversation; the receipt is taken out again there (see ``without_receipts``).
+RECEIPT_RULE, RECEIPT_HEAD = "\n\n---\n\n", "**NEDcompute · Afgerond**"
 JOB_FIELDS = ("tier", "state", "submitted_ms", "allocation_height", "terminal_ms", "cost", "refund", "site")
 
 
@@ -73,7 +76,7 @@ def thousands(value):
 class Auction:
     """One synthetic employee's opening into the block-driven market."""
 
-    def __init__(self, service, profile, *, wait_s=20, engine=None):
+    def __init__(self, service, profile, *, wait_s=30, engine=None):
         from ..block_market.policy import SERVICES
         from ..block_market.state import budget
 
@@ -92,14 +95,16 @@ class Auction:
             # A meter signs its receipts for this ledger and no other.
             engine.ledger = service.seq.chain
             from ..block_market.__main__ import OFFER_CONCURRENCY, SITES
+            from .engine import PATIENCE_S
 
             for gateway in service.gateways.values():
                 gateway.mock = engine
                 # An engine takes seconds per answer. Each site runs as many executions at once
-                # as it offers to the market, so that dispatched work does not wait behind it.
+                # as it offers to the market, so that dispatched work does not wait behind it,
+                # and gives one execution the time the longest answer takes.
                 for site, receiver in gateway.local.items():
                     if site in SITES:
-                        receiver.widen(OFFER_CONCURRENCY)
+                        receiver.widen(OFFER_CONCURRENCY, PATIENCE_S)
 
     # --- the API side -------------------------------------------------------------------
     def models(self):
@@ -127,18 +132,21 @@ class Auction:
             actor = state["actors"][self.profile.actor]
             return self.budget(state, actor["account"], state["time_ms"])
 
-    def complete(self, messages, priority, *, max_tokens=256):
+    def complete(self, messages, priority, *, max_tokens=None):
         """Bid, wait for the auction and the execution, and return ``(completion, job)``.
 
-        Raises ``Refused`` when the market turns the request down or does not serve it
-        within the waiting time; a bid that is still open then stays in the market.
+        ``max_tokens`` is the longest answer the caller asked for; without it the answer has
+        the ordinary length. Raises ``Refused`` when the market turns the request down or does
+        not serve it within the waiting time; a bid that is still open then stays in the market.
         """
+        asked, reserved = max_tokens, 256 if max_tokens is None else max_tokens
         if self.engine is not None:
-            # The brief the engine reads is part of the request that is reserved and paid for.
-            messages, max_tokens = self.engine.prepare(messages, priority, max_tokens)
-        body = {"model": "auto", "messages": messages, "max_tokens": max_tokens}
+            # The brief the engine reads is part of the request that is reserved and paid for,
+            # and so is the room a measured count needs on top of the answer that was asked.
+            messages, reserved = self.engine.prepare(messages, priority, asked)
+        body = {"model": "auto", "messages": messages, "max_tokens": reserved}
         if self.engine is not None:
-            self.engine.hint(messages, priority)
+            self.engine.hint(messages, priority, asked)
         try:
             return self.bid(body, priority)
         finally:
@@ -241,10 +249,12 @@ class Auction:
         simulated), the tokens when a meter measured and signed them, the charge and what it
         was based on, and the certified settlement.
         """
-        parts = ["**NEDcompute · Afgerond**", "Openbaar"]
+        parts = [RECEIPT_HEAD, "Openbaar"]
         service = self.services.get(view.get("tier"))
         if service:
-            parts.append(f"{service.label} ({comma(service.multiplier / 100)}×)")
+            served = f"{service.label} ({comma(service.multiplier / 100)}×)"
+            # With the automatic priority the auction chose the class; the receipt says so.
+            parts.append("Automatisch koos " + served if view.get("requested") == "automatic" else served)
         engine = self.source(completion)
         usage = view.get("usage") or {}
         measured = usage.get("source") == METERED
@@ -264,6 +274,22 @@ class Auction:
         else:
             parts.append("Transactie niet beschikbaar")
         return " · ".join(parts)
+
+    @staticmethod
+    def without_receipts(messages):
+        """A conversation without the receipts under its earlier answers.
+
+        A receipt is the system's line about one answer, not part of what was said. Left in,
+        the engine reads it as an example and writes one of its own, and every turn pays for
+        the receipts of the turns before it.
+        """
+        mark = RECEIPT_RULE + RECEIPT_HEAD
+        return [
+            {**message, "content": message["content"].split(mark, 1)[0]}
+            if message["role"] == "assistant" and mark in message["content"]
+            else message
+            for message in messages
+        ]
 
     # --- the portal side ----------------------------------------------------------------
     def snapshot(self):
@@ -361,7 +387,7 @@ def auction_profile(
     *,
     organisation="ministerie",
     interval_ms=500,
-    wait_s=20,
+    wait_s=30,
     period_days=7,
     budget=None,
     engines=None,

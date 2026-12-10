@@ -105,7 +105,7 @@ def front(gateway, auction):
     """
     from ..openai_audit.gateway import handler
     from ..openai_audit.protocol import MAX_OUTPUT, APIError, frames, pack
-    from .auction import MODELS, SPEED_PRIORITIES, Refused
+    from .auction import MODELS, RECEIPT_RULE, SPEED_PRIORITIES, Refused
 
     class Front(handler(gateway)):
         def read_body(self):
@@ -182,6 +182,8 @@ def front(gateway, auction):
                 ):
                     raise APIError(400, "text_messages_only", "messages")
                 messages.append({"role": ROLES[item["role"]], "content": item["content"]})
+            # Earlier answers come back without the receipt this service wrote under them.
+            messages = auction.without_receipts(messages)
             if not 1 <= sum(len(item["content"].encode("utf-8")) for item in messages) <= 16_000:
                 raise APIError(400, "input_bound_exceeded", "messages")
             metadata = value.get("metadata", {})
@@ -213,11 +215,16 @@ def front(gateway, auction):
                 speed = metadata["nedcompute.auction_speed"]
                 if type(speed) is not str or speed not in SPEED_PRIORITIES:
                     raise APIError(400, "invalid_auction_speed", "metadata")
-                # The same market profile and its tier grant, policy, budget and admission checks
-                # apply to a slider preference as to an explicitly named priority model.
+                # The automatic model takes a speed preference. A model that is named after a
+                # priority keeps it: another speed with it is a contradiction, and is refused
+                # instead of guessed at. The same market profile and its tier grant, policy,
+                # budget and admission checks apply to a preference as to a named priority.
+                if priority not in ("automatic", SPEED_PRIORITIES[speed]):
+                    raise APIError(400, "auction_speed_conflicts_with_model", "metadata")
                 priority = SPEED_PRIORITIES[speed]
             try:
-                completion, job = auction.complete(messages, priority, max_tokens=limit)
+                # Without a limit of its own a request gets an answer of the ordinary length.
+                completion, job = auction.complete(messages, priority, max_tokens=value.get("max_tokens"))
             except Refused as refusal:
                 sentence = CHAT_REFUSALS.get(refusal.code)
                 if sentence and chat:
@@ -241,7 +248,7 @@ def front(gateway, auction):
             if chat:
                 # A chat gets the compact receipt; it names the engine's place and says not to
                 # enter personal data with every real answer, so the separate notice is not added.
-                text = choice["message"]["content"] + "\n\n---\n\n" + auction.chat_footer(job, completion)
+                text = choice["message"]["content"] + RECEIPT_RULE + auction.chat_footer(job, completion)
             else:
                 text = choice["message"]["content"] + "\n\n" + auction.footer(job, completion)
                 if auction.source(completion) and sum(item["role"] == "user" for item in messages) == 1:

@@ -192,7 +192,7 @@ function render(state) {
         number(engine.served), number(engine.failed), last, text(engine.meter) ? el("code", engine.meter) : "geen"];
     })));
 
-  rows($("auction-jobs"), state.jobs, "Nog geen opdrachten in deze sessie.", jobs => table("Recente opdrachten, nieuwste eerst",
+  rows($("auction-jobs"), state.jobs, "Geen opdrachten in de laatste halve minuut. Een afgeronde opdracht blijft 64 blokken in deze lijst.", jobs => table("Recente opdrachten, nieuwste eerst",
     ["Gevraagde prioriteit", "Bediende klasse", "Status", "Blok van toewijzing", "Kosten (credits)", "Terug (credits)", "Locatie", "Afrekening"], jobs.map(job => {
       const known = pick(JOB_STATES, job.state), raw = text(job.state), usage = pick(USAGE, job.usage);
       const state = raw === null ? UNKNOWN : add(el("span", null, "auction-state"), tag(...(known ?? JOB_STATES.UNKNOWN)), el("code", raw, "auction-raw"));

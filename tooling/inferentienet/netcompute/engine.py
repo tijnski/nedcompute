@@ -56,15 +56,20 @@ BRIEF = (
     "en vier fictieve organisaties. Staat iets over NEDcompute hier niet, zeg dan dat het nog niet is "
     "vastgesteld; verzin niets. Antwoord in de taal van de vraag, kort en feitelijk."
 )
-# How long an engine may take and how much it may write, per priority of the request.
-BUDGETS = {
-    "kritiek": (2.6, 36, " Antwoord in een enkele korte zin."),
-    "interactief": (8.0, 130, " Antwoord in hooguit vier zinnen."),
-    "laag": (8.5, 160, " Antwoord beknopt."),
-    "batch": (8.5, 160, " Antwoord beknopt."),
-    "automatic": (8.5, 160, " Antwoord beknopt."),
-}
-DEFAULT = BUDGETS["interactief"]
+# How long an engine may take, how much it may write and how the brief words that.
+# Spoed has a deadline of seconds and gets one short sentence, whatever length was asked.
+URGENT = {"kritiek": (2.6, 36, " Antwoord in een enkele zin van hooguit tien woorden.")}
+# The other priorities differ in price and in turn, not in length: there the caller's output
+# limit says how long the answer may be. Rows: limit up to, seconds, wording.
+LENGTHS = (
+    (64, 6.0, " Antwoord in een of twee korte zinnen."),
+    (128, 10.5, " Antwoord beknopt, in hooguit vier zinnen."),
+    (256, 17.0, " Antwoord uitgebreid, in hooguit drie korte alinea's."),
+)
+DEFAULT_OUTPUT = 128  # the length of an answer whose caller named none
+# The longest an engine takes over one answer, with a second to hand it back: a site that
+# runs an engine has to wait this long for an execution.
+PATIENCE_S = LENGTHS[-1][1] + 1.0
 THINK = re.compile(r"<think>.*?</think>", re.S)
 SENTENCE = re.compile(r"[.!?](?=\s|$)")
 PAUSE_S = 20  # an engine that failed is left alone this long
@@ -83,12 +88,45 @@ MAX_MESSAGES, MAX_TEXT, MAX_OUTPUT = 16, 16_000, 256
 RUNTIME_REF = re.compile(r"[0-9a-f]{32}\Z")
 
 
+def allowance(priority, limit=None):
+    """``(seconds, tokens, wording)`` for one request: what its priority and output limit allow."""
+    if priority in URGENT:
+        seconds, tokens, brevity = URGENT[priority]
+        return seconds, tokens if limit is None else max(1, min(tokens, limit)), brevity
+    limit = DEFAULT_OUTPUT if limit is None else max(1, min(limit, MAX_OUTPUT))
+    for tokens, seconds, brevity in LENGTHS:
+        if limit <= tokens:
+            return seconds, limit, brevity
+    raise AssertionError("unreachable")  # the last row is the bound
+
+
+def margin(size):
+    """Output tokens to reserve on top of an answer, for a request of ``size`` bytes.
+
+    The ledger reserves a quarter of the request's bytes as input tokens; an engine counts
+    more, up to about twice that. An output token weighs ten input tokens in every model of
+    the catalogue, so this much room on the output side lets a measured count fit.
+    """
+    return 4 + size // 40
+
+
+def weight(messages):
+    return sum(len(message["content"].encode("utf-8")) for message in messages)
+
+
 def whole(text):
-    """An answer that hit its token limit, cut back to its last whole sentence."""
+    """An answer that hit its token limit, cut back to its last whole sentence.
+
+    Without a sentence end worth keeping, the last word goes: the limit usually falls inside it.
+    """
     ends = [match.end() for match in SENTENCE.finditer(text)]
     if ends and ends[-1] >= len(text) * 0.4:
         return text[: ends[-1]]
-    return text.rstrip() + " …"
+    text = text.rstrip()
+    head, gap, _ = text.rpartition(" ")
+    if gap and len(head) >= len(text) * 0.4:
+        text = head.rstrip(" ,;:(-")
+    return text + " …"
 
 
 def briefed(messages, brevity):
@@ -98,11 +136,10 @@ def briefed(messages, brevity):
     limit already goes to the engine as it is.
     """
     brief = {"role": "system", "content": BRIEF + brevity}
-    size = sum(len(message["content"].encode("utf-8")) for message in messages)
     if (
         messages[0]["role"] == "system"
         or len(messages) >= MAX_MESSAGES
-        or size + len(brief["content"].encode("utf-8")) > MAX_TEXT
+        or weight(messages) + len(brief["content"].encode("utf-8")) > MAX_TEXT
     ):
         return list(messages)
     return [brief, *messages]
@@ -271,31 +308,30 @@ class DemoEngine:
         }
 
     @staticmethod
-    def prepare(messages, priority, limit=MAX_OUTPUT):
+    def prepare(messages, priority, limit=None):
         """The request as the market should reserve it: with the brief, and room to settle.
 
         The brief is part of what the engine reads, so it is part of the request that is
-        reserved and paid for. The ledger reserves a quarter of the request's bytes as input
-        tokens; an engine counts more, up to about twice that. An output token weighs ten
-        input tokens in every model of the catalogue, so a small margin on the output side
-        covers the difference and lets a measured count fit the reservation.
+        reserved and paid for. ``limit`` is the longest answer the caller asked for; the
+        reservation adds the margin that lets a measured count fit, up to the bound of the
+        gateways' parser. The engine itself writes no more than was asked (see ``ask``).
         """
-        _, tokens, brevity = BUDGETS.get(priority, DEFAULT)
+        _, tokens, brevity = allowance(priority, limit)
         messages = briefed(messages, brevity)
-        size = sum(len(message["content"].encode("utf-8")) for message in messages)
-        return messages, max(1, min(limit, MAX_OUTPUT, tokens + 4 + size // 40))
+        return messages, max(1, min(MAX_OUTPUT, tokens + margin(weight(messages))))
 
     # --- what the request's priority allows ---------------------------------------------
     @staticmethod
     def key(messages):
         return digest(messages)
 
-    def hint(self, messages, priority):
-        """The caller says which priority a request it is about to submit has."""
+    def hint(self, messages, priority, limit=None):
+        """The caller says which priority a request it is about to submit has, and how long
+        an answer it asked for (``None``: the ordinary length)."""
         with self.lock:
             if len(self.hints) > 512:
                 self.hints.clear()
-            self.hints[self.key(messages)] = (priority, time.monotonic())
+            self.hints[self.key(messages)] = (priority, time.monotonic(), limit)
 
     def forget(self, messages):
         with self.lock:
@@ -320,8 +356,8 @@ class DemoEngine:
     def generate(self, request, timeout_s):
         try:
             with self.lock:
-                priority, submitted = self.hints.get(self.key(request.messages), (None, None))
-            budget, tokens, brevity = BUDGETS.get(priority, DEFAULT)
+                priority, submitted, asked = self.hints.get(self.key(request.messages), (None, None, None))
+            budget, tokens, brevity = allowance(priority, asked)
             now = time.monotonic()
             if priority in DEADLINES:
                 budget = min(budget, submitted + DEADLINES[priority] - SETTLE_S - now)
@@ -338,11 +374,13 @@ class DemoEngine:
         return self.mock.generate(request, timeout_s)
 
     def ask(self, engine, request, left, tokens, brevity):
-        # What the engine can write in the time that is left, also when it is busy; and never
-        # more than the request reserved: a measured count has to fit its reservation.
-        writable = int((left - OVERHEAD_S) * engine.tokens_per_s * UNDER_LOAD)
-        limit = min(request.max_output_tokens, max(16, min(tokens, writable)))
+        # What the engine can write in the time that is left, also when it is busy. Never more
+        # than was asked, and short of what the request reserved by the margin that lets a
+        # measured count fit its reservation.
         messages = briefed(request.messages, brevity)
+        writable = int((left - OVERHEAD_S) * engine.tokens_per_s * UNDER_LOAD)
+        room = request.max_output_tokens - margin(weight(messages))
+        limit = max(1, min(tokens, request.max_output_tokens, max(16, min(writable, room))))
         body = {
             "model": engine.model,
             "messages": messages,

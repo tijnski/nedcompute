@@ -88,16 +88,21 @@ class ReceiverRuntime:
             worker.start()
             self.workers.append(worker)
 
-    def widen(self, concurrency):
+    def widen(self, concurrency, timeout=None):
         """Run up to ``concurrency`` executions at once. A runtime is never narrowed.
 
         The default of two suits a backend that answers at once. A backend that takes
         seconds per answer needs as many executions as its site offers to the market, or
-        work that was dispatched waits here behind its own site.
+        work that was dispatched waits here behind its own site. ``timeout`` gives one
+        execution that many seconds; the time an execution gets is never shortened.
         """
         with self.cv:
+            if self.closed:
+                return
+            if timeout is not None and math.isfinite(timeout) and timeout > self.timeout:
+                self.timeout = timeout
             extra = concurrency - self.concurrency
-            if self.closed or extra <= 0:
+            if extra <= 0:
                 return
             self.concurrency = concurrency
             for _ in range(extra):

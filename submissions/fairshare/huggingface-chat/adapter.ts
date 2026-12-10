@@ -11,15 +11,18 @@ export function nedcomputeBudgetFromCookie(cookie: string | null): number {
 }
 
 // Auction speed is a scheduling preference, independent of the output reservation.
+// Only the automatic model takes it. A model named after a priority keeps that priority,
+// and without a preference the automatic model lets the auction choose the class itself.
 const SPEEDS = ["batch", "laag", "normaal", "spoed"] as const;
 type Speed = (typeof SPEEDS)[number];
-const AUCTION_SPEED: Record<string, Speed> = {
-	"nedcompute-veiling-automatisch": "normaal",
-	"nedcompute-veiling-batch": "batch",
-	"nedcompute-veiling-laag": "laag",
-	"nedcompute-veiling-normaal": "normaal",
-	"nedcompute-veiling-spoed": "spoed",
-};
+const AUTOMATIC_MODEL = "nedcompute-veiling-automatisch";
+const AUCTION_MODELS: ReadonlySet<string> = new Set([
+	AUTOMATIC_MODEL,
+	"nedcompute-veiling-batch",
+	"nedcompute-veiling-laag",
+	"nedcompute-veiling-normaal",
+	"nedcompute-veiling-spoed",
+]);
 function validSpeed(value: unknown): value is Speed {
 	return typeof value === "string" && SPEEDS.some(speed => speed === value);
 }
@@ -44,7 +47,7 @@ export function nedcomputeClassificationFromCookie(cookie: string | null): DataC
 	return value;
 }
 export function nedcomputeClassificationForModel(model: string, requested?: unknown): DataClass {
-	const permitted = Object.hasOwn(AUCTION_SPEED, model) ? "openbaar" : "intern";
+	const permitted = AUCTION_MODELS.has(model) ? "openbaar" : "intern";
 	const value = requested === undefined ? permitted : requested;
 	if (!validClassification(value)) throw new Error("Ongeldige dataclassificatie. Kies opnieuw.");
 	if (value === "vertrouwelijk" || value === "bijzonder") {
@@ -92,9 +95,7 @@ export function nedcomputeBody(input: {
 		throw new Error("This demo allows 16,000 UTF-8 bytes of conversation. Start a new conversation or shorten your message.");
 	}
 	const classification = nedcomputeClassificationForModel(input.model, input.classification);
-	const speed = Object.hasOwn(AUCTION_SPEED, input.model)
-		? (validSpeed(input.speed) ? input.speed : AUCTION_SPEED[input.model])
-		: undefined;
+	const speed = input.model === AUTOMATIC_MODEL && validSpeed(input.speed) ? input.speed : undefined;
 	const body = {
 		model: input.model,
 		messages,

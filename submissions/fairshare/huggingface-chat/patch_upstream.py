@@ -108,20 +108,38 @@ def patched_files(source):
     result[path] = (old, new)
 
     path = "src/lib/components/chat/NedcomputeComputeSlider.svelte"
-    result[path] = (None, """<script lang="ts">
+    result[path] = (None, """<script lang="ts" module>
+    // Kept outside the component, so that a re-render of the composer around this control
+    // does not close the panel while someone is using it.
+    let open = $state(false);
+</script>
+
+<script lang="ts">
     import { onMount } from "svelte";
     let { model }: { model: string } = $props();
+    // The length of the answer: the most tokens it may count, and what the engine is asked for.
     const budgets = [64, 128, 256];
-    const computeLabels = ["Laag", "Gemiddeld", "Hoog"];
-    const speeds = ["batch", "laag", "normaal", "spoed"];
-    const speedLabels = ["Batch", "Economy", "Normaal", "Spoed"];
-    const priceFactors = ["0,25×", "0,60×", "1×", "1,50×"];
-    const defaults = new Map([
-        ["nedcompute-veiling-automatisch", 2],
-        ["nedcompute-veiling-batch", 0],
-        ["nedcompute-veiling-laag", 1],
-        ["nedcompute-veiling-normaal", 2],
-        ["nedcompute-veiling-spoed", 3],
+    const lengths = [
+        { label: "Kort", detail: "Een of twee zinnen, hooguit 64 tokens." },
+        { label: "Gemiddeld", detail: "Hooguit vier zinnen, hooguit 128 tokens." },
+        { label: "Lang", detail: "Enkele alinea's, hooguit 256 tokens. Duurt tot ongeveer 15 seconden en kost meer credits." },
+    ];
+    // The stops of the speed slider. "auto" lets the auction choose the cheapest class that
+    // fits; it is offered by the automatic model only.
+    const speeds = [
+        { id: "auto", label: "Auto", detail: "De veiling kiest de goedkoopste klasse die past." },
+        { id: "batch", label: "Batch", detail: "Prijsfactor 0,25×. Doeltijd 8 uur." },
+        { id: "laag", label: "Laag", detail: "Prijsfactor 0,6×. Doeltijd 15 minuten." },
+        { id: "normaal", label: "Normaal", detail: "Prijsfactor 1×. Doeltijd 1 minuut." },
+        { id: "spoed", label: "Spoed", detail: "Prijsfactor 1,5×. Doeltijd 5 seconden: altijd één korte zin." },
+    ];
+    const automatic = "nedcompute-veiling-automatisch";
+    // A model that is named after a priority keeps that priority: the slider shows it, locked.
+    const fixed = new Map([
+        ["nedcompute-veiling-batch", 1],
+        ["nedcompute-veiling-laag", 2],
+        ["nedcompute-veiling-normaal", 3],
+        ["nedcompute-veiling-spoed", 4],
     ]);
     let panel: HTMLDetailsElement | undefined = $state();
     let trigger: HTMLElement | undefined = $state();
@@ -131,15 +149,25 @@ def patched_files(source):
         { id: "vertrouwelijk", label: "Vertrouwelijk", rule: "Alleen eigen organisatie of overheidsfederatie." },
         { id: "bijzonder", label: "Bijzonder", rule: "Alleen eigen organisatie." },
     ];
+    let auction = $derived(model === automatic || fixed.has(model));
     let classificationPreference = $state<string | null>(null);
-    let classification = $derived(classificationPreference ?? (defaults.has(model) ? "openbaar" : "intern"));
+    let classification = $derived(classificationPreference ?? (auction ? "openbaar" : "intern"));
     let classRule = $derived(classifications.find(item => item.id === classification)?.rule ?? "");
     let sealed = $derived(classification === "vertrouwelijk" || classification === "bijzonder");
-    let wrongModel = $derived(!sealed && classification !== (defaults.has(model) ? "openbaar" : "intern"));
+    let wrongModel = $derived(!sealed && classification !== (auction ? "openbaar" : "intern"));
     let computeIndex = $state(1);
-    let speedPreference = $state<number | null>(null);
-    let speedAvailable = $derived(defaults.has(model));
-    let speedIndex = $derived(speedPreference ?? defaults.get(model) ?? 2);
+    let speedPreference = $state(0);
+    let speedLocked = $derived(fixed.has(model));
+    let speedIndex = $derived(fixed.get(model) ?? (model === automatic ? speedPreference : 0));
+    let speedNote = $derived(
+        !auction ? "Alleen voor de veilingmodellen." :
+        speedLocked ? "Vast door het gekozen model. Kies het model Automatisch om de snelheid hier in te stellen." :
+        speeds[speedIndex].detail
+    );
+    // Spoed has a deadline of seconds: its answer is one short sentence, whatever the length says.
+    let urgent = $derived(auction && speeds[speedIndex].id === "spoed");
+    let lengthNote = $derived(urgent ? "Spoed geeft altijd één korte zin. De lengte geldt voor de andere snelheden." : lengths[computeIndex].detail);
+    let chip = $derived((auction ? speeds[speedIndex].label + " · " : "") + (urgent ? "één zin" : lengths[computeIndex].label));
     function cookie(name: string) {
         const entries = document.cookie.split(";").map(part => part.trim()).filter(part => part.startsWith(name + "="));
         return entries.length === 1 ? entries[0].slice(name.length + 1) : "";
@@ -149,38 +177,37 @@ def patched_files(source):
         classificationPreference = classifications.some(item => item.id === chosen) ? chosen : null;
         const budget = cookie("nedcompute_budget");
         computeIndex = budget === "64" ? 0 : budget === "256" ? 2 : 1;
-        const speed = speeds.indexOf(cookie("nedcompute_speed"));
-        speedPreference = speed < 0 ? null : speed;
+        const speed = speeds.findIndex(item => item.id === cookie("nedcompute_speed"));
+        speedPreference = speed < 0 ? 0 : speed;
     }
     onMount(() => {
         syncPreferences();
-        function closePanel() {
-            if (panel) panel.open = false;
-        }
+        // The panel closes on a press outside it, on Escape and when the message is sent.
+        // It does not close when focus moves: some browsers move focus to the form when a
+        // slider is pressed, and that must not close what is being used.
         function outside(event: Event) {
-            if (panel?.open && event.target instanceof Node && !panel.contains(event.target)) {
-                closePanel();
-            }
+            if (open && panel && event.target instanceof Node && !panel.contains(event.target)) open = false;
         }
         function escape(event: KeyboardEvent) {
-            if (panel?.open && event.key === "Escape") {
+            if (open && event.key === "Escape") {
                 event.preventDefault();
-                closePanel();
+                open = false;
                 trigger?.focus();
             }
+        }
+        function sent() {
+            open = false;
         }
         const form = panel?.closest("form");
         window.addEventListener("focus", syncPreferences);
         document.addEventListener("pointerdown", outside);
-        document.addEventListener("focusin", outside);
         document.addEventListener("keydown", escape);
-        form?.addEventListener("submit", closePanel);
+        form?.addEventListener("submit", sent);
         return () => {
             window.removeEventListener("focus", syncPreferences);
             document.removeEventListener("pointerdown", outside);
-            document.removeEventListener("focusin", outside);
             document.removeEventListener("keydown", escape);
-            form?.removeEventListener("submit", closePanel);
+            form?.removeEventListener("submit", sent);
         };
     });
     function setPreference(name: string, value: string) {
@@ -193,51 +220,69 @@ def patched_files(source):
         classificationPreference = value;
         setPreference("nedcompute_classification", value);
     }
-    function changeCompute(event: Event) {
-        const value = (event.currentTarget as HTMLInputElement).valueAsNumber;
+    function setCompute(value: number) {
         if (!Number.isInteger(value) || value < 0 || value > 2) return;
         computeIndex = value;
         setPreference("nedcompute_budget", String(budgets[value]));
     }
-    function changeSpeed(event: Event) {
-        const value = (event.currentTarget as HTMLInputElement).valueAsNumber;
-        if (!speedAvailable || !Number.isInteger(value) || value < 0 || value > 3) return;
+    function setSpeed(value: number) {
+        if (model !== automatic || !Number.isInteger(value) || value < 0 || value > 4) return;
         speedPreference = value;
-        setPreference("nedcompute_speed", speeds[value]);
+        setPreference("nedcompute_speed", speeds[value].id);
+    }
+    // A press inside the panel is the panel's own: the composer around it does not act on it.
+    function keep(event: Event) {
+        event.stopPropagation();
     }
 </script>
 
 <div class="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
-<details bind:this={panel} class="group relative min-w-0 max-w-full">
+<details bind:this={panel} open={open} ontoggle={(event) => (open = event.currentTarget.open)} class="group relative min-w-0 max-w-full">
     <summary bind:this={trigger}
-        class="flex h-8 w-fit max-w-full cursor-pointer list-none items-center gap-1 rounded-full border border-gray-300 bg-white px-2 text-xs font-medium text-gray-700 select-none hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600 [&::-webkit-details-marker]:hidden"
-        title="Snelheid en compute instellen">
+        class="flex h-8 w-fit max-w-full cursor-pointer list-none items-center gap-1.5 rounded-full border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 select-none hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 [&::-webkit-details-marker]:hidden"
+        title="Snelheid en lengte van het antwoord instellen">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" class="size-4 shrink-0" aria-hidden="true">
             <path d="M4 7h4m4 0h8M4 17h8m4 0h4"/>
             <circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>
         </svg>
-        <span class="truncate">Compute</span>
+        <span class="truncate">{chip}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-3 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </summary>
-    <div class="absolute bottom-full left-0 z-50 mb-2 grid max-h-[50dvh] w-[min(15rem,calc(100vw-3.5rem))] gap-2 overflow-y-auto rounded-lg border border-gray-200 bg-white p-2.5 text-xs text-gray-700 shadow-lg dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
-    <label class="flex flex-col gap-0.5">
-        <span class="flex items-center justify-between gap-2">
-            <span class="font-medium">Snelheid</span>
-            <span aria-live="polite">{speedAvailable ? speedLabels[speedIndex] + " · " + priceFactors[speedIndex] : "Niet beschikbaar"}</span>
-        </span>
-        <input type="range" min="0" max="3" step="1" value={speedIndex} disabled={!speedAvailable}
-            title={speedAvailable ? "Veilingprioriteit; geen gegarandeerde wachttijd." : "Alleen beschikbaar voor veilingmodellen."} aria-label="Snelheid (veilingprioriteit)" aria-valuetext={speedLabels[speedIndex] + ", prijsfactor " + priceFactors[speedIndex]}
-            oninput={changeSpeed} class="h-5 w-full cursor-pointer accent-blue-600 disabled:opacity-40" />
-    </label>
-    <label class="flex flex-col gap-0.5">
-        <span class="flex items-center justify-between gap-2">
-            <span class="font-medium">Compute</span>
-            <span aria-live="polite">{budgets[computeIndex]} tokens</span>
-        </span>
-        <input type="range" min="0" max="2" step="1" value={computeIndex}
-            title="Uitvoerbudget; geen interne redeneerkracht." aria-label="Compute (uitvoerbudget)" aria-valuetext={computeLabels[computeIndex] + ", maximaal " + budgets[computeIndex] + " tokens"}
-            oninput={changeCompute} class="h-5 w-full cursor-pointer accent-blue-600" />
-    </label>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div onpointerdown={keep} onmousedown={keep} onclick={keep} ontouchstart={keep} onkeydown={(event) => { if (event.key !== "Escape") keep(event); }}
+        class="absolute bottom-full left-0 z-50 mb-2 grid w-[min(20rem,calc(100vw-2.5rem))] gap-4 rounded-2xl border border-gray-200 bg-white p-4 text-xs text-gray-700 shadow-xl dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
+    <div class="grid gap-1.5">
+        <div class="flex items-baseline justify-between gap-2">
+            <span class="text-sm font-semibold">Snelheid</span>
+            <span aria-live="polite" class="font-medium">{auction ? speeds[speedIndex].label : "Niet beschikbaar"}</span>
+        </div>
+        <input type="range" min="0" max="4" step="1" value={speedIndex} disabled={model !== automatic}
+            aria-label="Snelheid (veilingprioriteit)" aria-valuetext={speeds[speedIndex].label + ". " + speedNote}
+            oninput={(event) => setSpeed(event.currentTarget.valueAsNumber)} class="h-6 w-full cursor-pointer accent-blue-600 disabled:cursor-not-allowed disabled:opacity-40" />
+        <div class="flex justify-between gap-1" aria-hidden="true">
+            {#each speeds as stop, index}
+                <button type="button" tabindex="-1" disabled={model !== automatic} onclick={() => setSpeed(index)}
+                    class={"rounded px-1 py-0.5 disabled:cursor-not-allowed " + (index === speedIndex && auction ? "font-semibold text-blue-700 dark:text-blue-300" : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100")}>{stop.label}</button>
+            {/each}
+        </div>
+        <p class="text-gray-600 dark:text-gray-300">{speedNote}</p>
+    </div>
+    <div class="grid gap-1.5">
+        <div class="flex items-baseline justify-between gap-2">
+            <span class="text-sm font-semibold">Lengte van het antwoord</span>
+            <span aria-live="polite" class="font-medium">{urgent ? "Eén zin" : lengths[computeIndex].label}</span>
+        </div>
+        <input type="range" min="0" max="2" step="1" value={computeIndex} disabled={urgent}
+            aria-label="Lengte van het antwoord (uitvoerbudget)" aria-valuetext={lengths[computeIndex].label + ". " + lengthNote}
+            oninput={(event) => setCompute(event.currentTarget.valueAsNumber)} class="h-6 w-full cursor-pointer accent-blue-600 disabled:cursor-not-allowed disabled:opacity-40" />
+        <div class="flex justify-between gap-1" aria-hidden="true">
+            {#each lengths as stop, index}
+                <button type="button" tabindex="-1" disabled={urgent} onclick={() => setCompute(index)}
+                    class={"rounded px-1 py-0.5 disabled:cursor-not-allowed " + (index === computeIndex && !urgent ? "font-semibold text-blue-700 dark:text-blue-300" : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100")}>{stop.label}</button>
+            {/each}
+        </div>
+        <p class="text-gray-600 dark:text-gray-300">{lengthNote}</p>
+    </div>
     </div>
 </details>
     <label class="inline-flex h-8 max-w-full items-center gap-1 rounded-full border border-gray-300 bg-white px-2 text-xs dark:border-gray-600 dark:bg-gray-700" title={classRule}>

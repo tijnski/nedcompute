@@ -96,6 +96,9 @@ def planted(snapshot):
     return value
 
 
+SETTLEMENT = "9f3a61c0d2e4" + "5b" * 26  # a synthetic settlement digest of 64 hex characters
+
+
 class FakeAuction:
     """Synthetic stand-in for the auction backend: ``snapshot()`` and nothing behind it."""
 
@@ -115,6 +118,13 @@ class FakeAuction:
     def change(self, edit):
         with self.lock:
             edit(self.value)
+
+    def transaction(self, tx_id):
+        """One certified settlement of this synthetic session; nothing for any other digest."""
+        with self.lock:
+            if self.failing:
+                raise RuntimeError("SYNTHETIC-EXCEPTION geheim worker-x")
+            return {"id": tx_id, "height": 1232, "kind": "settle"} if tx_id == SETTLEMENT else None
 
 
 @contextlib.contextmanager
@@ -280,6 +290,32 @@ def http_checks():
             assert not [leaked(body) for body in bodies if leaked(body)]
     with viewer(auction=FakeAuction({"contract": "other"})) as base:
         assert answer(base, "/api/auction/v1/state") == (503, UNAVAILABLE)
+    # The page of one settlement, as a chat answer links to it.
+    fake = FakeAuction()
+    with viewer(auction=auction_view.AuctionView(fake)) as base:
+        # A link that was passed on still finds its transaction: query, closing slash, capitals.
+        for path in (SETTLEMENT, SETTLEMENT + "?utm_source=x", SETTLEMENT + "?", SETTLEMENT + "/", SETTLEMENT.upper()):
+            status, headers, body = call(base, "/veiling/tx/" + path)
+            html = body.decode("utf-8")
+            assert status == 200 and headers["Content-Type"] == "text/html; charset=utf-8", path
+            assert headers["Content-Security-Policy"] == CSP and headers["Cache-Control"] == "no-store"
+            assert f"<code>{SETTLEMENT}</code>" in html and "<dd>1232</dd>" in html and "style=" not in html
+            assert 'rel="icon"' in html and '<main id="main" tabindex="-1"' in html
+            assert '<a href="/veiling">' in html and '<a href="/chat">' in html
+            assert "grootboek van de veiling" in html and "marktgrootboek" not in html
+        # Another digest, or none: the page says that this session's ledger does not hold it, and why.
+        for path in ("0" * 64, SETTLEMENT[:12], SETTLEMENT + "0", "abc", "", "%3Cscript%3E", "../state"):
+            status, _, body = call(base, "/veiling/tx/" + path)
+            html = body.decode("utf-8")
+            assert status == 404 and "niet beschikbaar in de huidige demosessie" in html, path
+            assert "herstart" in html and "<dd>" not in html and "<script" not in html.split("</head>")[1]
+        # The lookup itself failed: said as that, not as a transaction that does not exist.
+        fake.failing = True
+        status, _, body = call(base, "/veiling/tx/" + SETTLEMENT)
+        assert status == 503 and "niet bereikbaar" in body.decode("utf-8") and not leaked(body)
+        assert "niet beschikbaar in de huidige demosessie" not in body.decode("utf-8")
+    print("PASS the settlement page: found with a query, a closing slash or capitals; any other digest is a 404 that "
+          "says the demo ledger restarts; a failing lookup is a 503 that says the auction is unreachable", flush=True)  # fmt: skip
     # Beside the live demonstration profile (its backend is not called for these pages).
     with viewer(auction=FakeAuction(), live=object()) as base:
         capabilities = answer(base, "/api/config")[1]["capabilities"]
@@ -527,7 +563,8 @@ def browser_checks():
             assert not re.search(r"(?<![0-9,])0(?![0-9,])", page.locator("#auction-block, #auction-queue").nth(1).inner_text())
             fake.change(lambda snap: snap.update(providers=[], jobs=[], transactions=[], services=[]))
             expect(page.locator("#auction-providers")).to_have_text("Geen aanbieders in deze momentopname.")
-            expect(page.locator("#auction-jobs")).to_have_text("Nog geen opdrachten in deze sessie.")
+            expect(page.locator("#auction-jobs")).to_have_text(
+                "Geen opdrachten in de laatste halve minuut. Een afgeronde opdracht blijft 64 blokken in deze lijst.")
             expect(page.locator("#auction-transactions")).to_have_text("Nog geen transacties in deze sessie.")
             expect(page.locator("#auction-services")).to_have_text("Geen prioriteiten in deze momentopname.")
             settled()

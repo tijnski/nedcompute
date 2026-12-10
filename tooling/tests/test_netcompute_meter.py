@@ -23,7 +23,7 @@ from inferentienet.httpjson import request_json
 from inferentienet.model import load_world
 from inferentienet.netcompute import meter as metering
 from inferentienet.netcompute.auction import auction_profile
-from inferentienet.netcompute.engine import BRIEF, DemoEngine, EngineError, load
+from inferentienet.netcompute.engine import BRIEF, DemoEngine, EngineError, allowance, load
 from inferentienet.onchain_market.market import accounting_units
 from inferentienet.onchain_market.protocol import MarketRejected
 from inferentienet.post_quantum.signing import HybridPublicKey, verify_signature
@@ -309,7 +309,8 @@ def test_the_market_settles_on_the_tokens_the_meter_measured_and_signed(tmp_path
             completion, job = auction.complete(QUESTION, "interactief")
             assert completion["choices"][0]["message"]["content"] == "Dit is een echt modelantwoord."
             # The engine read the brief, and the request that was reserved contains it.
-            brief = {"role": "system", "content": BRIEF + " Antwoord in hooguit vier zinnen."}
+            # No length was asked for: the ordinary one, and the brief says so.
+            brief = {"role": "system", "content": BRIEF + allowance("interactief")[2]}
             assert seen[-1]["messages"] == [brief, *QUESTION]
             # Settled on the meter's count: 412 tokens in, 9 out, not the estimate.
             model = world.network.models[job["model_id"]]

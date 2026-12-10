@@ -60,6 +60,14 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotIn("<details open", component)
         self.assertEqual(component.count('type="range"'), 2)
         self.assertIn("</details>", component)
+        # The panel stays open while it is used: it is not closed when focus moves (some
+        # browsers move focus to the form when a slider is pressed), and its open state
+        # outlives a re-render of the composer.
+        self.assertNotIn("focusin", component)
+        self.assertIn('<script lang="ts" module>', component)
+        self.assertIn("open={open}", component)
+        # A model named after a priority locks the speed slider; only the automatic one sets it.
+        self.assertIn("disabled={model !== automatic}", component)
         self.assertEqual(composer.count("<NedcomputeComputeSlider model={currentModel.id} />"), 1)
         self.assertEqual(before, {name: (source / name).read_bytes() for name in changed})
         # Test fail-closed behavior on a synthetic checkout, without touching
