@@ -67,11 +67,34 @@ REAL_ANSWER = (
     "Let op · dit antwoord kwam van een open model op een gehuurde GPU buiten de EU. Dit is een demo: "
     "voer geen persoonsgegevens of vertrouwelijke informatie in."
 )
+# What a chat visitor reads when the market did not serve a request. A chat shows an HTTP
+# error as a failure of the page; these are outcomes of the auction, and say what was charged.
+NOT_ALLOCATED = (
+    "Geen toewijzing binnen de doeltijd. Alle rekenkracht was bezet, dus de veiling heeft deze opdracht "
+    "laten verlopen. Er is niets afgerekend en de gereserveerde credits zijn vrijgegeven. Stuur het "
+    "bericht opnieuw, of kies een prioriteit met een ruimere doeltijd."
+)
+NOT_FINISHED = (
+    "Niet op tijd afgerond. De opdracht was toegewezen maar haalde de doeltijd niet. Er is niets "
+    "afgerekend; de gereserveerde credits blijven vastgezet tot de uitvoering is opgehelderd. Stuur het "
+    "bericht opnieuw."
+)
+STILL_WAITING = (
+    "Nog niet klaar. De opdracht staat nog in de veiling of is in uitvoering, en deze chat wacht niet "
+    "langer. Wordt zij alsnog uitgevoerd, dan wordt zij binnen de limiet afgerekend. Stuur het bericht "
+    "eventueel opnieuw."
+)
 LIMIT_REACHED = (
     "Creditlimiet bereikt. De synthetische medewerker van deze demo heeft het budget van deze periode "
     "verbruikt, dus de veiling neemt geen nieuw bod aan. Zo werkt de harde limiet per medewerker. "
     "Kies het model nedcompute-auto om zonder veiling verder te chatten."
 )
+CHAT_REFUSALS = {
+    "budget_limit": LIMIT_REACHED,
+    "expired": NOT_ALLOCATED,
+    "disputed": NOT_FINISHED,
+    "still_waiting": STILL_WAITING,
+}
 
 
 def front(gateway, auction):
@@ -166,8 +189,9 @@ def front(gateway, auction):
             except Refused as refusal:
                 metadata = value.get("metadata")
                 chat = type(metadata) is dict and str(metadata.get("userID", "")).startswith("nedchat_")
-                if refusal.code == "budget_limit" and chat:
-                    said = {"role": "assistant", "content": LIMIT_REACHED}
+                sentence = CHAT_REFUSALS.get(refusal.code)
+                if sentence and chat:
+                    said = {"role": "assistant", "content": sentence}
                     self.answer(
                         {
                             "id": "chatcmpl-limit",

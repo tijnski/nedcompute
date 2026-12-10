@@ -91,3 +91,4 @@ Owner's instruction: the "Cryptografisch bewijs" section showed three unavailabl
 - New `tooling/scripts/record_security_evidence.py` and `tooling/tests/test_security_evidence_record.py`: records the existing demonstrations of the hybrid profile (Agent 6's `post_quantum` package, unchanged) and test results in the layout the dashboard's `security_view.py` (unchanged) accepts.
 - `netcompute/__main__.py` and `huggingface-chat/ops/serve-network.py`: option `--security-evidence-dir`.
 - Remaining limits are in `docs/integration/RELEASE_CANDIDATE.md` (fifth follow-up).
+- **Integrator note, `tooling/inferentienet/runtime_admission.py` (starter runtime):** new method `ReceiverRuntime.widen`, additive; nothing calls it except the auction with a demonstration engine.

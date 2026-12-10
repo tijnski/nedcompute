@@ -405,3 +405,37 @@ def test_the_api_names_the_engine_and_says_once_where_a_real_answer_came_from(tm
             status, second, _ = request_json(api + "/v1/chat/completions", again, auth, timeout=60)
             later = second["choices"][0]["message"]["content"]
             assert status == 200 and "Antwoord · Qwen-test" in later and REAL_ANSWER not in later
+            # Each site of this market runs as many executions at once as it offers: an engine
+            # takes seconds, and dispatched work must not wait behind its own site.
+            receivers = [rt for gateway in auction.service.gateways.values() for rt in gateway.local.values()]
+            assert receivers and all(rt.concurrency == 4 and len(rt.workers) == 4 for rt in receivers)
+            receivers[0].widen(2)  # never narrowed
+            assert receivers[0].concurrency == 4 and len(receivers[0].workers) == 4
+
+            # When the auction does not serve a request, a chat reads what happened and what was
+            # charged; any other client gets the refusal as a status and a code.
+            from inferentienet.netcompute import api as front
+            from inferentienet.netcompute.auction import Refused
+
+            outcomes = {
+                "expired": (front.NOT_ALLOCATED, 409, "opdracht_verlopen_zonder_toewijzing"),
+                "disputed": (front.NOT_FINISHED, 409, "veiling_geweigerd_disputed"),
+                "still_waiting": (front.STILL_WAITING, 504, "veiling_wacht_nog_op_capaciteit"),
+                "budget_limit": (front.LIMIT_REACHED, 429, "creditlimiet_van_de_medewerker_bereikt"),
+            }
+            served = auction.complete
+            try:
+                for reason, (sentence, refusal, code) in outcomes.items():
+
+                    def refuse(*_, reason=reason, **__):
+                        raise Refused(reason)
+
+                    auction.complete = refuse
+                    chat = {**body, "metadata": {"userID": "nedchat_synthetisch"}}
+                    status, said, headers = request_json(api + "/v1/chat/completions", chat, auth, timeout=30)
+                    assert status == 200 and said["choices"][0]["message"]["content"] == sentence
+                    assert said["simulated"] is True and headers["x-nedcompute-auction-refusal"] == reason
+                    status, error, _ = request_json(api + "/v1/chat/completions", body, auth, timeout=30)
+                    assert status == refusal and error["error"]["code"] == code
+            finally:
+                auction.complete = served

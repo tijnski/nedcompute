@@ -89,8 +89,15 @@ class Auction:
         if engine is not None:
             # A meter signs its receipts for this ledger and no other.
             engine.ledger = service.seq.chain
+            from ..block_market.__main__ import OFFER_CONCURRENCY, SITES
+
             for gateway in service.gateways.values():
                 gateway.mock = engine
+                # An engine takes seconds per answer. Each site runs as many executions at once
+                # as it offers to the market, so that dispatched work does not wait behind it.
+                for site, receiver in gateway.local.items():
+                    if site in SITES:
+                        receiver.widen(OFFER_CONCURRENCY)
 
     # --- the API side -------------------------------------------------------------------
     def models(self):

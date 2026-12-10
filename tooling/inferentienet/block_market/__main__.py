@@ -27,6 +27,8 @@ from .service import MarketService, Profile
 
 ROOT = Path(__file__).resolve().parents[3]
 SITES = {"min-rc1": 40, "uvo-rc1": 25, "prov-dc1": 45, "gem-shared": 30}
+# How many jobs a site of this demo offers to run at once.
+OFFER_CONCURRENCY = 4
 
 
 def configure(root, world, runtime, period_ms=None, budgets=None, meters=None):
@@ -111,7 +113,9 @@ def configure(root, world, runtime, period_ms=None, budgets=None, meters=None):
     return enrollment
 
 
-def offer_payload(world, site_id, now, version=1, *, status="available", capacity=4_000, concurrency=4):
+def offer_payload(
+    world, site_id, now, version=1, *, status="available", capacity=4_000, concurrency=OFFER_CONCURRENCY
+):
     site = world.network.sites[site_id]
     fair = world.policy.fair_share
     local = Fraction(str(fair.local_reserve_share)) * capacity
