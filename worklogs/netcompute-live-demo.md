@@ -127,3 +127,17 @@ Owner's instructions: two quick widgets on the home page for Verkenner and Veili
 - Demo host: backend release `3fbca2613f38`, chat UI `hf-4c3e8dbcc6af-20261210g`; agent arguments gained `--hide-section auction-notice`; backups in `config/backups/pre-3fbca2613f38-20261210-123530`. Rollback: the previous backend is `a0e160b6d7bf` (restore the agent plist from that backup first, the older release does not know the new section name), the previous chat UI `hf-4c3e8dbcc6af-20261210b`.
 - **Integrator note, block market (#14):** `Sequencer.recent` is new and read-only for the market itself.
 - Remaining mock or unknown: unchanged; the full gate has not run on this head.
+
+## 10 December 2026, early afternoon: every data class through the auction, no mock models in the chat, block status on the home page
+
+Owner's instructions: no mock data in the chat, only real answers; do the allocation for this demo for all classifications and put that on the ledger; the block status on the home page, counting up; the auction ledger's block list there too, smaller; add the SVG logos to the site. Commits `2951875`, `cf674f8`, `5209edb`.
+
+- `tooling/inferentienet/block_market/service.py` (`Profile.classes`), `netcompute/auction.py`, `netcompute/api.py`: the auction's chat profile may declare each class of the policy per request. The class is in the bid on the ledger, the allocation holds the sites to it, the receipt and the auction page's job list name it.
+- `netcompute/api.py`, `__main__.py` (`--api-auction-models-only`), `ops/serve-network.py` (`--auction-models-only`): the API's model list without the mock-runtime models. Default unchanged.
+- `submissions/fairshare/huggingface-chat/adapter.ts`, `patch_upstream.py`: the chat sends every class through the auction; no routing to the mock model.
+- `submissions/fairshare/dashboard/index.html`, `app.js`, `style.css`: Blokstatus and the newest eight blocks with a transaction on the home page; the white logo in the footer.
+- Observed on the demo host (backend `5209edb49fa9`, chat UI `hf-4c3e8dbcc6af-20261210h`): one synthetic request per class settled on measured tokens on the rented GPU in Germany, all four at site `min-rc1`, with the four classes in the bids on the ledger; in a browser on the public site a question with the class Bijzonder came back with "Bijzonder" in its receipt; the home page's block height moved from 152 to 156 in 2.5 s.
+- A mistake on the way: with the new option the host wrapper waited for the mock model in the list and stopped the service in a loop. The chat was unreachable for about five minutes around 13:06–13:12 CET; repaired in `cf674f8`.
+- **Integrator note, block market (#14):** `Profile.classes` is new and empty by default; a profile without it behaves as before.
+- Remaining mock or unknown: the class is a declaration about synthetic text. Every engine of this demo is a rented GPU, whatever the class, and the receipt keeps saying not to enter personal data. When no engine is reachable the auction still answers with the simulated sentence and says so. The full gate has not run on this head.
+
