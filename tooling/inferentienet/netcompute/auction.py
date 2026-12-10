@@ -236,11 +236,12 @@ class Auction:
     def chat_footer(self, view, completion=None):
         """Short receipt for the text-only browser demo, with a genuine settlement reference.
 
-        One line: the priority that was served, which engine wrote the answer and where it
-        is (or that the answer is simulated), the tokens when a meter measured and signed
-        them, the charge and what it was based on, and the certified settlement.
+        One line: the declared class (this profile takes public text only), the priority that
+        was served, which engine wrote the answer and where it is (or that the answer is
+        simulated), the tokens when a meter measured and signed them, the charge and what it
+        was based on, and the certified settlement.
         """
-        parts = ["**NEDcompute · Afgerond**"]
+        parts = ["**NEDcompute · Afgerond**", "Openbaar"]
         service = self.services.get(view.get("tier"))
         if service:
             parts.append(f"{service.label} ({comma(service.multiplier / 100)}×)")

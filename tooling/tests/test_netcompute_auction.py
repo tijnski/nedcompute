@@ -155,14 +155,12 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
         assert int(headers["x-nedcompute-auction-block"]) >= 1
 
         # A chat client asks for a stream and gets the same answer as server-sent events.
-        stream = json.dumps(
-            {
-                **body,
-                "model": PREFIX + "batch",
-                "stream": True,
-                "metadata": {"userID": "nedchat_test", "nedcompute.auction_speed": "normaal"},
-            }
-        ).encode()
+        chat = {
+            "userID": "nedchat_test",
+            "nedcompute.auction_speed": "normaal",
+            "nedcompute.classification": "openbaar",
+        }
+        stream = json.dumps({**body, "model": PREFIX + "batch", "stream": True, "metadata": chat}).encode()
         request = urllib.request.Request(
             api + "/v1/chat/completions", stream, {**auth, "Content-Type": "application/json"}
         )
@@ -176,7 +174,7 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
         match = re.search(r"/veiling/tx/([0-9a-f]{64})", said)
         assert match and auction.transaction(match.group(1))
         assert "**NEDcompute · Afgerond**" in said and "Gesimuleerd" in said
-        assert "Normaal (1×)" in said
+        assert "Normaal (1×)" in said and "Openbaar" in said
         assert auction.snapshot()["jobs"][0]["priority"] == "interactief"
         assert "binnen de limiet" not in said and chunks[-1]["choices"][0]["finish_reason"]
 
@@ -199,9 +197,53 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
             )
             assert status == 400 and error["error"]["code"] == "invalid_auction_speed"
 
+        for classification in [
+            "intern",
+            "vertrouwelijk",
+            "bijzonder",
+            "internal",
+            "confidential",
+            "restricted",
+        ]:
+            status, error, _ = request_json(
+                api + "/v1/chat/completions",
+                {
+                    **body,
+                    "metadata": {"nedcompute.classification": classification},
+                },
+                auth,
+            )
+            assert status == 403 and error["error"]["code"] == "auction_classification_forbidden"
+        for classification in ["unknown", None, {}]:
+            status, error, _ = request_json(
+                api + "/v1/chat/completions",
+                {
+                    **body,
+                    "metadata": {"nedcompute.classification": classification},
+                },
+                auth,
+            )
+            assert status == 400 and error["error"]["code"] == "invalid_classification"
+        assert auction.snapshot()["totals"]["settled"] == 2
+
         # The audited model is still the gateway's: registered for proof, not a bid.
-        audited = {"model": "nedcompute-auto", "messages": DEMO_MESSAGES, "max_tokens": 64}
+        audited = {
+            "model": "nedcompute-auto",
+            "messages": DEMO_MESSAGES,
+            "max_tokens": 64,
+            "metadata": {"nedcompute.classification": "intern"},
+        }
         status, completion, headers = request_json(api + "/v1/chat/completions", audited, auth, timeout=60)
         assert status == 200 and "Veiling" not in completion["choices"][0]["message"]["content"]
         assert headers["x-nedcompute-receipt"].startswith("rec_")
+        for classification in ["openbaar", "vertrouwelijk", "bijzonder"]:
+            status, error, _ = request_json(
+                api + "/v1/chat/completions",
+                {
+                    **audited,
+                    "metadata": {"nedcompute.classification": classification},
+                },
+                auth,
+            )
+            assert status == 403 and error["error"]["code"] == "workload_policy_denied"
         assert auction.snapshot()["totals"]["settled"] == 2

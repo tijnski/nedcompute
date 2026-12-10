@@ -35,6 +35,7 @@ def patched_files(source):
                 conversation: conversationId?.toString(),
                 budget: Reflect.get(locals ?? {}, "nedcomputeBudget"),
                 speed: Reflect.get(locals ?? {}, "nedcomputeSpeed"),
+                classification: Reflect.get(locals ?? {}, "nedcomputeClassification"),
             });""" + new[end:]
     new = replace(new, "body: { ...body, ...extraBody },", "body,", count=3)
     result[path] = (old, new)
@@ -124,6 +125,17 @@ def patched_files(source):
     ]);
     let panel: HTMLDetailsElement | undefined = $state();
     let trigger: HTMLElement | undefined = $state();
+    const classifications = [
+        { id: "openbaar", label: "Openbaar", rule: "Eigen, federatie, onderzoek of aanbieder onder voorwaarden." },
+        { id: "intern", label: "Intern", rule: "Eigen, federatie, onderzoek of aanbieder onder strengere voorwaarden." },
+        { id: "vertrouwelijk", label: "Vertrouwelijk", rule: "Alleen eigen organisatie of overheidsfederatie." },
+        { id: "bijzonder", label: "Bijzonder", rule: "Alleen eigen organisatie." },
+    ];
+    let classificationPreference = $state<string | null>(null);
+    let classification = $derived(classificationPreference ?? (defaults.has(model) ? "openbaar" : "intern"));
+    let classRule = $derived(classifications.find(item => item.id === classification)?.rule ?? "");
+    let sealed = $derived(classification === "vertrouwelijk" || classification === "bijzonder");
+    let wrongModel = $derived(!sealed && classification !== (defaults.has(model) ? "openbaar" : "intern"));
     let computeIndex = $state(1);
     let speedPreference = $state<number | null>(null);
     let speedAvailable = $derived(defaults.has(model));
@@ -133,6 +145,8 @@ def patched_files(source):
         return entries.length === 1 ? entries[0].slice(name.length + 1) : "";
     }
     function syncPreferences() {
+        const chosen = cookie("nedcompute_classification");
+        classificationPreference = classifications.some(item => item.id === chosen) ? chosen : null;
         const budget = cookie("nedcompute_budget");
         computeIndex = budget === "64" ? 0 : budget === "256" ? 2 : 1;
         const speed = speeds.indexOf(cookie("nedcompute_speed"));
@@ -173,6 +187,12 @@ def patched_files(source):
         document.cookie = name + "=" + value + "; Path=/chat; SameSite=Lax" +
             (location.protocol === "https:" ? "; Secure" : "");
     }
+    function changeClassification(event: Event) {
+        const value = (event.currentTarget as HTMLSelectElement).value;
+        if (!classifications.some(item => item.id === value)) return;
+        classificationPreference = value;
+        setPreference("nedcompute_classification", value);
+    }
     function changeCompute(event: Event) {
         const value = (event.currentTarget as HTMLInputElement).valueAsNumber;
         if (!Number.isInteger(value) || value < 0 || value > 2) return;
@@ -187,6 +207,7 @@ def patched_files(source):
     }
 </script>
 
+<div class="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
 <details bind:this={panel} class="group relative min-w-0 max-w-full">
     <summary bind:this={trigger}
         class="flex h-8 w-fit max-w-full cursor-pointer list-none items-center gap-1 rounded-full border border-gray-300 bg-white px-2 text-xs font-medium text-gray-700 select-none hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600 [&::-webkit-details-marker]:hidden"
@@ -219,6 +240,21 @@ def patched_files(source):
     </label>
     </div>
 </details>
+    <label class="inline-flex h-8 max-w-full items-center gap-1 rounded-full border border-gray-300 bg-white px-2 text-xs dark:border-gray-600 dark:bg-gray-700" title={classRule}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="size-3.5 shrink-0" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <select aria-label="Dataclassificatie" value={classification} onchange={changeClassification}
+            class="max-w-[8rem] cursor-pointer bg-transparent text-xs font-medium focus-visible:outline-blue-600">
+            {#each classifications as item}
+                <option value={item.id}>{item.label}</option>
+            {/each}
+        </select>
+    </label>
+    {#if sealed}
+        <p role="status" class="w-full text-xs text-gray-600 dark:text-gray-300">{classRule} Vrije tekst geblokkeerd; <a class="underline" href="/demo">test met synthetische opdracht</a>.</p>
+    {:else if wrongModel}
+        <p role="status" class="w-full text-xs text-gray-600 dark:text-gray-300">{classification === "intern" ? "Kies nedcompute-auto in een nieuwe chat." : "Kies een veilingmodel in een nieuwe chat."}</p>
+    {/if}
+</div>
 """)
 
     path = "src/lib/components/NavMenu.svelte"
@@ -243,15 +279,41 @@ def patched_files(source):
     new = replace(old, anchor, anchor + '\n\t// The public demo never enters an external tool execution path.\n\treturn "not_applicable";')
     result[path] = (old, new)
 
+    path = "src/lib/types/Conversation.ts"
+    old = original(path)
+    new = replace(old, "\tmodel: string;", "\tmodel: string;\n\tnedcomputeClassification?: \"openbaar\" | \"intern\";")
+    result[path] = (old, new)
+
     path = "src/lib/server/generation/conversationRequest.ts"
     old = original(path)
     new = replace(old, "const form = await request.formData();", """const form = await request.formData();
     if (form.getAll("files").length > 0) {
         error(400, "File uploads are disabled for the text-only NEDcompute demo.");
     }""")
-    new = 'import { nedcomputeBudgetFromCookie, nedcomputeSpeedFromCookie } from "$lib/server/nedcompute";\n' + new
-    new = replace(new, "const form = await request.formData();",
-                  'Object.assign(locals, { nedcomputeBudget: nedcomputeBudgetFromCookie(request.headers.get("cookie")), nedcomputeSpeed: nedcomputeSpeedFromCookie(request.headers.get("cookie")) });\n    const form = await request.formData();')
+    new = 'import { nedcomputeBudgetFromCookie, nedcomputeSpeedFromCookie, nedcomputeClassificationFromCookie, nedcomputeClassificationForModel } from "$lib/server/nedcompute";\n' + new
+    new = replace(new, "const form = await request.formData();", """const cookieHeader = request.headers.get("cookie");
+    const classification = (() => {
+        try {
+            return nedcomputeClassificationForModel(model.id, nedcomputeClassificationFromCookie(cookieHeader));
+        } catch (reason) {
+            error(403, reason instanceof Error ? reason.message : "Dataclassificatie geweigerd.");
+        }
+    })();
+    // Pin the class before reading or storing a new prompt. Do not replay an internal
+    // conversation through the public auction after a cookie or model change.
+    if (classification !== "openbaar" && classification !== "intern") {
+        error(403, "Dataclassificatie geweigerd.");
+    }
+    const classClaim = await collections.conversations.updateOne(
+        { _id: convId, ...authCondition(locals), model: conv.model,
+          $and: [{ $or: [{ nedcomputeClassification: { $exists: false } }, { nedcomputeClassification: classification }] }] },
+        { $set: { nedcomputeClassification: classification } }
+    );
+    if (!classClaim.matchedCount) {
+        error(403, "Dataclassificatie is vastgezet voor deze chat. Start een nieuwe chat.");
+    }
+    Object.assign(locals, { nedcomputeBudget: nedcomputeBudgetFromCookie(cookieHeader), nedcomputeSpeed: nedcomputeSpeedFromCookie(cookieHeader), nedcomputeClassification: classification });
+    const form = await request.formData();""")
     result[path] = (old, new)
 
     path = "src/lib/server/nedcompute.ts"
