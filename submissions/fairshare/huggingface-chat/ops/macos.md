@@ -113,6 +113,10 @@ The engines write the answer text of the auction's requests. With a meter in the
 
 At every start the four gateways check the model and the price at `https://api.eu.greenpt.ai/v1` and claim a new allocation; with `--greenpt-check` the service then sends the one fixed synthetic question once and writes counts and timing to `backend/state/network.log` ("GreenPT EU check: ..."). If anything fails, the log says "EU cloud provider not configured (...)" and the site runs without the provider. To run without GreenPT, take the four options out of the agent's arguments and restart it. Changing the cap means editing the provider file; the sum of the four budgets may not exceed `account_budget_eur`.
 
+### Replacing the Chat UI build
+
+A change to `patch_upstream.py`, `adapter.ts` or `upstream.json` needs a new build. On this host: make a new directory under `releases/`, copy `README.md`, `adapter.ts`, `patch_upstream.py`, `runtime.py` and `upstream.json` of the backend release into it, and run `nice -n 19 python3 runtime.py build --source <directory>/upstream` there with `/opt/homebrew/bin` first in `PATH` (about five minutes; it fetches the pinned source and its dependencies). Check it with `runtime.py check`, and on a side port with a private copy of `config/demo.env` in which `PORT` and `ORIGIN` are changed. Then point `current` at the new directory and `launchctl kickstart -k gui/501/com.nedcompute.chat.ui`. The previous directory stays for a rollback the same way. The builds of 10 December are `hf-4c3e8dbcc6af-20261210` (speed and compute controls) and `hf-4c3e8dbcc6af-20261210b` (with the data-class selector, live).
+
 ### What this host leaves out
 
 The owner asked on 10 December 2026 for a site that a new visitor can take in: short, and showing what the running backend reports. The network agent's arguments say what is left out; take an argument away and restart the agent to bring that part back.

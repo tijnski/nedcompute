@@ -197,6 +197,16 @@ Two further instructions from the owner on 10 December.
   - If the provider cannot be set up (no budget, no assurance, unreachable, a price above the configured ceiling, an unreadable key), the gateways start as before without it and the log says why.
   - Unchanged: the adapter still permits only its one fixed synthetic question; no page of the public site can send anything to GreenPT; the demo's job paths, the chat and the audited API do not use it.
 
+## Seventh follow-up: the remaining pull requests
+
+The owner asked, on 10 December, to integrate the pull requests that were still open.
+
+- **#19** was already contained since #17.
+- **#21, German dual-GPU worker profile** merged without conflict. Its two workers are the German demonstration engines of the demo host; the regular scheduler's exclusion of those hosts, pending verified zero data retention, comes with it unchanged.
+- **#22, chat speed and compute controls, compact receipt, data-class selector** was written without being built or run, and received one more commit while it was being merged. Repairs made in the merge commits: two rounds of conflicts in `netcompute/api.py`, `netcompute/auction.py` and the test; a syntax error in its test; an over-long line; an inline style on the new transaction page that the portal's content policy refuses. Its compact chat receipt named every engine as outside the EU and dropped the measured count; it now names the declared class, the engine and its own location, the measured tokens when a meter signed them, and what the charge was based on.
+- **What #22 changes for a visitor.** The chat composer has a "Compute" chip with two sliders (speed: one of the four auction priorities; compute: 64, 128 or 256 output tokens) and a selector of the four data classes of the policy. The auction's free-text profile takes public text only: "Intern" is pointed to the audited mock model, "Vertrouwelijk" and "Bijzonder" are refused with a pointer to the fixed synthetic job, by the chat's server and again by the API. A chat answer ends with one line and a link to `/veiling/tx/<digest>`, a page with the digest, the block and the kind of the certified settlement and nothing of the job. Without a stored preference the chat asks for the Normaal priority, where it used to let the auction choose the cheapest.
+- **Observed on the demo host** (backend `b2a28be0f644`, chat build `hf-4c3e8dbcc6af-20261210b`): the pinned Chat UI built with the patch on the host; on a side port and then publicly, at phone and desktop size, the chip, both sliders and the selector work; a question at Spoed was answered in 3.7 seconds and one at Batch with 256 tokens in 7.4, each with the matching receipt and measured settlement; "Intern" and "Vertrouwelijk" on a public model were refused with status 403 and the explanation, without an inference; the transaction link opens its page.
+
 ## Review of the follow-up commits
 
 A further review read the follow-up commits for bugs and ran the affected tests. Its findings, with what was done:
