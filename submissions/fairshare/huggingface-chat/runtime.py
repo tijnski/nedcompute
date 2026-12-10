@@ -20,7 +20,7 @@ UPSTREAM = json.loads((HERE / "upstream.json").read_text())
 DEFAULT_SOURCE = HERE / ".runtime" / "chat-ui"
 # Shown under the message box. Answers of the auction models may come from a rented GPU
 # outside the EU; the visitor has to know before typing.
-CAVEAT = "OneGov hackathon-demo · synthetische demo · voer geen persoonsgegevens in · antwoorden gesimuleerd of van een gehuurde GPU buiten de EU"
+CAVEAT = "OneGov hackathon-demo · synthetische demo · voer geen persoonsgegevens in · antwoorden gesimuleerd of van een gehuurde GPU in of buiten de EU"
 
 def patch_digest():
     digest = hashlib.sha256()

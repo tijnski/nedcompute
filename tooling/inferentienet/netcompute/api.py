@@ -64,7 +64,7 @@ ROLES = {"system": "system", "developer": "system", "user": "user", "assistant":
 # What a visitor of the chat reads when the shared employee's limit is used up. An API client
 # gets the refusal as a status; a conversation is better served by a sentence.
 REAL_ANSWER = (
-    "Let op · dit antwoord kwam van een open model op een gehuurde GPU buiten de EU. Dit is een demo: "
+    "Let op · dit antwoord kwam van een open model op een {location}. Dit is een demo: "
     "voer geen persoonsgegevens of vertrouwelijke informatie in."
 )
 # What a chat visitor reads when the market did not serve a request. A chat shows an HTTP
@@ -211,7 +211,7 @@ def front(gateway, auction):
             text = choice["message"]["content"] + "\n\n" + auction.footer(job, completion)
             if auction.source(completion) and sum(item["role"] == "user" for item in messages) == 1:
                 # A chat hides its caveat on a small screen; the first real answer says it once.
-                text += "\n" + REAL_ANSWER
+                text += "\n" + REAL_ANSWER.format(location=auction.source(completion)["location"])
             response = {
                 **completion,
                 "id": completion.get("id") or "chatcmpl-" + job["id"],

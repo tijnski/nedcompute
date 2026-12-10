@@ -185,10 +185,10 @@ function render(state) {
     })));
 
   rows($("auction-engines"), state.engines, "Geen demo-engine in deze sessie: alle antwoorden zijn gesimuleerd.", engines => table("Demo-engines achter de antwoorden",
-    ["Model", "GPU", "Staat in voor", "Status", "Antwoorden", "Mislukt", "Laatste antwoord", "Meter"], engines.map(engine => {
+    ["Model", "GPU", "Waar", "Staat in voor", "Status", "Antwoorden", "Mislukt", "Laatste antwoord", "Meter"], engines.map(engine => {
       const known = pick(ENGINE_STATUS, engine.status);
       const last = typeof engine.last_ms === "number" ? `${String(Math.round(engine.last_ms / 10) / 100).replace(".", ",")} s` : UNKNOWN;
-      return [words(engine.label), words(engine.gpu), words(engine.sites), known ? tag(...known) : words(engine.status),
+      return [words(engine.label), words(engine.gpu), words(engine.location), text(engine.sites) ?? "reserve", known ? tag(...known) : words(engine.status),
         number(engine.served), number(engine.failed), last, text(engine.meter) ? el("code", engine.meter) : "geen"];
     })));
 

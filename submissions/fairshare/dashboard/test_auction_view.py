@@ -34,7 +34,7 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'se
 LEAD = ("Elke 500 ms sluit een blok. Elk blok is een veiling: het hoogste bod binnen de regels krijgt de rekenkracht, "
         "de rest wacht op het volgende blok.")
 NOTE = ("Synthetische demo: fictieve credits en lokale validators. De antwoorden zijn gesimuleerd, of komen van een "
-        "demo-engine op gehuurde GPU's buiten de EU. Voer geen persoonsgegevens of vertrouwelijke informatie in.")
+        "demo-engine op gehuurde GPU's in of buiten de EU. Voer geen persoonsgegevens of vertrouwelijke informatie in.")
 UNREACHABLE = "De veiling is nu niet bereikbaar."
 # Planted by the fake outside the contract. Matched case-insensitively, in every body and in the DOM.
 MARKERS = [b"geheim", b"worker-x", b"synthetic-exception"]
@@ -76,9 +76,9 @@ SNAPSHOT = {
                      {"kind": "allocate", "height": 1231, "id": "0b7c"},
                      {"kind": "govern", "height": 1229, "id": "77aa51e09c3b44d1"}],
     "engines": [{"label": "Qwen3-8B", "gpu": "RTX 5070 Ti", "sites": "min-rc1, prov-dc1", "status": "online",
-                 "served": 12, "failed": 1, "last_ms": 2460, "meter": "meter-gpu0"},
+                 "served": 12, "failed": 1, "last_ms": 2460, "meter": "meter-gpu0", "location": "gehuurde GPU in Duitsland"},
                 {"label": "Qwen2.5-Coder-7B", "gpu": "RTX 5070 Ti", "sites": "uvo-rc1, gem-shared", "status": "paused",
-                 "served": 0, "failed": 2, "last_ms": None, "meter": None}],
+                 "served": 0, "failed": 2, "last_ms": None, "meter": None, "location": None}],
 }  # fmt: skip
 SERVED_JOBS = list(reversed(SNAPSHOT["jobs"]))
 
@@ -410,9 +410,10 @@ def browser_checks():
                 ["ministerie", "min-rc1", "4000", "120", "Beschikbaar", "40", "geconfigureerde mock"],
                 ["provincie", "prov-dc1", "2500", "80", "draining", "55", "measured"]]  # fmt: skip
             assert cells(page, "engines") == [
-                ["Qwen3-8B", "RTX 5070 Ti", "min-rc1, prov-dc1", "Bereikbaar", "12", "1", "2,46 s", "meter-gpu0"],
-                ["Qwen2.5-Coder-7B", "RTX 5070 Ti", "uvo-rc1, gem-shared", "Gepauzeerd na een fout", "0", "2", "onbekend",
-                 "geen"]]  # fmt: skip
+                ["Qwen3-8B", "RTX 5070 Ti", "gehuurde GPU in Duitsland", "min-rc1, prov-dc1", "Bereikbaar", "12", "1", "2,46 s",
+                 "meter-gpu0"],
+                ["Qwen2.5-Coder-7B", "RTX 5070 Ti", "onbekend", "uvo-rc1, gem-shared", "Gepauzeerd na een fout", "0", "2",
+                 "onbekend", "geen"]]  # fmt: skip
             assert cells(page, "jobs") == [
                 ["Spoed", "Spoed", "Verrekend SETTLED", "1230", "31", "97", "min-rc1", "Gemeten en ondertekend"],
                 ["Automatisch", "Laag", "Gereserveerd RESERVED", "1228", "onbekend", "onbekend", "prov-dc1", "Schatting"],

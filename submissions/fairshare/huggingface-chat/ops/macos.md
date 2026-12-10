@@ -83,6 +83,16 @@ page needs `/veiling`, `/auction.js` and `/api/auction/v1/state` in that allowli
 | Private engine file | `config/engines.json`, mode 600: addresses, model names, bearer keys, which site each engine stands in for, and per engine the public record of its meter (`meter`: issuer and two public keys) |
 | Network agent arguments | `--auction --demo-engines <engine file> --auction-budget 20000` |
 
+Since 10 December 2026 the engine file lists four engines, in this order: two RTX 3080 Ti on a rented instance in Germany (`de0` Qwen3-8B for `min-rc1` and `prov-dc1`, `de1` Qwen2.5-Coder-7B for `uvo-rc1` and `gem-shared`), then the two RTX 5070 Ti in South Korea (`gpu0`, `gpu1`) without a site of their own, as a reserve. A request goes to the engine of its site first; an engine with four requests in flight, a paused one or an unreachable one yields to the next in the file. Each engine has its own `location` in the file, and every answer and the auction page say where the engine that wrote it is.
+
+| German instance | Location or listener |
+|---|---|
+| Tunnel launch agent | `gui/501/com.nedcompute.gpu-tunnel-de`: SSH to the instance with the mini's own key, host key in `~/.ssh/netcompute-vast-65070268/known_hosts`, log in `logs/gpu-tunnel-de.log` |
+| Through the tunnel | Loopback `18210` and `18211` (engines), `18212` (telemetry), `18213` and `18214` (meters `meter-de0`, `meter-de1`) |
+| Meters on the instance | `/workspace/nedcompute-meter-20261210`, same layout and `run.sh` as on the Korean instance; keys in `de0/` and `de1/` |
+
+The workers on that instance are those of the [German worker profile](../../../../docs/integration/DE_DUAL_GPU_VLLM.md) (another workstream); the regular scheduler still excludes them, and they serve only the auction's synthetic demonstration requests here.
+
 The engines write the answer text of the auction's requests. With a meter in the engine file, the address of an engine is its meter's: the meter measures the tokens and signs a receipt on the GPU host, and the auction's ledger settles the job on that count. Without one, the charge is the mock runtime's estimate. Check them with `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18200/health` (and `18201`); `/veiling` shows what the service itself found, probed every thirty seconds.
 
 - **Engines unreachable.** Nothing to do for the site: answers are simulated and labelled so, and real ones return by themselves when a probe succeeds.

@@ -296,7 +296,7 @@ class Auction:
                 for row in summary["transactions"]
             ],
             "engines": [
-                {**row, "sites": ", ".join(row["sites"])}
+                {**row, "sites": ", ".join(row["sites"]), "location": row["location"] or self.engine.location}
                 for row in (self.engine.status() if self.engine else [])
             ],
         }

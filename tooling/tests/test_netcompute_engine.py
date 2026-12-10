@@ -104,6 +104,7 @@ def test_a_reachable_engine_writes_the_answer_and_the_accounting_stays_the_mock_
         "failed": 0,
         "last_ms": measured["elapsed_ms"],
         "meter": None,  # no meter in front of this engine: the accounting stays the estimate
+        "location": None,  # no location of its own: the file's common one
     }
 
 
@@ -214,6 +215,33 @@ def test_a_busy_engine_yields_to_one_with_fewer_requests_in_flight():
         rows[1].active = 4  # both busy: the site's own again
         assert ask(backend, "min-rc1").content == "van nul"
         assert (rows[0].active, rows[1].active) == (4, 4)  # every request left the count as it found it
+
+
+def test_every_engine_says_where_it_is_and_its_answers_carry_that(tmp_path):
+    """Engines in and outside the EU in one file: an answer names the place of the engine that wrote it."""
+    with fake_engine("uit Duitsland") as (german, _), fake_engine("van elders") as (other, _):
+        rows = [
+            {"id": "de0", "base_url": german, "model": "a", "bearer": "sleutel", "sites": ["min-rc1"],
+             "location": "gehuurde GPU in Duitsland"},
+            {"id": "gpu0", "base_url": other, "model": "b", "bearer": "sleutel", "sites": []},
+        ]  # fmt: skip
+        path = tmp_path / "engines.json"
+        path.write_text(json.dumps({"engines": rows, "location": "gehuurde GPU buiten de EU"}))
+        path.chmod(0o600)
+        engines, common = load(path)
+        assert [row.location for row in engines] == ["gehuurde GPU in Duitsland", "gehuurde GPU buiten de EU"]
+        backend = DemoEngine(engines, common)
+        first = ask(backend, "min-rc1")
+        assert first.content == "uit Duitsland"
+        assert first.measurements["demo_engine"]["location"] == "gehuurde GPU in Duitsland"
+        engines[0].active = 4  # busy: the reserve without a site of its own answers
+        second = ask(backend, "min-rc1")
+        assert second.measurements["demo_engine"]["location"] == "gehuurde GPU buiten de EU"
+        assert [row["location"] for row in backend.status()] == [engines[0].location, engines[1].location]
+        for bad in ("", "   ", 7):
+            path.write_text(json.dumps({"engines": [{**rows[0], "location": bad}]}))
+            with pytest.raises(EngineError):
+                load(path)
 
 
 def test_the_engine_file_is_private_and_names_loopback_addresses_only(tmp_path):
@@ -398,13 +426,15 @@ def test_the_api_names_the_engine_and_says_once_where_a_real_answer_came_from(tm
             text = first["choices"][0]["message"]["content"]
             assert status == 200 and first["simulated"] is False
             assert text.startswith("Een echt antwoord.\n\nAntwoord · Qwen-test op een RTX 5070 Ti")
-            assert "\nVeiling · prioriteit Normaal (1×)" in text and text.endswith(REAL_ANSWER)
+            notice = REAL_ANSWER.format(location="gehuurde GPU buiten de EU")
+            assert "\nVeiling · prioriteit Normaal (1×)" in text and text.endswith(notice)
+            assert "{" not in text
             # Later in the same conversation the footer stays, the notice is not repeated.
             said = {"role": "assistant", "content": "Een echt antwoord."}
             again = {**body, "messages": [*QUESTION, said, {"role": "user", "content": "En verder?"}]}
             status, second, _ = request_json(api + "/v1/chat/completions", again, auth, timeout=60)
             later = second["choices"][0]["message"]["content"]
-            assert status == 200 and "Antwoord · Qwen-test" in later and REAL_ANSWER not in later
+            assert status == 200 and "Antwoord · Qwen-test" in later and "Let op · " not in later
             # Each site of this market runs as many executions at once as it offers: an engine
             # takes seconds, and dispatched work must not wait behind its own site.
             receivers = [rt for gateway in auction.service.gateways.values() for rt in gateway.local.values()]

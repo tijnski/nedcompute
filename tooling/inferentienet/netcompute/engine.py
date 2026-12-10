@@ -20,9 +20,10 @@ the text instead, and changes nothing else:
 * when no engine answers in time, the request gets the mock sentence. It never fails and
   never waits longer because an engine is gone.
 
-The engines are reached over loopback only, through a tunnel the operator keeps. Their
-host is outside the EU: nothing but synthetic, public demonstration text may go there, and
-the caller has to tell its users so.
+The engines are reached over loopback only, through a tunnel the operator keeps. They are
+rented hosts, some outside the EU, and none with verified assurances: nothing but synthetic,
+public demonstration text may go there, and the caller has to tell its users so. Every
+engine says where it is, and every answer carries that.
 """
 
 from __future__ import annotations
@@ -132,6 +133,8 @@ class Engine:
     last_success: float = 0.0  # monotonic time of the last answer
     # The public record of the meter in front of this engine: issuer and its two public keys.
     meter: dict | None = None
+    # Where this engine is, as its answers say it; without it, the file's common location.
+    location: str | None = None
 
     def public(self, now):
         """What a portal may show: no address, no credential."""
@@ -147,7 +150,15 @@ class Engine:
             "failed": self.failed,
             "last_ms": self.last_ms,
             "meter": self.meter["issuer"] if self.meter else None,
+            "location": self.location,
         }
+
+
+def place(value):
+    """Where an engine is, in words a visitor reads; bounded, and never empty."""
+    if type(value) is not str or not value.strip():
+        raise EngineError("engine_location_invalid")
+    return value.strip()[:64]
 
 
 def load(path):
@@ -156,7 +167,7 @@ def load(path):
 
     try:
         raw = json.loads(read_private(path))
-        location = raw.get("location", "gehuurde GPU buiten de EU")
+        location = place(raw.get("location", "gehuurde GPU buiten de EU"))
         engines = []
         for row in raw["engines"]:
             url = urlsplit(row["base_url"])
@@ -183,15 +194,16 @@ def load(path):
                     tokens_per_s=float(row.get("tokens_per_s", 15.0)),
                     extra=dict(row.get("extra", {})),
                     meter=meter,
+                    location=place(row.get("location", location)),
                 )
             )
     except (OSError, KeyError, TypeError, ValueError) as error:
         if isinstance(error, EngineError):
             raise
         raise EngineError("engine_file_unreadable") from None
-    if not engines or type(location) is not str:
+    if not engines:
         raise EngineError("engine_file_unreadable")
-    return engines, location[:64]
+    return engines, location
 
 
 class DemoEngine:
@@ -409,7 +421,7 @@ class DemoEngine:
                     "id": engine.id,
                     "model": engine.label,
                     "gpu": engine.gpu,
-                    "location": self.location,
+                    "location": engine.location or self.location,
                     "prompt_tokens": usage.get("prompt_tokens"),
                     "completion_tokens": usage.get("completion_tokens"),
                     "elapsed_ms": elapsed,

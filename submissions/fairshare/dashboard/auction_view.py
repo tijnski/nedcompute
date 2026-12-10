@@ -42,7 +42,7 @@ STATE = {
               "terminal_ms": INTEGER, "cost": INTEGER, "refund": INTEGER, "site": TEXT, "usage": TEXT}, 12],
     "transactions": [{"kind": TEXT, "height": INTEGER, "id": TEXT}, 12],
     "engines": [{"label": TEXT, "gpu": TEXT, "sites": TEXT, "status": TEXT, "served": INTEGER,
-                 "failed": INTEGER, "last_ms": INTEGER, "meter": TEXT}, 4],
+                 "failed": INTEGER, "last_ms": INTEGER, "meter": TEXT, "location": TEXT}, 4],
 }  # fmt: skip
 SECTIONS = (
     ("block", "Blokstatus", "Het laatste blok van het marktgrootboek van deze demo."),
@@ -52,7 +52,8 @@ SECTIONS = (
      "Een fictieve medewerker met een limiet per periode. Er zijn geen persoonsgegevens."),
     ("providers", "Aanbieders", "De rekenlocaties die capaciteit aanbieden in deze demo."),
     ("engines", "Rekenkracht achter de antwoorden",
-     "Een demo-engine op gehuurde GPU's buiten de EU schrijft de antwoorden, in de plaats van de rekenlocaties. "
+     "Een demo-engine op gehuurde GPU's schrijft de antwoorden, in de plaats van de rekenlocaties; de tabel zegt "
+     "waar elke GPU staat. "
      "Is zij niet bereikbaar, dan is het antwoord gesimuleerd. Staat er een meter bij, dan meet die op de GPU-host "
      "de tokens en ondertekent ze met een eigen sleutel; het grootboek rekent dan af op die gemeten tokens."),
     ("jobs", "Recente opdrachten",
@@ -143,7 +144,7 @@ def page(portalconfig=None):
       <div class="wrap section">
         <h1>Veiling</h1>
         <p class="lead">Elke 500 ms sluit een blok. Elk blok is een veiling: het hoogste bod binnen de regels krijgt de rekenkracht, de rest wacht op het volgende blok.</p>
-        <p class="evidence-label auction-note"><strong>Synthetische demo:</strong> fictieve credits en lokale validators. De antwoorden zijn gesimuleerd, of komen van een demo-engine op gehuurde GPU's buiten de EU. Voer geen persoonsgegevens of vertrouwelijke informatie in.</p>
+        <p class="evidence-label auction-note"><strong>Synthetische demo:</strong> fictieve credits en lokale validators. De antwoorden zijn gesimuleerd, of komen van een demo-engine op gehuurde GPU's in of buiten de EU. Voer geen persoonsgegevens of vertrouwelijke informatie in.</p>
         <p class="sub">Zelf bieden: kies in de <a href="/chat">chatdemo</a> een model dat begint met <code>nedcompute-veiling-</code> (Automatisch, Spoed, Normaal, Laag of Batch). Je bericht is dan een bod; het antwoord sluit af met wat de veiling besliste.</p>
         <div id="auction-status" role="status" aria-live="polite"></div>
         <noscript><p class="notice block bad">Deze pagina heeft JavaScript nodig om de veiling te tonen.</p></noscript>
