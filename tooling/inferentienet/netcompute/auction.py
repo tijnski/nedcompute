@@ -207,7 +207,7 @@ class Auction:
 
     def chat_footer(self, view, completion=None):
         """Short receipt for the text-only browser demo, with a genuine settlement reference."""
-        parts = ["**NEDcompute · Afgerond**"]
+        parts = ["**NEDcompute · Afgerond**", "Openbaar"]
         service = self.services.get(view.get("tier"))
         if service:
             parts.append(f"{service.label} ({comma(service.multiplier / 100)}×)")

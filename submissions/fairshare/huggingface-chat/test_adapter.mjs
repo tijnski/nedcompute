@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { nedcomputeBody, nedcomputeBlockedPath, nedcomputeBudgetFromCookie, nedcomputeSpeedFromCookie } from "./adapter.ts";
+import { nedcomputeBody, nedcomputeBlockedPath, nedcomputeBudgetFromCookie, nedcomputeSpeedFromCookie, nedcomputeClassificationFromCookie, nedcomputeClassificationForModel } from "./adapter.ts";
 
 const valid = () => ({
 	model: "nedcompute-auto",
@@ -16,6 +16,7 @@ test("emits only audited gateway keys with per-session attribution", () => {
 	assert.deepEqual(body.metadata, {
 		userID: "nedchat_" + "a".repeat(64),
 		"nedcompute.session": "0123456789abcdef01234567",
+		"nedcompute.classification": "intern",
 	});
 	assert.equal(body.max_tokens, 128);
 	assert.deepEqual(body.messages, [{ role: "user", content: "Hallo" }]);
@@ -74,5 +75,24 @@ test("speed and compute are independent; only known auction models receive speed
 	assert.equal(nedcomputeBody({ ...valid(), model, speed: "arbitrary" }).metadata["nedcompute.auction_speed"], "normaal");
 	for (const cookie of [null, "", "nedcompute_speed=arbitrary", "nedcompute_speed=batch; nedcompute_speed=spoed"]) {
 		assert.equal(nedcomputeSpeedFromCookie(cookie), undefined);
+	}
+});
+
+test("classification is declared explicitly and incompatible public chat classes are refused", () => {
+	const publicModel = "nedcompute-veiling-automatisch";
+	for (const classification of ["openbaar", "intern", "vertrouwelijk", "bijzonder"]) {
+		assert.equal(nedcomputeClassificationFromCookie("nedcompute_classification=" + classification), classification);
+	}
+	assert.equal(nedcomputeClassificationFromCookie(null), undefined);
+	for (const cookie of ["nedcompute_classification=wrong", "nedcompute_classification=openbaar; nedcompute_classification=intern"]) {
+		assert.throws(() => nedcomputeClassificationFromCookie(cookie));
+	}
+	assert.equal(nedcomputeBody({ ...valid(), model: publicModel }).metadata["nedcompute.classification"], "openbaar");
+	assert.equal(nedcomputeBody({ ...valid(), classification: "intern" }).metadata["nedcompute.classification"], "intern");
+	for (const classification of ["intern", "vertrouwelijk", "bijzonder", "wrong", null]) {
+		assert.throws(() => nedcomputeBody({ ...valid(), model: publicModel, classification }));
+	}
+	for (const classification of ["openbaar", "vertrouwelijk", "bijzonder"]) {
+		assert.throws(() => nedcomputeClassificationForModel(valid().model, classification));
 	}
 });

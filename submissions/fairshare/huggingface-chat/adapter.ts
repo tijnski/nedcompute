@@ -30,6 +30,32 @@ export function nedcomputeSpeedFromCookie(cookie: string | null): Speed | undefi
 	return validSpeed(value) ? value : undefined;
 }
 
+// The four simplified classes in data/policy.yaml, not official BIO2 classifications.
+const DATA_CLASSES = ["openbaar", "intern", "vertrouwelijk", "bijzonder"] as const;
+type DataClass = (typeof DATA_CLASSES)[number];
+function validClassification(value: unknown): value is DataClass {
+	return typeof value === "string" && DATA_CLASSES.some(item => item === value);
+}
+export function nedcomputeClassificationFromCookie(cookie: string | null): DataClass | undefined {
+	const entries = (cookie ?? "").split(";").map(part => part.trim()).filter(part => part.startsWith("nedcompute_classification="));
+	if (entries.length === 0) return undefined;
+	const value = entries.length === 1 ? entries[0].slice("nedcompute_classification=".length) : null;
+	if (!validClassification(value)) throw new Error("Ongeldige dataclassificatie. Kies opnieuw.");
+	return value;
+}
+export function nedcomputeClassificationForModel(model: string, requested?: unknown): DataClass {
+	const permitted = Object.hasOwn(AUCTION_SPEED, model) ? "openbaar" : "intern";
+	const value = requested === undefined ? permitted : requested;
+	if (!validClassification(value)) throw new Error("Ongeldige dataclassificatie. Kies opnieuw.");
+	if (value === "vertrouwelijk" || value === "bijzonder") {
+		throw new Error("Deze openbare chat verwerkt geen gevoelige gegevens. Gebruik de vaste synthetische opdracht op /demo.");
+	}
+	if (value !== permitted) {
+		throw new Error(value === "intern" ? "Kies nedcompute-auto in een nieuwe chat voor de interne mockroute." : "Kies een veilingmodel in een nieuwe chat voor de openbare route.");
+	}
+	return value;
+}
+
 export function nedcomputeBody(input: {
 	model: string;
 	messages: unknown[];
@@ -38,6 +64,7 @@ export function nedcomputeBody(input: {
 	conversation?: string;
 	budget?: unknown;
 	speed?: unknown;
+	classification?: unknown;
 }) {
 	if (!input.subject || !/^[A-Za-z0-9_-]{1,128}$/.test(input.subject)) {
 		throw new Error("Chat session missing. Reload the page before sending a message.");
@@ -64,6 +91,7 @@ export function nedcomputeBody(input: {
 	if (bytes > 16000) {
 		throw new Error("This demo allows 16,000 UTF-8 bytes of conversation. Start a new conversation or shorten your message.");
 	}
+	const classification = nedcomputeClassificationForModel(input.model, input.classification);
 	const speed = Object.hasOwn(AUCTION_SPEED, input.model)
 		? (validSpeed(input.speed) ? input.speed : AUCTION_SPEED[input.model])
 		: undefined;
@@ -75,6 +103,7 @@ export function nedcomputeBody(input: {
 		metadata: {
 			userID: `nedchat_${input.subject}`,
 			"nedcompute.session": input.conversation,
+			"nedcompute.classification": classification,
 			...(speed ? { "nedcompute.auction_speed": speed } : {}),
 		},
 	};

@@ -161,7 +161,21 @@ def front(gateway, auction):
                 messages.append({"role": ROLES[item["role"]], "content": item["content"]})
             if not 1 <= sum(len(item["content"].encode("utf-8")) for item in messages) <= 16_000:
                 raise APIError(400, "input_bound_exceeded", "messages")
-            metadata = value.get("metadata")
+            metadata = value.get("metadata", {})
+            if (
+                type(metadata) is not dict or len(metadata) > 16
+                or any(type(key) is not str or len(key) > 64 for key in metadata)
+            ):
+                raise APIError(400, "invalid_metadata", "metadata")
+            classification = metadata.get("nedcompute.classification", "openbaar")
+            if type(classification) is not str or classification not in {
+                "openbaar", "intern", "vertrouwelijk", "bijzonder", "public", "internal", "confidential", "restricted",
+            }:
+                raise APIError(400, "invalid_classification", "metadata")
+            # This free-text auction profile is explicitly public. A declaration
+            # never grants access to another class or routes sensitive input to its demo engine.
+            if classification not in {"openbaar", "public"}:
+                raise APIError(403, "auction_classification_forbidden", "metadata")
             chat = type(metadata) is dict and str(metadata.get("userID", "")).startswith("nedchat_")
             priority = MODELS[value["model"]]
             if type(metadata) is dict and "nedcompute.auction_speed" in metadata:
