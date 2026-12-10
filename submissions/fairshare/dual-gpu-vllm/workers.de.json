@@ -1,0 +1,54 @@
+{
+  "instance_id": 65070268,
+  "host_id": "vast-65070268",
+  "vast_host_id": 369909,
+  "machine_id": 146576,
+  "jurisdiction": "DE",
+  "jurisdiction_source": "Vast.ai instance geolocation",
+  "runtime": "vLLM",
+  "runtime_version": "0.32.0",
+  "pytorch": "2.13.0+cu130",
+  "cuda": "13.0",
+  "nvidia_driver": "620.73.04",
+  "compute_capability": "8.6",
+  "context_tokens": 8192,
+  "max_num_seqs": 4,
+  "gpu_memory_utilization": 0.87,
+  "artifact_format": "AWQ 4-bit",
+  "data_classifications": [
+    "public"
+  ],
+  "workload": "synthetic-only",
+  "workers": [
+    {
+      "id": "vast-65070268-gpu0",
+      "gpu_uuid": "GPU-156a7ead-5a17-3278-b91a-a23205311d2f",
+      "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+      "vram_mib": 12288,
+      "port": 18080,
+      "forwarded_port": 18300,
+      "model": "netcompute/qwen3-8b",
+      "checkpoint": "Qwen/Qwen3-8B-AWQ",
+      "revision": "4da05a8edb55c6046cce958586c33b61da07bb79",
+      "download_bytes": 6114538246,
+      "license": "Apache-2.0",
+      "reasoning_parser": "qwen3"
+    },
+    {
+      "id": "vast-65070268-gpu1",
+      "gpu_uuid": "GPU-bb225e94-daa8-e85a-3a33-c3f01f6407c2",
+      "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+      "vram_mib": 12288,
+      "port": 8001,
+      "forwarded_port": 18301,
+      "model": "netcompute/qwen-coder-7b",
+      "checkpoint": "Qwen/Qwen2.5-Coder-7B-Instruct-AWQ",
+      "revision": "8e8ed243bbe6f9a5aff549a0924562fc719b2b8a",
+      "download_bytes": 5582381127,
+      "license": "Apache-2.0",
+      "reasoning_parser": null
+    }
+  ],
+  "telemetry_forwarded_port": 18302,
+  "usd_per_host_hour_observed": 0.23555555555555557
+}

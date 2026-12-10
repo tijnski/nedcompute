@@ -4,6 +4,7 @@ import argparse
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
+from html import escape
 from http.server import ThreadingHTTPServer
 
 from deploy import MANIFEST, ROOT, WORKERS, credentials, local_settings
@@ -12,8 +13,7 @@ from inferentienet.compute_worker.worker import Worker
 from inferentienet.model import Site, load_world
 from inferentienet.router import Request, hard_exclusions
 
-TELEMETRY_URL = "http://127.0.0.1:18082"
-USD_PER_HOST_HOUR = 0.30
+TELEMETRY_URL = f"http://127.0.0.1:{MANIFEST.get('telemetry_forwarded_port', 18082)}"
 
 
 def build_workers():
@@ -40,8 +40,9 @@ def build_workers():
 
 
 def policy_exclusions(world, worker_id):
-    # Evaluate the real host properties without setting EU or ZDR flags. The existing
-    # catalogue has no enrollment for this host. This record never enters that catalogue.
+    # Only assert the location verified in the provisioning manifest. No ZDR claim.
+    # This candidate record never enters the ordinary government catalogue.
+    properties = frozenset({"eu_jurisdiction"}) if MANIFEST["jurisdiction"] == "DE" else frozenset()
     site = Site(
         id=worker_id,
         name=worker_id,
@@ -55,7 +56,7 @@ def policy_exclusions(world, worker_id):
         accepts_data_classes=("openbaar",),
         accepts_tiers=("interactief",),
         max_external_share=1,
-        properties=frozenset(),
+        properties=properties,
         availability=(),
     )
     return {
@@ -108,7 +109,7 @@ class PhysicalInventory:
                 "jurisdiction": MANIFEST["jurisdiction"],
                 "gpu_count": len(WORKERS),
                 "vram_mib": sum(worker["vram_mib"] for worker in WORKERS),
-                "usd_per_host_hour_observed": USD_PER_HOST_HOUR,
+                "usd_per_host_hour_observed": MANIFEST.get("usd_per_host_hour_observed", 0.30),
             },
             "workers": rows,
             "latest": None,
@@ -124,6 +125,7 @@ def portal(inventory, port):
     config = portal_configuration("fixture")
     config["capabilities"]["compute"] = {"available": True}
     base_handler = make_handler("fixture", None)
+    country = {"DE": "Duitsland", "KR": "Zuid-Korea"}.get(MANIFEST["jurisdiction"], MANIFEST["jurisdiction"])
     page = f"""<!doctype html>
 <html lang="nl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -132,7 +134,7 @@ def portal(inventory, port):
 </head><body>{header("/rekeninfrastructuur", config)}
 <main class="wrap compute-page" id="main">
   <h1>Fysieke rekeninfrastructuur</h1>
-  <p>Vast.ai · Zuid-Korea · 2 GPU’s</p>
+  <p>Vast.ai · {escape(country)} · {len(WORKERS)} GPU’s</p>
   <p id="compute-health" role="status">Actuele status ophalen…</p>
   <dl id="vast-host" class="compute-facts"></dl>
   <div id="workers" class="compute-grid"></div>

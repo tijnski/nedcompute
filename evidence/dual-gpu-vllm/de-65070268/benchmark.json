@@ -1,0 +1,485 @@
+{
+  "manifest": {
+    "instance_id": 65070268,
+    "host_id": "vast-65070268",
+    "vast_host_id": 369909,
+    "machine_id": 146576,
+    "jurisdiction": "DE",
+    "jurisdiction_source": "Vast.ai instance geolocation",
+    "runtime": "vLLM",
+    "runtime_version": "0.32.0",
+    "pytorch": "2.13.0+cu130",
+    "cuda": "13.0",
+    "nvidia_driver": "620.73.04",
+    "compute_capability": "8.6",
+    "context_tokens": 8192,
+    "max_num_seqs": 4,
+    "gpu_memory_utilization": 0.87,
+    "artifact_format": "AWQ 4-bit",
+    "data_classifications": [
+      "public"
+    ],
+    "workload": "synthetic-only",
+    "workers": [
+      {
+        "id": "vast-65070268-gpu0",
+        "gpu_uuid": "GPU-156a7ead-5a17-3278-b91a-a23205311d2f",
+        "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+        "vram_mib": 12288,
+        "port": 18080,
+        "forwarded_port": 18300,
+        "model": "netcompute/qwen3-8b",
+        "checkpoint": "Qwen/Qwen3-8B-AWQ",
+        "revision": "4da05a8edb55c6046cce958586c33b61da07bb79",
+        "download_bytes": 6114538246,
+        "license": "Apache-2.0",
+        "reasoning_parser": "qwen3"
+      },
+      {
+        "id": "vast-65070268-gpu1",
+        "gpu_uuid": "GPU-bb225e94-daa8-e85a-3a33-c3f01f6407c2",
+        "gpu_name": "NVIDIA GeForce RTX 3080 Ti",
+        "vram_mib": 12288,
+        "port": 8001,
+        "forwarded_port": 18301,
+        "model": "netcompute/qwen-coder-7b",
+        "checkpoint": "Qwen/Qwen2.5-Coder-7B-Instruct-AWQ",
+        "revision": "8e8ed243bbe6f9a5aff549a0924562fc719b2b8a",
+        "download_bytes": 5582381127,
+        "license": "Apache-2.0",
+        "reasoning_parser": null
+      }
+    ],
+    "telemetry_forwarded_port": 18302,
+    "usd_per_host_hour_observed": 0.23555555555555557
+  },
+  "max_output_tokens": 128,
+  "hourly_usd": 0.23555555555555557,
+  "readings": [
+    {
+      "profile": "A",
+      "concurrency_per_model": 1,
+      "repetitions": 1,
+      "started_ms": 1796891033539,
+      "finished_ms": 1796891040254,
+      "successful": 1,
+      "failed": 0,
+      "generated_tokens": 113,
+      "elapsed_s": 6.715533674985636,
+      "aggregate_tokens_per_second": 16.826659721908356,
+      "ttft_p50_ms": 129.42032498540357,
+      "latency_p50_ms": 6715.034503955394,
+      "latency_p95_ms": 6715.034503955394,
+      "elapsed_rate_estimate_usd": 0.00043941146268424537,
+      "estimated_usd_per_million_generated_tokens": 3.888597014904826,
+      "samples": [
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 129.42032498540357,
+          "elapsed_ms": 6715.034503955394,
+          "output_tokens_per_second": 16.82791055406178,
+          "decode_window_ms": 6531.201848003548
+        }
+      ]
+    },
+    {
+      "profile": "A",
+      "concurrency_per_model": 2,
+      "repetitions": 1,
+      "started_ms": 1796891040254,
+      "finished_ms": 1796891046682,
+      "successful": 2,
+      "failed": 0,
+      "generated_tokens": 226,
+      "elapsed_s": 6.4273746680119075,
+      "aggregate_tokens_per_second": 35.16210142918361,
+      "ttft_p50_ms": 147.78786498936825,
+      "latency_p50_ms": 6401.033293979708,
+      "latency_p95_ms": 6426.7035849625245,
+      "elapsed_rate_estimate_usd": 0.00042055661407979156,
+      "estimated_usd_per_million_generated_tokens": 1.8608699738043875,
+      "samples": [
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 115.59962801402435,
+          "elapsed_ms": 6375.363002996892,
+          "output_tokens_per_second": 17.724480934949373,
+          "decode_window_ms": 6207.201740995515
+        },
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 179.97610196471214,
+          "elapsed_ms": 6426.7035849625245,
+          "output_tokens_per_second": 17.582886546129533,
+          "decode_window_ms": 6195.373572001699
+        }
+      ]
+    },
+    {
+      "profile": "A",
+      "concurrency_per_model": 4,
+      "repetitions": 1,
+      "started_ms": 1796891046682,
+      "finished_ms": 1796891052995,
+      "successful": 4,
+      "failed": 0,
+      "generated_tokens": 452,
+      "elapsed_s": 6.313255810993724,
+      "aggregate_tokens_per_second": 71.59538810591202,
+      "ttft_p50_ms": 160.9938809997402,
+      "latency_p50_ms": 6307.921671977965,
+      "latency_p95_ms": 6311.814324988518,
+      "elapsed_rate_estimate_usd": 0.00041308957775637947,
+      "estimated_usd_per_million_generated_tokens": 0.9139149950362377,
+      "samples": [
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 109.91946200374514,
+          "elapsed_ms": 6248.145880002994,
+          "output_tokens_per_second": 18.085365189960296,
+          "decode_window_ms": 6083.100981952157
+        },
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 161.20672499528155,
+          "elapsed_ms": 6306.804552965332,
+          "output_tokens_per_second": 17.917155835575986,
+          "decode_window_ms": 6086.91827300936
+        },
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 161.12892900127918,
+          "elapsed_ms": 6309.0387909905985,
+          "output_tokens_per_second": 17.910810781725687,
+          "decode_window_ms": 6086.878358968534
+        },
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 160.85883299820125,
+          "elapsed_ms": 6311.814324988518,
+          "output_tokens_per_second": 17.902934747720984,
+          "decode_window_ms": 6086.808091960847
+        }
+      ]
+    },
+    {
+      "profile": "B",
+      "concurrency_per_model": 1,
+      "repetitions": 1,
+      "started_ms": 1796891052995,
+      "finished_ms": 1796891058355,
+      "successful": 1,
+      "failed": 0,
+      "generated_tokens": 128,
+      "elapsed_s": 5.359362461022101,
+      "aggregate_tokens_per_second": 23.88343780270997,
+      "ttft_p50_ms": 115.72858999716118,
+      "latency_p50_ms": 5359.049169986974,
+      "latency_p95_ms": 5359.049169986974,
+      "elapsed_rate_estimate_usd": 0.00035067433386934735,
+      "estimated_usd_per_million_generated_tokens": 2.7396432333542764,
+      "samples": [
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 115.72858999716118,
+          "elapsed_ms": 5359.049169986974,
+          "output_tokens_per_second": 23.8848340330326,
+          "decode_window_ms": 5243.158623983618
+        }
+      ]
+    },
+    {
+      "profile": "B",
+      "concurrency_per_model": 2,
+      "repetitions": 1,
+      "started_ms": 1796891058355,
+      "finished_ms": 1796891063959,
+      "successful": 2,
+      "failed": 0,
+      "generated_tokens": 256,
+      "elapsed_s": 5.6040365940425545,
+      "aggregate_tokens_per_second": 45.68135766139432,
+      "ttft_p50_ms": 107.9032410052605,
+      "latency_p50_ms": 5603.371378005249,
+      "latency_p95_ms": 5603.456055978313,
+      "elapsed_rate_estimate_usd": 0.00036668387590648815,
+      "estimated_usd_per_million_generated_tokens": 1.4323588902597193,
+      "samples": [
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 86.81541599798948,
+          "elapsed_ms": 5603.286700032186,
+          "output_tokens_per_second": 22.843735623819633,
+          "decode_window_ms": 5516.302146017551
+        },
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 128.99106601253152,
+          "elapsed_ms": 5603.456055978313,
+          "output_tokens_per_second": 22.843045206616214,
+          "decode_window_ms": 5474.292719969526
+        }
+      ]
+    },
+    {
+      "profile": "B",
+      "concurrency_per_model": 4,
+      "repetitions": 1,
+      "started_ms": 1796891063959,
+      "finished_ms": 1796891069497,
+      "successful": 4,
+      "failed": 0,
+      "generated_tokens": 512,
+      "elapsed_s": 5.538339210033882,
+      "aggregate_tokens_per_second": 92.44648631712604,
+      "ttft_p50_ms": 139.83009548974223,
+      "latency_p50_ms": 5532.385308528319,
+      "latency_p95_ms": 5536.810694029555,
+      "elapsed_rate_estimate_usd": 0.0003623851581874022,
+      "estimated_usd_per_million_generated_tokens": 0.70778351208477,
+      "samples": [
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 92.4566219910048,
+          "elapsed_ms": 5532.127625017893,
+          "output_tokens_per_second": 23.13757177638974,
+          "decode_window_ms": 5439.475486986339
+        },
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 140.18717099679634,
+          "elapsed_ms": 5532.642992038745,
+          "output_tokens_per_second": 23.13541650603282,
+          "decode_window_ms": 5392.267935036216
+        },
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 139.74093098659068,
+          "elapsed_ms": 5532.100443029776,
+          "output_tokens_per_second": 23.13768546290132,
+          "decode_window_ms": 5392.183577991091
+        },
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 139.91925999289379,
+          "elapsed_ms": 5536.810694029555,
+          "output_tokens_per_second": 23.118001873899132,
+          "decode_window_ms": 5392.44659000542
+        }
+      ]
+    },
+    {
+      "profile": "C",
+      "concurrency_per_model": 1,
+      "repetitions": 1,
+      "started_ms": 1796891069497,
+      "finished_ms": 1796891075673,
+      "successful": 2,
+      "failed": 0,
+      "generated_tokens": 241,
+      "elapsed_s": 6.176053411036264,
+      "aggregate_tokens_per_second": 39.02168325962764,
+      "ttft_p50_ms": 99.20898999553174,
+      "latency_p50_ms": 5631.484929501312,
+      "latency_p95_ms": 6175.126590009313,
+      "elapsed_rate_estimate_usd": 0.00040411213677150865,
+      "estimated_usd_per_million_generated_tokens": 1.6768138455249322,
+      "samples": [
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 119.91583101917058,
+          "elapsed_ms": 6175.126590009313,
+          "output_tokens_per_second": 18.29922000025421,
+          "decode_window_ms": 5994.674095010851
+        },
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 78.5021489718929,
+          "elapsed_ms": 5087.843268993311,
+          "output_tokens_per_second": 25.158007672930204,
+          "decode_window_ms": 5009.185349044856
+        }
+      ]
+    },
+    {
+      "profile": "C",
+      "concurrency_per_model": 2,
+      "repetitions": 1,
+      "started_ms": 1796891075673,
+      "finished_ms": 1796891082317,
+      "successful": 4,
+      "failed": 0,
+      "generated_tokens": 482,
+      "elapsed_s": 6.644251998979598,
+      "aggregate_tokens_per_second": 72.54390713567516,
+      "ttft_p50_ms": 123.26463751378469,
+      "latency_p50_ms": 6018.296557478607,
+      "latency_p95_ms": 6643.878236995079,
+      "elapsed_rate_estimate_usd": 0.00043474735301965277,
+      "estimated_usd_per_million_generated_tokens": 0.9019654626963751,
+      "samples": [
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 170.68968003150076,
+          "elapsed_ms": 6643.878236995079,
+          "output_tokens_per_second": 17.008138314573948,
+          "decode_window_ms": 6419.332448975183
+        },
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 90.450891002547,
+          "elapsed_ms": 5446.817911986727,
+          "output_tokens_per_second": 23.4999594383929,
+          "decode_window_ms": 5356.131926004309
+        },
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 118.04702802328393,
+          "elapsed_ms": 6589.181468996685,
+          "output_tokens_per_second": 17.14932280006035,
+          "decode_window_ms": 6409.987609018572
+        },
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 128.48224700428545,
+          "elapsed_ms": 5447.411645960528,
+          "output_tokens_per_second": 23.497398089038686,
+          "decode_window_ms": 5318.783212976996
+        }
+      ]
+    },
+    {
+      "profile": "C",
+      "concurrency_per_model": 4,
+      "repetitions": 1,
+      "started_ms": 1796891082317,
+      "finished_ms": 1796891089197,
+      "successful": 8,
+      "failed": 0,
+      "generated_tokens": 964,
+      "elapsed_s": 6.879380995000247,
+      "aggregate_tokens_per_second": 140.12888669788893,
+      "ttft_p50_ms": 144.0994479926303,
+      "latency_p50_ms": 6292.4344549828675,
+      "latency_p95_ms": 6877.261226996779,
+      "elapsed_rate_estimate_usd": 0.0004501323367098927,
+      "estimated_usd_per_million_generated_tokens": 0.466942257997814,
+      "samples": [
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 133.26125696767122,
+          "elapsed_ms": 6821.959531982429,
+          "output_tokens_per_second": 16.56415571951696,
+          "decode_window_ms": 6632.524615037255
+        },
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 101.24565800651908,
+          "elapsed_ms": 5761.778660991695,
+          "output_tokens_per_second": 22.215362222534445,
+          "decode_window_ms": 5660.339055000804
+        },
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 188.52137599606067,
+          "elapsed_ms": 6874.535796989221,
+          "output_tokens_per_second": 16.437473501772963,
+          "decode_window_ms": 6633.226742967963
+        },
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 144.25159798702225,
+          "elapsed_ms": 5762.909377983306,
+          "output_tokens_per_second": 22.211003436738547,
+          "decode_window_ms": 5618.485625018366
+        },
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 187.858632998541,
+          "elapsed_ms": 6876.049800019246,
+          "output_tokens_per_second": 16.43385421665848,
+          "decode_window_ms": 6633.537392015569
+        },
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 143.94729799823835,
+          "elapsed_ms": 5762.643805996049,
+          "output_tokens_per_second": 22.212027032941997,
+          "decode_window_ms": 5618.559723021463
+        },
+        {
+          "model": "netcompute/qwen3-8b",
+          "prompt_tokens": 27,
+          "completion_tokens": 113,
+          "ttft_ms": 187.2659269720316,
+          "elapsed_ms": 6877.261226996779,
+          "output_tokens_per_second": 16.430959399421532,
+          "decode_window_ms": 6633.49338300759
+        },
+        {
+          "model": "netcompute/qwen-coder-7b",
+          "prompt_tokens": 44,
+          "completion_tokens": 128,
+          "ttft_ms": 143.51175702176988,
+          "elapsed_ms": 5762.3523059883155,
+          "output_tokens_per_second": 22.213150672335782,
+          "decode_window_ms": 5618.656969978474
+        }
+      ]
+    }
+  ],
+  "gateway": "pending",
+  "cost_basis": "elapsed-time estimate at observed host rate"
+}

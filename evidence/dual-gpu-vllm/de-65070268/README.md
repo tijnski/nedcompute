@@ -1,0 +1,9 @@
+# German dual-GPU live evidence
+
+Recorded on Vast.ai instance 65070268 on 10 December 2026 using the pinned [German manifest](../../../submissions/fairshare/dual-gpu-vllm/workers.de.json).
+
+- [API acceptance](acceptance.json) passed 21 of 22 checks. Both workers streamed and passed named tool-call round trips. Automatic tool selection passed on Qwen3 and failed the Coder fixture.
+- [Benchmark JSON](benchmark.json) and [CSV](benchmark.csv) record 28 successful requests with zero failures. At concurrency four per GPU, both models generated 140.13 tokens/s in aggregate, with 144 ms median TTFT and 6.88 s P95 completion latency. This is a short two-model capacity check. The measured phases lasted 55.66 seconds, equivalent to about $0.00364 at the observed host rental rate before transfer charges.
+- [Placement](placement.json) shows 11 overlapping half-second observations at concurrency four, with both GPUs reporting utilization and the corresponding vLLM engines reporting active requests. Peak device allocations were 10,456 MiB and 10,406 MiB. Both engines used the Marlin AWQ kernel and FlashAttention.
+- [Host telemetry](host-observation.json) records each immutable physical GPU identity. [NetCompute inventory](provider-observation.json) reports availability and correctly excludes the workers from ordinary scheduling while zero data retention remains unverified. Both forwards rejected the other worker's bearer. The local dashboard rendered both worker cards in Chromium at 390 and 1280 CSS pixels.
+- [Private auction smoke](auction-smoke.json) records two isolated synthetic jobs run through the existing NetCompute demonstration-engine path on integration commit `bc9eb77b6a1102bb6bc4006046f67cb25b1d1499`. One real answer came from each German engine via SSH. Both synthetic jobs settled using the demo's estimated accounting. Measured provider tokens are reported separately and were not used for settlement.
