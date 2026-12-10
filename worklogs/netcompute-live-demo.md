@@ -73,3 +73,21 @@ Further runs on the same code, outside the gate:
 Not run: the hosted `validate` workflow and the Google Cloud workflow. No workflow file was changed. Python 3.15.3 named in the quickstart was not obtainable here; 3.15.2 was used.
 
 Trial merges, local only: PR #5 (`hackathon/mock-validator-roster`) merges cleanly into this branch. PR #6 (`hackathon/physical-gpu-runtime`) conflicts in `dashboard/portal_shell.py`, `dashboard/server.py` and `dashboard/style.css`.
+
+## 10 December 2026, morning: measured settlement for the auction's real answers
+
+Owner's instruction: the real answers were charged by an estimate and their receipts did not show that a GPU worker did the work; make that real.
+
+- New `tooling/inferentienet/netcompute/meter.py` (a signing meter on the engine's host) and `tooling/tests/test_netcompute_meter.py`.
+- Changed `netcompute/engine.py`, `auction.py`, `api.py`; the auction page (`dashboard/auction_view.py`, `auction.js`, `test_auction_view.py`) shows per job whether it was settled on measured tokens.
+- **Integrator note, files of the block-driven market (#14):** `block_market/state.py` gets an optional meter roster in genesis and a second usage source for settlements (`worker_metered_v1`), verified by every validator; `block_market/service.py` puts a verified meter count in the place of the estimate and shows the usage source in a job's status; `block_market/__main__.py` passes the roster into a new enrollment. Nothing changes for a market without meters.
+- Remaining mock or unknown: the credits, the four organisations and their sites; the meter's key is not hardware-bound; the token count is the engine's own report. Decisions and observed results are in `docs/integration/RELEASE_CANDIDATE.md` (fourth follow-up).
+
+## 10 December 2026, morning: real post-quantum evidence on the security page
+
+Owner's instruction: the "Cryptografisch bewijs" section showed three unavailable cards and zero checkpoints; it has to be tested and working on real post-quantum cryptography.
+
+- `netcompute/session.py`: a three-of-four hybrid checkpoint of the runtime's receipt log after every accepted receipt.
+- New `tooling/scripts/record_security_evidence.py` and `tooling/tests/test_security_evidence_record.py`: records the existing demonstrations of the hybrid profile (Agent 6's `post_quantum` package, unchanged) and test results in the layout the dashboard's `security_view.py` (unchanged) accepts.
+- `netcompute/__main__.py` and `huggingface-chat/ops/serve-network.py`: option `--security-evidence-dir`.
+- Remaining limits are in `docs/integration/RELEASE_CANDIDATE.md` (fifth follow-up).

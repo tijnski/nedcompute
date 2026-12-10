@@ -78,15 +78,29 @@ page needs `/veiling`, `/auction.js` and `/api/auction/v1/state` in that allowli
 |---|---|
 | Tunnel launch agent | `gui/501/com.nedcompute.gpu-tunnel`: SSH to the rented instance with the mini's own key in `~/.ssh/netcompute-vast-64968904/`, log in `logs/gpu-tunnel.log` |
 | Engines through the tunnel | Loopback `18200` (GPU 0, Qwen3-8B), `18201` (GPU 1, Qwen2.5-Coder-7B), `18202` (telemetry) |
-| Private engine file | `config/engines.json`, mode 600: addresses, model names, bearer keys, which site each engine stands in for |
+| Meters through the tunnel | Loopback `18203` (meter of GPU 0), `18204` (meter of GPU 1); each passes requests on to its engine |
+| Meters on the GPU host | `/workspace/nedcompute-meter-20261210`: `run.sh` starts one meter per engine on loopback `22456` and `22457`; the signing keys are in `gpu0/` and `gpu1/` and never leave that host; `gpu*.public.json` are the public records |
+| Private engine file | `config/engines.json`, mode 600: addresses, model names, bearer keys, which site each engine stands in for, and per engine the public record of its meter (`meter`: issuer and two public keys) |
 | Network agent arguments | `--auction --demo-engines <engine file> --auction-budget 20000` |
 
-The engines write the answer text of the auction's requests; everything else is the mock runtime's. Check them with `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18200/health` (and `18201`); `/veiling` shows what the service itself found, probed every thirty seconds.
+The engines write the answer text of the auction's requests. With a meter in the engine file, the address of an engine is its meter's: the meter measures the tokens and signs a receipt on the GPU host, and the auction's ledger settles the job on that count. Without one, the charge is the mock runtime's estimate. Check them with `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18200/health` (and `18201`); `/veiling` shows what the service itself found, probed every thirty seconds.
 
 - **Engines unreachable.** Nothing to do for the site: answers are simulated and labelled so, and real ones return by themselves when a probe succeeds.
 - **Tunnel down while the instance runs.** `launchctl kickstart -k gui/501/com.nedcompute.gpu-tunnel`, then read `logs/gpu-tunnel.log`.
 - **Instance restarted.** Start the workers on it as the [dual-GPU runbook](../../dual-gpu-vllm/README.md) describes (the staged weights are gone after a reboot). If its address or port changed, or its `authorized_keys` was reset, update the tunnel agent's arguments and add the mini's public key again; the host key must still match `known_hosts`.
+- **Meters.** `curl -s http://127.0.0.1:18203/meter` shows a meter's public record and how many receipts it signed. The market reads the meters' public keys when it starts, so a new key (after `enroll` in an empty directory on the GPU host) needs the record copied into the engine file and a restart of the network agent. After a restart of the instance, start the engines first and then `/workspace/nedcompute-meter-20261210/run.sh`. A meter that is gone makes its engine unreachable for the service; to run without meters, take `meter` out of the engine file, point `base_url` back at `18200` and `18201` and restart the network agent: answers are then real with estimated accounting.
 - **Without the engines.** Remove `--demo-engines` and its value from the network agent's arguments, `bootout` and `bootstrap` the agent, and `bootout` the tunnel agent.
+
+### Security evidence
+
+The portal's security page shows recorded cryptographic test evidence only when the network agent is started with `--security-evidence-dir <directory>` (on this host `config/security-evidence`). Record the directory on a machine that can run the full gate, from a clean checkout of the deployed commit, and copy it over:
+
+```sh
+PYTHONPATH=tooling:. .venv-secure/bin/python tooling/scripts/record_security_evidence.py --out <new directory> \
+    --full-suite-junit <gate reports>/tests.xml --full-suite-command "tooling/scripts/qualify.sh"
+```
+
+The portal recomputes every hash when it starts. Evidence that does not match its manifests is refused and the page says so; without the option the cards read "Niet beschikbaar". The line "Accepted receipts N, covered by 3-of-4 checkpoints N" on the same page is not recorded: it is what the running gateway reports, and the live session takes a hybrid checkpoint after every accepted receipt.
 
 The rental is paid by the hour from a prepaid balance that this host cannot read. To stop the charges, stop the instance in the provider's console; the site then serves simulated answers.
 

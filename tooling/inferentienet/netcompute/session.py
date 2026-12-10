@@ -305,6 +305,19 @@ class LiveSession:
             self.threads.append(thread)
         self.log("Live session ready.")
 
+    def _checkpoint(self):
+        """Have the four audit nodes attest the runtime's receipt log up to this receipt.
+
+        Each node replicates the log, verifies every receipt in it and signs the log root
+        with its hybrid key (Ed25519 and ML-DSA-65); three matching votes make a checkpoint.
+        The runtime's snapshot then counts the receipt as covered. A checkpoint that cannot
+        be taken does not fail the job: the snapshot keeps saying that the receipt waits.
+        """
+        try:
+            self.runtime_audit.checkpoint()
+        except Exception:  # noqa: BLE001 - the job is done; the open attestation stays visible
+            self.log("runtime checkpoint not taken; the receipt stays reported as awaiting attestation")
+
     def close(self):
         self.stop.set()
         for thread in self.threads:
@@ -562,6 +575,7 @@ class LiveSession:
             )
             # ``execute`` checked the native receipt against the runtime's signed ledger.
             job.step("receipt", "done", {"receipt_profile": "ed25519+mldsa65", "receipt_verified": "true"})
+            self._checkpoint()
             settlement = seal_settlement(self.market.genesis, self.runtime[site.owner], placed, usage)
             height = self._market(f"provider-{site.id}", "settle", settlement)
             settled = self.market.state()["jobs"][reference]

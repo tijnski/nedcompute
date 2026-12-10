@@ -71,6 +71,11 @@ def main():
     )
     parser.add_argument("--auction-budget", type=int, help="credit limit of the auction's employee")
     parser.add_argument(
+        "--security-evidence-dir",
+        type=Path,
+        help="recorded cryptographic test evidence for the portal's security page",
+    )
+    parser.add_argument(
         "--demo-engines",
         type=Path,
         help="private file of demonstration engines for the auction's requests",
@@ -129,6 +134,11 @@ def main():
                     *(["--auction"] if args.auction else []),
                     *(["--demo-engines", str(args.demo_engines)] if args.demo_engines else []),
                     *(["--auction-budget", str(args.auction_budget)] if args.auction_budget else []),
+                    *(
+                        ["--security-evidence-dir", str(args.security_evidence_dir)]
+                        if args.security_evidence_dir
+                        else []
+                    ),
                 ],
                 cwd=args.repo,
                 env=environment,

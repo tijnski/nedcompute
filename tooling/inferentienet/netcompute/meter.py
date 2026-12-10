@@ -202,11 +202,16 @@ class Meter:
         except (OSError, ValueError):
             return 502, b'{"error":"engine_unavailable"}'
 
-    def complete(self, body, authorization, job, audience):
-        """Run one request on the engine and sign for what it reported."""
-        if type(job) is not str or not JOB.fullmatch(job):
+    def complete(self, body, authorization, job=None, audience=None):
+        """Run one request on the engine and sign for what it reported.
+
+        A request that names neither a job nor a ledger is passed on within the same bounds
+        and answered without a receipt: there is nothing to sign for.
+        """
+        named = job is not None or audience is not None
+        if named and (type(job) is not str or not JOB.fullmatch(job)):
             raise MeterError(400, "job_required")
-        if type(audience) is not str or not AUDIENCE.fullmatch(audience):
+        if named and (type(audience) is not str or not AUDIENCE.fullmatch(audience)):
             raise MeterError(400, "ledger_required")
         messages, limit = check(body, self.record["model"])
         started = int(time.time() * 1000)
@@ -216,6 +221,8 @@ class Meter:
             raise MeterError(status if status in (401, 403, 429) else 502, "engine_did_not_answer")
         try:
             reply = json.loads(raw)
+            if not named:
+                return reply
             text = reply["choices"][0]["message"]["content"] or ""
             usage = reply["usage"]
             inputs, outputs = usage["prompt_tokens"], usage["completion_tokens"]

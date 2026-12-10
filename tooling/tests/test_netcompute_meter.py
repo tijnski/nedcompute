@@ -123,6 +123,9 @@ def test_a_meter_signs_for_the_job_the_ledger_and_the_tokens_its_engine_reported
         assert claim["prompt"] == metering.prompt_digest(QUESTION, 32)
         assert claim["result"] == metering.result_digest("<think>x</think>Amsterdam.")
         assert before <= claim["started_ms"] <= claim["finished_ms"] <= int(time.time() * 1000)
+        # Without a job and a ledger there is nothing to sign for: the answer comes back bare.
+        bare = meter.complete(body(), KEY)
+        assert "meter" not in bare and bare["usage"]["prompt_tokens"] == 412 and meter.signed == 1
         # The key is created once and kept private; enrolling again names the same key.
         assert metering.enroll(tmp_path / "m", "gpu0", "qwen-test", "Qwen-test") == record
         assert (tmp_path / "m" / "meter.json").stat().st_mode & 0o077 == 0

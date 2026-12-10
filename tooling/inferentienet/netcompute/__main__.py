@@ -30,13 +30,16 @@ from .auction import auction_profile
 from .session import LiveSession
 
 
-def serve(session, port=0, organisation="gemeenten", gateway=None, auction=None):
+def serve(session, port=0, organisation="gemeenten", gateway=None, auction=None, security_evidence=None):
     """Mount the session on the existing portal. Returns the server and its URL.
 
     The network pages of the portal read the live snapshot of one organisation's gateway
     of this same session, so routing, capacity and the job path describe one system. With
     ``gateway``, the inference-audit page of the OpenAI-compatible API is mounted as well.
-    With ``auction``, the public page of the block-driven market is mounted too.
+    With ``auction``, the public page of the block-driven market is mounted too. With
+    ``security_evidence``, a directory of recorded cryptographic test evidence, the portal
+    shows that evidence after recomputing the hashes its manifests list; evidence that does
+    not match is refused and shown as refused.
     """
     dashboard = DATA_DIR.parent / "submissions" / "fairshare" / "dashboard"
     sys.path.insert(0, str(dashboard))
@@ -52,8 +55,21 @@ def serve(session, port=0, organisation="gemeenten", gateway=None, auction=None)
         from auction_view import AuctionView
 
         extra["auction"] = AuctionView(auction)
+    security = None
+    if security_evidence is not None:
+        from security_view import InvalidSecurityEvidence, load_security_evidence
+
+        try:
+            security = load_security_evidence(security_evidence)
+        except InvalidSecurityEvidence as refusal:
+            security = {"source": "recorded_local_evidence", "error": str(refusal)}
     handler = make_handler(
-        "runtime", runtime_endpoint(session.urls[organisation]), live=session, inference=inference, **extra
+        "runtime",
+        runtime_endpoint(session.urls[organisation]),
+        security=security,
+        live=session,
+        inference=inference,
+        **extra,
     )
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     return server, f"http://127.0.0.1:{server.server_port}"
@@ -151,6 +167,12 @@ def main():
         action="store_true",
         help="omit private inference-administration routes from the public demo portal",
     )
+    parser.add_argument(
+        "--security-evidence-dir",
+        type=Path,
+        help="directory of recorded cryptographic test evidence for the portal's security page"
+        " (see tooling/scripts/record_security_evidence.py)",
+    )
     args = parser.parse_args()
     if args.api_key_file and not args.api:
         parser.error("--api-key-file requires --api")
@@ -202,7 +224,11 @@ def main():
                     # A random key of this process only, for an interactive SDK/tool demo.
                     log(f"  API key for this session: {key}")
             server, url = serve(
-                session, args.port, gateway=None if args.public_portal else gateway, auction=auction
+                session,
+                args.port,
+                gateway=None if args.public_portal else gateway,
+                auction=auction,
+                security_evidence=args.security_evidence_dir,
             )
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()

@@ -7,7 +7,10 @@ four validator processes each, the registrar, the vault and the Groth16 prover.
 from __future__ import annotations
 
 import json
+import re
+import shutil
 import time
+from pathlib import Path
 
 import pytest
 from confidential_audit_support import toolchain
@@ -120,6 +123,16 @@ def test_open_class_job_is_reserved_executed_settled_and_proven_as_one_job(sessi
     # The interval's private records are replicated, encrypted, at all four validators.
     assert final["replica_validators"] == "4" and final["replica_bytes"] == str(replica.blob_size(8))
     assert 700 <= int(final["replica_expires_hours"]) <= 720
+
+    # The four audit nodes attested the runtime's receipt log with their hybrid keys: the
+    # gateway reports this receipt as covered by a checkpoint, and none as still waiting.
+    status, snapshot, _ = request_json(session.urls["gemeenten"] + "/demo/v1/snapshot")
+    reported = {entry["code"]: entry["message"] for entry in snapshot["errors"]}
+    counts = re.search(
+        r"Accepted receipts (\d+), covered by 3-of-4 checkpoints (\d+)", reported["security_hybrid_profile"]
+    )
+    assert status == 200 and int(counts[1]) >= 1 and counts[1] == counts[2]
+    assert "security_audit_pending" not in reported
 
     # The market ledger states the same job, cost and receipt, independently of the timeline.
     market = raw(session, "market")
@@ -402,6 +415,36 @@ def test_portal_serves_the_live_profile_end_to_end(session):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_portal_shows_recorded_security_evidence_or_says_that_it_refused_it(session, tmp_path):
+    from threading import Thread
+
+    from inferentienet.netcompute.__main__ import serve
+
+    recorded = Path(__file__).resolve().parents[2] / "evidence" / "post_quantum"
+    changed = tmp_path / "changed"
+    shutil.copytree(recorded, changed)
+    (changed / "tls.json").write_text((changed / "tls.json").read_text().replace("true", "false", 1))
+    for directory, expected in ((recorded, 200), (changed, 502), (tmp_path / "absent", 502), (None, 200)):
+        server, url = serve(session, security_evidence=directory)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            status, body, _ = request_json(url + "/api/security")
+            assert status == expected
+            if directory is None:
+                assert body == {"source": "not_configured"}
+            elif expected == 200:
+                # Hashes recomputed against the manifest; the hybrid handshake is the hybrid group.
+                assert body["source"] == "recorded_local_evidence" and "error" not in body
+                assert body["pq"]["tls"]["hybrid"]["negotiated_group"] == "X25519MLKEM768"
+                assert all(row["verified"] for row in body["pq"]["files"] + body["audit"]["files"])
+            else:
+                assert set(body) == {"source", "error"} and "pq" not in body
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 def test_a_closed_session_accepts_nothing(tmp_path):

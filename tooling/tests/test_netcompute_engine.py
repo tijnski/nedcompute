@@ -139,6 +139,26 @@ def test_a_request_gets_the_mock_sentence_when_no_engine_answers_in_time(fault):
         assert time.monotonic() - started < 0.2 and len(seen) == before
 
 
+def test_a_request_at_the_parsers_limit_goes_to_the_engine_without_a_brief():
+    """The brief must never push a request over the bounds a gateway or a meter enforces."""
+    from inferentienet.netcompute.engine import briefed
+
+    short = briefed(QUESTION, " Antwoord beknopt.")
+    assert short[0] == {"role": "system", "content": BRIEF + " Antwoord beknopt."} and short[1:] == QUESTION
+    own = [{"role": "system", "content": "Eigen instructie."}, *QUESTION]
+    assert briefed(own, "") == own
+    full = [{"role": "user", "content": "x" * 15_500}]
+    assert briefed(full, "") == full
+    many = [{"role": "user" if i % 2 == 0 else "assistant", "content": "x"} for i in range(16)]
+    assert briefed(many, "") == many
+    # What is reserved: the briefed request, an output limit no larger than was asked, and a
+    # margin that grows with the request because an engine counts more input than the estimate.
+    messages, limit = DemoEngine.prepare(QUESTION, "kritiek", 256)
+    assert messages[0]["role"] == "system" and 36 < limit < 100
+    assert DemoEngine.prepare(QUESTION, "kritiek", 8)[1] == 8
+    assert DemoEngine.prepare(full, "interactief", 256)[1] == 256
+
+
 def test_the_engine_of_the_executing_site_comes_first_and_another_is_its_reserve():
     with fake_engine("van nul") as (first, seen_first), fake_engine("van een") as (second, seen_second):
         rows = [

@@ -85,6 +85,23 @@ def whole(text):
     return text.rstrip() + " …"
 
 
+def briefed(messages, brevity):
+    """The messages with the brief in front, when they have no system message and it still fits.
+
+    The bounds are those of the gateways' parser and of a meter: a request that is at its
+    limit already goes to the engine as it is.
+    """
+    brief = {"role": "system", "content": BRIEF + brevity}
+    size = sum(len(message["content"].encode("utf-8")) for message in messages)
+    if (
+        messages[0]["role"] == "system"
+        or len(messages) >= MAX_MESSAGES
+        or size + len(brief["content"].encode("utf-8")) > MAX_TEXT
+    ):
+        return list(messages)
+    return [brief, *messages]
+
+
 class EngineError(ValueError):
     """The engine file is not usable."""
 
@@ -244,16 +261,9 @@ class DemoEngine:
         input tokens in every model of the catalogue, so a small margin on the output side
         covers the difference and lets a measured count fit the reservation.
         """
-        budget, tokens, brevity = BUDGETS.get(priority, DEFAULT)
-        brief = {"role": "system", "content": BRIEF + brevity}
+        _, tokens, brevity = BUDGETS.get(priority, DEFAULT)
+        messages = briefed(messages, brevity)
         size = sum(len(message["content"].encode("utf-8")) for message in messages)
-        if (
-            messages[0]["role"] != "system"
-            and len(messages) < MAX_MESSAGES
-            and size + len(brief["content"].encode("utf-8")) <= MAX_TEXT
-        ):
-            messages = [brief, *messages]
-            size += len(brief["content"].encode("utf-8"))
         return messages, max(1, min(limit, MAX_OUTPUT, tokens + 4 + size // 40))
 
     # --- what the request's priority allows ---------------------------------------------
@@ -303,9 +313,7 @@ class DemoEngine:
     def ask(self, engine, request, left, tokens, brevity):
         # Never more than the request reserved: a measured count has to fit its reservation.
         limit = min(request.max_output_tokens, max(16, min(tokens, int((left - 0.8) * engine.tokens_per_s))))
-        messages = list(request.messages)
-        if messages[0]["role"] != "system":
-            messages.insert(0, {"role": "system", "content": BRIEF + brevity})
+        messages = briefed(request.messages, brevity)
         body = {
             "model": engine.model,
             "messages": messages,
