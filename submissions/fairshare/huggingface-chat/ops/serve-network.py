@@ -75,6 +75,11 @@ def main():
     parser.add_argument("--greenpt-state-dir", type=Path, help="private directory for the budget journal")
     parser.add_argument("--greenpt-check", action="store_true", help="one fixed synthetic call at start")
     parser.add_argument(
+        "--auction-models-only",
+        action="store_true",
+        help="the chat's model list holds the auction's models only, not the mock-runtime ones",
+    )
+    parser.add_argument(
         "--wording",
         type=Path,
         help="this host's own wording of the portal's pages: a JSON list of [phrase, replacement] pairs",
@@ -170,6 +175,7 @@ def main():
                     *(part for name in args.home_section for part in ("--home-section", name)),
                     *(part for path in args.hide_page for part in ("--hide-page", path)),
                     *(["--wording", str(args.wording)] if args.wording else []),
+                    *(["--api-auction-models-only"] if args.auction_models_only else []),
                     *(
                         [
                             "--greenpt-config",

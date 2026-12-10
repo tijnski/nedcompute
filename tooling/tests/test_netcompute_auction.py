@@ -263,23 +263,26 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
             )
             assert status == 400 and error["error"]["code"] == "invalid_auction_speed"
 
-        for classification in [
-            "intern",
-            "vertrouwelijk",
-            "bijzonder",
-            "internal",
-            "confidential",
-            "restricted",
-        ]:
-            status, error, _ = request_json(
-                api + "/v1/chat/completions",
-                {
-                    **body,
-                    "metadata": {"nedcompute.classification": classification},
-                },
-                auth,
-            )
-            assert status == 403 and error["error"]["code"] == "auction_classification_forbidden"
+        # Every class of the policy goes through the auction. The declared class is in the
+        # bid on the ledger and in the receipt under the answer; an unknown one is refused.
+        labels = {"intern": "Intern", "vertrouwelijk": "Vertrouwelijk", "bijzonder": "Bijzonder"}
+        names = {"internal": "intern", "confidential": "vertrouwelijk", "restricted": "bijzonder"}
+        for classification in [*labels, *names]:
+            chat = {"userID": "nedchat_test", "nedcompute.classification": classification}
+            status, answer, _ = request_json(api + "/v1/chat/completions", {**body, "metadata": chat}, auth)
+            declared = names.get(classification, classification)
+            assert status == 200 and f" · {labels[declared]} · " in answer["choices"][0]["message"]["content"]
+            assert auction.snapshot()["jobs"][0]["class"] == declared
+        bids = [
+            tx["fields"]["class"]
+            for block in auction.explorer()["blocks"]
+            for tx in block["transactions"]
+            if tx["kind"] == "bid"
+        ]
+        assert set(bids) >= {"openbaar", *labels}
+        unknown = {"nedcompute.classification": "geheim"}
+        status, error, _ = request_json(api + "/v1/chat/completions", {**body, "metadata": unknown}, auth)
+        assert status == 400 and error["error"]["code"] == "invalid_classification"
         for classification in ["unknown", None, {}]:
             status, error, _ = request_json(
                 api + "/v1/chat/completions",
@@ -290,8 +293,8 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
                 auth,
             )
             assert status == 400 and error["error"]["code"] == "invalid_classification"
-        # Four answered requests so far; no refusal above reached the market.
-        assert auction.snapshot()["totals"]["settled"] == 4
+        # Ten answered requests so far, six of them in the other classes; no refusal reached the market.
+        assert auction.snapshot()["totals"]["settled"] == 10
 
         # The audited model is still the gateway's: registered for proof, not a bid.
         audited = {
@@ -313,4 +316,4 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
                 auth,
             )
             assert status == 403 and error["error"]["code"] == "workload_policy_denied"
-        assert auction.snapshot()["totals"]["settled"] == 4
+        assert auction.snapshot()["totals"]["settled"] == 10

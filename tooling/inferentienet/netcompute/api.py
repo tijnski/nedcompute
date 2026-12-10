@@ -27,6 +27,12 @@ from ..model import load_world
 from ..onchain_market.chain import Network
 from ..secure_runtime.cluster import ClusterState, cluster
 
+CLASS_NAMES = {
+    "public": "openbaar",
+    "internal": "intern",
+    "confidential": "vertrouwelijk",
+    "restricted": "bijzonder",
+}
 ROWS = 8  # replicas that also hold request and result content need the eight-row circuit
 GRANT = {
     "department": "onderzoek",
@@ -97,7 +103,7 @@ CHAT_REFUSALS = {
 }
 
 
-def front(gateway, auction):
+def front(gateway, auction, auction_only=False):
     """The gateway's request handler with the auction's priority models in front of it.
 
     A chat completion for one of those models is a bid in the block-driven market. Every
@@ -134,7 +140,9 @@ def front(gateway, auction):
                 ]
                 # The priority models lead the list: a chat client takes the first as its default,
                 # and Automatisch is the one that shows a visitor the auction without a choice.
-                value = {**value, "data": [*extra, *value["data"]]}
+                # A deployment may offer these models only: the audited model answers with the mock
+                # runtime, and a demonstration of real answers leaves it out of its list.
+                value = {**value, "data": extra if auction_only else [*extra, *value["data"]]}
             super().send_json(status, value, headers)
 
         def caller(self):
@@ -205,10 +213,10 @@ def front(gateway, auction):
                 "restricted",
             }:
                 raise APIError(400, "invalid_classification", "metadata")
-            # This free-text auction profile is explicitly public. A declaration
-            # never grants access to another class or routes sensitive input to its demo engine.
-            if classification not in {"openbaar", "public"}:
-                raise APIError(403, "auction_classification_forbidden", "metadata")
+            # The declared class goes into the bid on the ledger, and the allocation holds the
+            # sites to it. It is a declaration about synthetic text: this demonstration's
+            # engines are rented GPUs whatever the class, and the answer says so.
+            classification = CLASS_NAMES.get(classification, classification)
             chat = type(metadata) is dict and str(metadata.get("userID", "")).startswith("nedchat_")
             priority = MODELS[value["model"]]
             if type(metadata) is dict and "nedcompute.auction_speed" in metadata:
@@ -224,7 +232,9 @@ def front(gateway, auction):
                 priority = SPEED_PRIORITIES[speed]
             try:
                 # Without a limit of its own a request gets an answer of the ordinary length.
-                completion, job = auction.complete(messages, priority, max_tokens=value.get("max_tokens"))
+                completion, job = auction.complete(
+                    messages, priority, max_tokens=value.get("max_tokens"), classification=classification
+                )
             except Refused as refusal:
                 sentence = CHAT_REFUSALS.get(refusal.code)
                 if sentence and chat:
@@ -294,14 +304,14 @@ def front(gateway, auction):
 
 
 @contextmanager
-def serve_front(gateway, auction, port=0):
+def serve_front(gateway, auction, port=0, auction_only=False):
     """Like the gateway's own ``serve``, with the auction's models in front."""
     from ..openai_audit.gateway import Server
 
     class FrontServer(Server):
         def __init__(self):
             self.slots = threading.BoundedSemaphore(32)
-            ThreadingHTTPServer.__init__(self, ("127.0.0.1", port), front(gateway, auction))
+            ThreadingHTTPServer.__init__(self, ("127.0.0.1", port), front(gateway, auction, auction_only))
 
     with FrontServer() as server:
         server.daemon_threads = False
@@ -316,11 +326,21 @@ def serve_front(gateway, auction, port=0):
 
 @contextmanager
 def api_profile(
-    directory, binary, artifact_dir, *, organisation="gemeenten", port=0, escrow=None, log=None, auction=None
+    directory,
+    binary,
+    artifact_dir,
+    *,
+    organisation="gemeenten",
+    port=0,
+    escrow=None,
+    log=None,
+    auction=None,
+    auction_only=False,
 ):
     """Start the gateway. Yields ``(gateway, base_url, api_key)``; stops everything on exit.
 
-    With ``auction``, the API also offers one model per priority of the block-driven market.
+    With ``auction``, the API also offers one model per priority of the block-driven market;
+    with ``auction_only`` its model list holds those models and no other.
     """
     try:
         from ..openai_audit.__main__ import maintenance
@@ -383,7 +403,9 @@ def api_profile(
             ProviderClearing(gateway, market, market_keys, funding=escrow)
         gateway.sink.recover(organisation)
         base = stack.enter_context(
-            serve(gateway, port) if auction is None else serve_front(gateway, auction, port)
+            serve(gateway, port)
+            if auction is None
+            else serve_front(gateway, auction, port, auction_only=auction_only)
         )
         background = threading.Thread(
             target=maintenance, args=(gateway.audit, gateway, stop, threading.Event(), None), daemon=True

@@ -47,17 +47,13 @@ export function nedcomputeClassificationFromCookie(cookie: string | null): DataC
 	return value;
 }
 export function nedcomputeClassificationForModel(model: string, requested?: unknown): DataClass {
-	const permitted = AUCTION_MODELS.has(model) ? "openbaar" : "intern";
-	const value = requested === undefined ? permitted : requested;
+	// The auction takes every class of this demo: the class goes into the bid on the ledger
+	// and the allocation holds the sites to it. Any other model is not part of this chat.
+	if (!AUCTION_MODELS.has(model)) {
+		throw new Error("Deze chat loopt via de veiling. Open een nieuwe chat om verder te gaan.");
+	}
+	const value = requested === undefined ? "openbaar" : requested;
 	if (!validClassification(value)) throw new Error("Ongeldige dataclassificatie. Kies opnieuw.");
-	if (value === "vertrouwelijk" || value === "bijzonder") {
-		throw new Error("Deze openbare chat verwerkt geen gevoelige gegevens. Gebruik de vaste synthetische opdracht op /demo.");
-	}
-	if (value !== permitted) {
-		throw new Error(value === "intern"
-			? "Deze chat loopt via de veiling en neemt alleen openbare tekst aan. Zet de dataclassificatie op Openbaar, of volg de link onder het tekstveld naar het interne mockmodel."
-			: "Deze chat loopt via het interne mockmodel. Zet de dataclassificatie op Intern, of volg de link onder het tekstveld naar de veiling.");
-	}
 	return value;
 }
 

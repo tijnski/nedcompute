@@ -50,6 +50,9 @@ class Profile:
     # A chat profile of the public class may send its own bounded text. Every other
     # profile, and every other class, keeps the fixed corpus.
     free_text: bool = False
+    # Classes this profile may declare per request (``X-Data-Class``) next to its own. The
+    # declared class is part of the bid, and the allocation holds every site to it.
+    classes: tuple[str, ...] = ()
 
 
 class MarketService:
@@ -91,8 +94,11 @@ class MarketService:
     def parameters(self, profile, body, headers, now):
         for name in ("X-Origin-Org", "X-Target-Site", "X-Application-Profile"):
             require(not headers.get(name), "routing_override_forbidden")
-        classification = profile.classification
-        require(headers.get("X-Data-Class", classification) == classification, "classification_forbidden")
+        classification = headers.get("X-Data-Class", profile.classification)
+        require(
+            classification == profile.classification or classification in profile.classes,
+            "classification_forbidden",
+        )
         requested = priority(headers.get("X-Priority", headers.get("X-Tier", "interactief")))
         actor = self.seq.state["actors"].get(profile.actor)
         require(
@@ -110,7 +116,7 @@ class MarketService:
         # This demo accepts a fixed corpus even on the special-category path. Only a profile
         # that was given free text, in the public class, may send its own; the gateway's
         # parser below bounds it to plain text of at most 16 messages and 16,000 bytes.
-        own_text = profile.free_text and classification == "openbaar"
+        own_text = profile.free_text and (classification == "openbaar" or classification in profile.classes)
         require(own_text or body.get("messages") == SYNTHETIC_MESSAGES, "only_approved_synthetic_body")
         service = SERVICES["batch" if requested == "automatic" else requested]
         deadline = int(headers.get("X-Deadline-Ms", now + service.objective_ms))

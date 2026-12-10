@@ -96,9 +96,13 @@ class Auction:
         self.service, self.seq, self.wait_s = service, service.seq, wait_s
         # This profile may send its own text. It is a public class; the special-category
         # profiles of the market keep their fixed corpus.
-        self.profile = replace(profile, free_text=True)
-        self.services, self.budget = SERVICES, budget
         world = service.world
+        # In this demonstration it may declare each of the policy's classes. The class is in
+        # the bid on the ledger, and the allocation gives the job only to a site that the
+        # policy allows for it.
+        self.classes = {row: world.policy.data_classes[row].label for row in world.policy.data_classes}
+        self.profile = replace(profile, free_text=True, classes=tuple(sorted(self.classes)))
+        self.services, self.budget = SERVICES, budget
         self.owner = {site.id: site.owner for site in world.network.sites.values()}
         self.validators = len(self.seq.network.genesis["validators"])
         # A demonstration engine writes the text in the place of the mock sentence, for the
@@ -145,7 +149,7 @@ class Auction:
             actor = state["actors"][self.profile.actor]
             return self.budget(state, actor["account"], state["time_ms"])
 
-    def complete(self, messages, priority, *, max_tokens=None):
+    def complete(self, messages, priority, *, max_tokens=None, classification="openbaar"):
         """Bid, wait for the auction and the execution, and return ``(completion, job)``.
 
         ``max_tokens`` is the longest answer the caller asked for; without it the answer has
@@ -161,14 +165,15 @@ class Auction:
         if self.engine is not None:
             self.engine.hint(messages, priority, asked)
         try:
-            return self.bid(body, priority)
+            return self.bid(body, priority, classification)
         finally:
             if self.engine is not None:
                 self.engine.forget(messages)
 
-    def bid(self, body, priority):
+    def bid(self, body, priority, classification="openbaar"):
         try:
-            handle = self.service.submit(self.profile, body, {"X-Priority": priority})
+            headers = {"X-Priority": priority, "X-Data-Class": classification}
+            handle = self.service.submit(self.profile, body, headers)
         except MarketRejected as error:
             raise Refused(str(error)) from None
         end = time.monotonic() + self.wait_s
@@ -315,12 +320,12 @@ class Auction:
     def chat_footer(self, view, completion=None):
         """Short receipt for the text-only browser demo, with a genuine settlement reference.
 
-        One line: the declared class (this profile takes public text only), the priority that
+        One line: the declared class, as it stands in the bid on the ledger, the priority that
         was served, which engine wrote the answer and where it is (or that the answer is
         simulated), the tokens when a meter measured and signed them, the charge and what it
         was based on, and the certified settlement.
         """
-        parts = [RECEIPT_HEAD, "Openbaar"]
+        parts = [RECEIPT_HEAD, self.classes.get(view.get("classification"), "Openbaar")]
         service = self.services.get(view.get("tier"))
         if service:
             served = f"{service.label} ({comma(service.multiplier / 100)}×)"
@@ -375,6 +380,7 @@ class Auction:
             jobs = [
                 {
                     "priority": job.get("requested"),
+                    "class": job.get("class"),
                     **{key: job.get(key) for key in JOB_FIELDS},
                     # How the charged usage was established, once the job is settled.
                     "usage": (job.get("receipt") or {}).get("source"),

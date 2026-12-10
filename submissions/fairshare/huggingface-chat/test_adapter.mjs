@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { nedcomputeBody, nedcomputeBlockedPath, nedcomputeBudgetFromCookie, nedcomputeSpeedFromCookie, nedcomputeClassificationFromCookie, nedcomputeClassificationForModel } from "./adapter.ts";
 
 const valid = () => ({
-	model: "nedcompute-auto",
+	model: "nedcompute-veiling-automatisch",
 	messages: [{ role: "user", content: "Hallo" }],
 	stream: true,
 	subject: "a".repeat(64),
@@ -16,7 +16,7 @@ test("emits only audited gateway keys with per-session attribution", () => {
 	assert.deepEqual(body.metadata, {
 		userID: "nedchat_" + "a".repeat(64),
 		"nedcompute.session": "0123456789abcdef01234567",
-		"nedcompute.classification": "intern",
+		"nedcompute.classification": "openbaar",
 	});
 	assert.equal(body.max_tokens, 128);
 	assert.deepEqual(body.messages, [{ role: "user", content: "Hallo" }]);
@@ -68,7 +68,6 @@ test("speed and compute are independent; only the automatic auction model takes 
 			assert.equal(body.model, model);
 			assert.equal(body.max_tokens, budget);
 			assert.equal(body.metadata["nedcompute.auction_speed"], speed);
-			assert.equal(nedcomputeBody({ ...valid(), speed, budget }).metadata["nedcompute.auction_speed"], undefined);
 			// A model that is named after a priority keeps it, whatever the slider was left on.
 			for (const fixed of named) {
 				const kept = nedcomputeBody({ ...valid(), model: fixed, speed, budget });
@@ -97,11 +96,15 @@ test("classification is declared explicitly and incompatible public chat classes
 		assert.throws(() => nedcomputeClassificationFromCookie(cookie));
 	}
 	assert.equal(nedcomputeBody({ ...valid(), model: publicModel }).metadata["nedcompute.classification"], "openbaar");
-	assert.equal(nedcomputeBody({ ...valid(), classification: "intern" }).metadata["nedcompute.classification"], "intern");
-	for (const classification of ["intern", "vertrouwelijk", "bijzonder", "wrong", null]) {
+	// Every class of the demo goes through the auction, with the class in the request.
+	for (const classification of ["openbaar", "intern", "vertrouwelijk", "bijzonder"]) {
+		assert.equal(nedcomputeBody({ ...valid(), model: publicModel, classification }).metadata["nedcompute.classification"], classification);
+	}
+	for (const classification of ["wrong", null]) {
 		assert.throws(() => nedcomputeBody({ ...valid(), model: publicModel, classification }));
 	}
-	for (const classification of ["openbaar", "vertrouwelijk", "bijzonder"]) {
-		assert.throws(() => nedcomputeClassificationForModel(valid().model, classification));
+	// A model that is not one of the auction's is not part of this chat.
+	for (const classification of ["openbaar", "intern"]) {
+		assert.throws(() => nedcomputeClassificationForModel("nedcompute-auto", classification));
 	}
 });

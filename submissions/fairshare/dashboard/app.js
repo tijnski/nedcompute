@@ -1,6 +1,6 @@
 // Portal entry: read-only data loading, freshness, page navigation.
 // The browser only ever issues GET requests to this same loopback origin.
-import {$, STATUSES, UNKNOWN, append, dl, el, isStale, labels, num, providerCurrent, reducedMotion, replace, setTag, time} from "./lib.js";
+import {$, STATUSES, UNKNOWN, append, dl, el, isStale, labels, num, providerCurrent, reducedMotion, replace, setTag, table, time} from "./lib.js";
 import {createNetwork} from "./network.js";
 import * as views from "./views.js";
 
@@ -213,7 +213,25 @@ async function loadConfig() {
 // ── Home: the auction and the ledgers at a glance, read from those pages' own endpoints ──
 const QUICK_KINDS = {bid: "Bod", dispatch: "Vrijgave", settle: "Verrekening", offer: "Aanbod", cancel: "Annulering", delegate: "Delegatie"};
 const quickHeight = v => Number.isSafeInteger(v) && v >= 0 ? "blok " + num(v) : UNKNOWN;
-let quickTimer = null, quickBusy = false, quickAuctionHeight = null;
+const QUICK_SIGNATURES = {"ed25519": "Ed25519 (klassiek)", "ed25519+mldsa65": "Ed25519 + ML-DSA-65 (hybride)"};
+const QUICK_STATUS = {ready: "Actueel", starting: "Start op"};
+const quickMs = v => Number.isSafeInteger(v) && v >= 0 ? `${num(v)} ms` : UNKNOWN;
+const two = v => String(v).padStart(2, "0");
+function quickAgo(now, then) {
+  if (!Number.isSafeInteger(now) || !Number.isSafeInteger(then) || then > now) return UNKNOWN;
+  const ms = now - then;
+  return ms < 1000 ? `${ms} ms geleden` : ms < 60000 ? `${String(Math.floor(ms / 100) / 10).replace(".", ",")} s geleden` : `${Math.floor(ms / 60000)} min geleden`;
+}
+function quickClock(ms) {
+  const date = new Date(Number.isSafeInteger(ms) ? ms : NaN);
+  return Number.isNaN(date.getTime()) ? UNKNOWN : `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
+}
+function quickSigning(block) {
+  const label = value => typeof value === "string" && value ? QUICK_SIGNATURES[value] ?? value : UNKNOWN;
+  return block.vote_profile === block.transaction_profile || !block.transaction_profile ? label(block.vote_profile)
+    : `Stemmen: ${label(block.vote_profile)} · Transacties: ${label(block.transaction_profile)}`;
+}
+let quickTimer = null, quickBusy = false, quickAuctionHeight = null, quickTicks = 0, quickBlocksKey = null;
 async function quickRead(path) {
   const response = await fetch(path, {cache: "no-store"});
   if (!response.ok) throw Error("niet bereikbaar");
@@ -236,6 +254,16 @@ async function quickAuction() {
     quickAuctionHeight = block.height;
     setText(status, Number.isSafeInteger(block.height) ? `Blok ${num(block.height)} · elke ${num(block.target_ms)} ms een blok` : "Blokhoogte onbekend");
     status.classList.remove("bad");
+    // The block status of the auction page, here as well: the height counts up with every block.
+    const figure = append(el("p", null, "auction-height"), el("span", "Blokhoogte", "auction-height-label"), el("strong", num(block.height)));
+    replace("quick-block", figure, dl([
+      ["Status", typeof block.status === "string" ? QUICK_STATUS[block.status] ?? block.status : UNKNOWN],
+      ["Laatste blok", quickAgo(data.as_of_ms, block.as_of_ms)],
+      ["Doelinterval", quickMs(block.target_ms)],
+      ["Gemeten interval", quickMs(block.interval_ms)],
+      ["Quorum van validators", Number.isSafeInteger(block.quorum) && Number.isSafeInteger(block.validators) ? `${block.quorum} van ${block.validators}` : UNKNOWN],
+      ["Handtekeningprofiel", quickSigning(block)],
+    ], "facts-list"));
     replace("quick-auction-summary", dl([
       ["Afgeronde opdrachten", num(totals.settled)],
       ["Verrekende credits", num(totals.credits)],
@@ -245,6 +273,33 @@ async function quickAuction() {
   } catch {
     quickAuctionHeight = null;
     quickFailed("auction", "De veiling is nu niet bereikbaar");
+    replace("quick-block", el("p", "De veiling is nu niet bereikbaar.", "empty"));
+  }
+}
+// The newest blocks of the auction's ledger that hold a transaction, as the Verkenner lists them.
+async function quickBlocks() {
+  try {
+    const data = await quickRead(portal.capabilities.explorer.endpoint);
+    const chain = (Array.isArray(data.chains) ? data.chains : []).find(item => plainObject(item) && item.id === "auction");
+    if (!chain) { $("quick-blocks-panel").hidden = true; return; }
+    $("quick-blocks-panel").hidden = false;
+    const validators = Array.isArray(chain.validators) ? chain.validators.length : null;
+    const blocks = (Array.isArray(chain.blocks) ? chain.blocks : []).filter(block => plainObject(block) && Number.isSafeInteger(block.height)).slice(0, 8);
+    const key = blocks.map(block => block.height).join(",");
+    if (key === quickBlocksKey) return;
+    quickBlocksKey = key;
+    const short = value => typeof value === "string" && value.length > 18 ? value.slice(0, 12) + "…" + value.slice(-6) : labels(value);
+    replace("quick-blocks", table("Blokken van het veilinggrootboek, nieuwste eerst", ["Hoogte", "Tijd", "Transacties", "Ondertekenaars", "Transactiewortel"],
+      blocks.map(block => {
+        const link = el("a", String(block.height));
+        link.href = `/verkenner#auction-${block.height}`;
+        const signers = Array.isArray(block.signers) ? block.signers.length : null;
+        return [link, quickClock(block.time_ms), num(Array.isArray(block.transactions) ? block.transactions.length : null),
+          signers === null ? UNKNOWN : `${signers}${validators ? " van " + validators : ""}`, el("code", short(block.tx_root))];
+      }), {emptyMessage: "Nog geen blokken met transacties in deze sessie."}));
+  } catch {
+    quickBlocksKey = null;
+    replace("quick-blocks", el("p", "De grootboeken zijn nu niet bereikbaar.", "empty"));
   }
 }
 async function quickExplorer() {
@@ -265,16 +320,22 @@ async function quickTick() {
   if (quickBusy || document.hidden || $("page-overzicht").hidden || !portal) return;
   quickBusy = true;
   try {
+    // The block status every second, the ledgers every third second.
     if (!$("quick-auction").hidden) await quickAuction();
-    if (!$("quick-explorer").hidden) await quickExplorer();
+    if (quickTicks % 3 === 0) {
+      if (!$("quick-explorer").hidden) await quickExplorer();
+      if (!$("quick-auction").hidden && !$("quick-explorer").hidden) await quickBlocks();
+    }
+    quickTicks += 1;
   } finally { quickBusy = false; }
 }
 function startQuick() {
   const caps = portal?.capabilities ?? {};
   const auction = Boolean(caps.auction?.available), explorer = Boolean(caps.explorer?.available && caps.live?.available);
   $("quick-auction").hidden = !auction; $("quick-explorer").hidden = !explorer;
+  $("quick-block-panel").hidden = !auction;
   $("quick-body").hidden = !(auction || explorer);
-  if ((auction || explorer) && quickTimer === null) quickTimer = setInterval(quickTick, 3000);
+  if ((auction || explorer) && quickTimer === null) quickTimer = setInterval(quickTick, 1000);
   if (auction || explorer) quickTick();
 }
 async function loadModule(name) {

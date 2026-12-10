@@ -198,10 +198,8 @@ def patched_files(source):
     ];
     let auction = $derived(model === automatic || fixed.has(model));
     let classificationPreference = $state<string | null>(null);
-    let classification = $derived(classificationPreference ?? (auction ? "openbaar" : "intern"));
+    let classification = $derived(classificationPreference ?? "openbaar");
     let classRule = $derived(classifications.find(item => item.id === classification)?.rule ?? "");
-    let sealed = $derived(classification === "vertrouwelijk" || classification === "bijzonder");
-    let wrongModel = $derived(!sealed && classification !== (auction ? "openbaar" : "intern"));
     let computeIndex = $state(1);
     let speedPreference = $state(0);
     let speedLocked = $derived(fixed.has(model));
@@ -342,16 +340,10 @@ def patched_files(source):
             {/each}
         </select>
     </label>
-    {#if sealed}
-        <p role="status" class="w-full text-xs text-gray-600 dark:text-gray-300">{classRule} Vrije tekst geblokkeerd; <a class="underline" href="/demo">test met synthetische opdracht</a>.</p>
-    {:else if wrongModel}
-        <p role="status" class="w-full text-xs text-gray-600 dark:text-gray-300">
-            {#if classification === "intern"}
-                Intern loopt via het interne mockmodel, niet via de veiling. <a class="underline" href="{base}/models/nedcompute-auto">Open daar een chat.</a>
-            {:else}
-                Openbaar loopt via de veiling. <a class="underline" href="{base}/models/{automatic}">Open daar een chat.</a>
-            {/if}
-        </p>
+    {#if !auction}
+        <p role="status" class="w-full text-xs text-gray-600 dark:text-gray-300">Deze chat loopt via de veiling. <a class="underline" href="{base}/models/{automatic}">Open daar een chat.</a></p>
+    {:else if classification !== "openbaar"}
+        <p role="status" class="w-full text-xs text-gray-600 dark:text-gray-300">{classRule} De klasse staat in het bod op het grootboek; de veiling wijst alleen een toegestane locatie toe.</p>
     {/if}
 </div>
 """)
@@ -406,11 +398,8 @@ def patched_files(source):
             error(403, reason instanceof Error ? reason.message : "Dataclassificatie geweigerd.");
         }
     })();
-    // Pin the class before reading or storing a new prompt. Do not replay an internal
-    // conversation through the public auction after a cookie or model change.
-    if (classification !== "openbaar" && classification !== "intern") {
-        error(403, "Dataclassificatie geweigerd.");
-    }
+    // Pin the class before reading or storing a new prompt: a conversation keeps the class
+    // it started with.
     const classClaim = await collections.conversations.updateOne(
         { _id: convId, ...authCondition(locals), model: conv.model,
           $and: [{ $or: [{ nedcomputeClassification: { $exists: false } }, { nedcomputeClassification: classification }] }] },

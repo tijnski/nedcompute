@@ -172,6 +172,11 @@ def main():
     )
     parser.add_argument("--api-port", type=int, default=8088, help="loopback port of the API (default 8088)")
     parser.add_argument(
+        "--api-auction-models-only",
+        action="store_true",
+        help="with --api and --auction: the API's model list holds the auction's models only",
+    )
+    parser.add_argument(
         "--api-credits",
         type=int,
         default=1000,
@@ -311,6 +316,7 @@ def main():
                     api_profile(
                         scratch / "api", binary, artifacts, port=args.api_port, log=log,
                         escrow=args.api_credits or None, auction=auction,
+                        auction_only=args.api_auction_models_only,
                     )
                 )  # fmt: skip
                 log(f"OpenAI-compatible API: {base}/v1")

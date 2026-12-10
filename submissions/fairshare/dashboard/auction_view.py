@@ -39,7 +39,7 @@ STATE = {
                  "period_end_ms": INTEGER},
     "providers": [{"site": TEXT, "organisation": TEXT, "capacity": INTEGER, "reserved": INTEGER, "status": TEXT,
                    "base_price": INTEGER, "source": TEXT}, 8],
-    "jobs": [{"priority": TEXT, "tier": TEXT, "state": TEXT, "submitted_ms": INTEGER, "allocation_height": INTEGER,
+    "jobs": [{"priority": TEXT, "class": TEXT, "tier": TEXT, "state": TEXT, "submitted_ms": INTEGER, "allocation_height": INTEGER,
               "terminal_ms": INTEGER, "cost": INTEGER, "refund": INTEGER, "site": TEXT, "usage": TEXT}, 12],
     "transactions": [{"kind": TEXT, "height": INTEGER, "id": TEXT}, 12],
     "engines": [{"label": TEXT, "gpu": TEXT, "sites": TEXT, "status": TEXT, "served": INTEGER,
@@ -58,7 +58,8 @@ SECTIONS = (
      "Is zij niet bereikbaar, dan is het antwoord gesimuleerd. Staat er een meter bij, dan meet die op de GPU-host "
      "de tokens en ondertekent ze met een eigen sleutel; het grootboek rekent dan af op die gemeten tokens."),
     ("jobs", "Recente opdrachten",
-     "De nieuwste eerst. Alleen prioriteit, status en bedragen; geen inhoud. Afrekening zegt of de kosten "
+     "De nieuwste eerst. Alleen dataklasse, prioriteit, status en bedragen; geen inhoud. De dataklasse staat in "
+     "het bod op het grootboek, en de veiling wijst alleen een locatie toe die het beleid voor die klasse toestaat. Afrekening zegt of de kosten "
      "volgen uit gemeten tokens met een ondertekend bonnetje van de GPU-worker, of uit een schatting."),
     ("transactions", "Recente grootboektransacties", "De laatste transacties op het marktgrootboek."),
 )  # fmt: skip

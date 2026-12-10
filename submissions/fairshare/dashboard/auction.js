@@ -12,6 +12,7 @@ const EVERY_MS = 1000, TIMEOUT_MS = 5000;
 const SIGNATURES = {"ed25519": "Ed25519 (klassiek)", "ed25519+mldsa65": "Ed25519 + ML-DSA-65 (hybride)"};
 const BLOCK_STATUS = {ready: ["Actueel", "good"], stale: ["Verouderd", "warn"], starting: ["Start op", "info"]};
 const NO_BLOCK_STATUS = ["Niet beschikbaar", "bad"];
+const DATA_CLASSES = {openbaar: "Openbaar", intern: "Intern", vertrouwelijk: "Vertrouwelijk", bijzonder: "Bijzonder"};
 const PRIORITIES = {batch: "Batch", laag: "Laag", interactief: "Normaal", kritiek: "Spoed", automatic: "Automatisch"};
 const SERVICE_ORDER = ["batch", "laag", "interactief", "kritiek"];
 const JOB_STATES = {
@@ -193,10 +194,10 @@ function render(state) {
     })));
 
   rows($("auction-jobs"), state.jobs, "Geen opdrachten in de laatste halve minuut. Een afgeronde opdracht blijft 64 blokken in deze lijst.", jobs => table("Recente opdrachten, nieuwste eerst",
-    ["Gevraagde prioriteit", "Bediende klasse", "Status", "Blok van toewijzing", "Kosten (credits)", "Terug (credits)", "Locatie", "Afrekening"], jobs.map(job => {
+    ["Dataklasse", "Gevraagde prioriteit", "Bediende klasse", "Status", "Blok van toewijzing", "Kosten (credits)", "Terug (credits)", "Locatie", "Afrekening"], jobs.map(job => {
       const known = pick(JOB_STATES, job.state), raw = text(job.state), usage = pick(USAGE, job.usage);
       const state = raw === null ? UNKNOWN : add(el("span", null, "auction-state"), tag(...(known ?? JOB_STATES.UNKNOWN)), el("code", raw, "auction-raw"));
-      return [named(PRIORITIES, job.priority), named(PRIORITIES, job.tier), state, number(job.allocation_height), number(job.cost),
+      return [named(DATA_CLASSES, job.class), named(PRIORITIES, job.priority), named(PRIORITIES, job.tier), state, number(job.allocation_height), number(job.cost),
         number(job.refund), words(job.site), usage ? tag(...usage) : words(job.usage)];
     })));
 

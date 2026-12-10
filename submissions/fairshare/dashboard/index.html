@@ -100,7 +100,12 @@
       <div id="quick-body" hidden>
         <div class="section-head">
           <h2 id="quick-title">Live in deze sessie</h2>
-          <p>De veiling waar de chatdemo op biedt, en de grootboeken waarop wordt afgerekend. De cijfers verversen vanzelf.</p>
+          <p>De veiling waar de chatdemo op biedt, en de grootboeken waarop wordt afgerekend. De blokhoogte telt mee met elk nieuw blok.</p>
+        </div>
+        <div id="quick-block-panel" class="quick-block" hidden>
+          <h3>Blokstatus</h3>
+          <p class="sub">Het laatste blok van het veilinggrootboek van deze demo.</p>
+          <div id="quick-block"></div>
         </div>
         <div class="module-grid quick-grid">
           <article class="module-card" id="quick-auction" hidden>
@@ -115,6 +120,10 @@
             <div id="quick-explorer-summary"></div>
             <p class="module-link"><a class="button" href="/verkenner">Open de verkenner <svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a></p>
           </article>
+        </div>
+        <div id="quick-blocks-panel" class="quick-blocks" hidden>
+          <h3>Laatste blokken met transacties</h3>
+          <div id="quick-blocks"><p class="empty">Laden…</p></div>
         </div>
       </div>
     </section>
