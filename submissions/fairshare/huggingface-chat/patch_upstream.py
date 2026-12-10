@@ -99,7 +99,7 @@ def patched_files(source):
     # the existing model/caveat line and to the left of the absolute send button.
     anchor = "\t\t\t\t\t</form>"
     new = replace(new, anchor, """\t\t\t\t\t\t{#if !isReadOnly && !isRecording && !isTranscribing && !lastIsError}
-                            <div class="flex min-h-11 items-center py-1 pl-2.5 pr-24">
+                            <div class="flex min-h-10 items-center py-0.5 pl-2.5 pr-24">
                                 <NedcomputeComputeSlider model={currentModel.id} />
                             </div>
                         {/if}
@@ -189,39 +189,33 @@ def patched_files(source):
 
 <details bind:this={panel} class="group relative min-w-0 max-w-full">
     <summary bind:this={trigger}
-        class="flex h-8 w-fit max-w-full cursor-pointer list-none items-center gap-1.5 rounded-full border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 select-none hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600 [&::-webkit-details-marker]:hidden"
+        class="flex h-8 w-fit max-w-full cursor-pointer list-none items-center gap-1 rounded-full border border-gray-300 bg-white px-2 text-xs font-medium text-gray-700 select-none hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600 [&::-webkit-details-marker]:hidden"
         title="Snelheid en compute instellen">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" class="size-4 shrink-0" aria-hidden="true">
             <path d="M4 7h4m4 0h8M4 17h8m4 0h4"/>
             <circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>
         </svg>
         <span class="truncate">Compute</span>
-        <span class="max-sm:hidden truncate font-normal text-gray-500 dark:text-gray-300">{speedAvailable ? speedLabels[speedIndex] + " · " : ""}{computeLabels[computeIndex]}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-3 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </summary>
-    <div class="absolute bottom-full left-0 z-50 mb-2 grid max-h-[50dvh] w-[min(20rem,calc(100vw-3.5rem))] gap-4 overflow-y-auto rounded-xl border border-gray-200 bg-white p-3.5 text-xs text-gray-700 shadow-lg dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
-        <p class="font-semibold">Snelheid en compute</p>
-    <label class="flex flex-col gap-1">
+    <div class="absolute bottom-full left-0 z-50 mb-2 grid max-h-[50dvh] w-[min(15rem,calc(100vw-3.5rem))] gap-2 overflow-y-auto rounded-lg border border-gray-200 bg-white p-2.5 text-xs text-gray-700 shadow-lg dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
+    <label class="flex flex-col gap-0.5">
         <span class="flex items-center justify-between gap-2">
             <span class="font-medium">Snelheid</span>
             <span aria-live="polite">{speedAvailable ? speedLabels[speedIndex] + " · " + priceFactors[speedIndex] : "Niet beschikbaar"}</span>
         </span>
         <input type="range" min="0" max="3" step="1" value={speedIndex} disabled={!speedAvailable}
-            aria-label="Snelheid" aria-valuetext={speedLabels[speedIndex] + ", prijsfactor " + priceFactors[speedIndex]}
-            oninput={changeSpeed} class="w-full cursor-pointer accent-blue-600 disabled:opacity-40" />
-        <span class="flex justify-between opacity-70"><span>Economisch</span><span>Snel</span></span>
-        <span class="opacity-70">{speedAvailable ? "Veilingprioriteit; geen gegarandeerde wachttijd." : "Alleen beschikbaar voor veilingmodellen."}</span>
+            title={speedAvailable ? "Veilingprioriteit; geen gegarandeerde wachttijd." : "Alleen beschikbaar voor veilingmodellen."} aria-label="Snelheid (veilingprioriteit)" aria-valuetext={speedLabels[speedIndex] + ", prijsfactor " + priceFactors[speedIndex]}
+            oninput={changeSpeed} class="h-5 w-full cursor-pointer accent-blue-600 disabled:opacity-40" />
     </label>
-    <label class="flex flex-col gap-1">
+    <label class="flex flex-col gap-0.5">
         <span class="flex items-center justify-between gap-2">
             <span class="font-medium">Compute</span>
-            <span aria-live="polite">{computeLabels[computeIndex]} · max. {budgets[computeIndex]} tokens</span>
+            <span aria-live="polite">{budgets[computeIndex]} tokens</span>
         </span>
         <input type="range" min="0" max="2" step="1" value={computeIndex}
-            aria-label="Compute" aria-valuetext={computeLabels[computeIndex] + ", maximaal " + budgets[computeIndex] + " tokens"}
-            oninput={changeCompute} class="w-full cursor-pointer accent-blue-600" />
-        <span class="flex justify-between opacity-70"><span>Minder</span><span>Meer</span></span>
-        <span class="opacity-70">Uitvoerbudget; geen instelling voor interne redeneerkracht.</span>
+            title="Uitvoerbudget; geen interne redeneerkracht." aria-label="Compute (uitvoerbudget)" aria-valuetext={computeLabels[computeIndex] + ", maximaal " + budgets[computeIndex] + " tokens"}
+            oninput={changeCompute} class="h-5 w-full cursor-pointer accent-blue-600" />
     </label>
     </div>
 </details>
