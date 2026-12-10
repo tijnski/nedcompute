@@ -77,7 +77,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotIn('href="{base}/models"', menu)
         self.assertNotIn('href="{base}/settings/application"', menu)
         self.assertIn('href="{base}/models/{automatic}"', component)
-        self.assertIn('href="{base}/models/nedcompute-auto"', component)
+        self.assertNotIn("nedcompute-auto", component)
         self.assertEqual(before, {name: (source / name).read_bytes() for name in changed})
         # Test fail-closed behavior on a synthetic checkout, without touching
         # the real build tree or requiring network access.

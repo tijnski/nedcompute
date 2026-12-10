@@ -213,7 +213,8 @@ def main():
                         with opener.open(request, timeout=3) as response:
                             catalogue = json.load(response)
                         if any(
-                            model["id"] == "nedcompute-auto"
+                            # The audited model, or the auction's own when only those are listed.
+                            model["id"] in ("nedcompute-auto", "nedcompute-veiling-automatisch")
                             for model in catalogue["data"]
                         ):
                             break
