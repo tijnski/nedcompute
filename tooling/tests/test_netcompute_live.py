@@ -498,49 +498,6 @@ def test_a_deployment_can_leave_a_section_of_the_page_out(session):
     contents = '<li><a href="#comparison">'
     without = home(hidden=["comparison"])
     assert contents in shown and contents not in without and '<li hidden><a href="#comparison">' in without
-
-
-def test_a_deployment_can_present_the_pages_in_its_own_words(session, tmp_path):
-    import json as _json
-
-    from inferentienet.netcompute.__main__ import cloud_options, load_wording  # noqa: F401
-
-    # The table: whole phrases, applied in order; text that could break a page is refused.
-    path = tmp_path / "wording.json"
-    path.write_text(_json.dumps([["Synthetische demo", "Demonstratie"], ["Stand laden…", "Even geduld…"]]))
-    wording = load_wording(path)
-    assert wording == ((b"Synthetische demo", b"Demonstratie"), ("Stand laden…".encode(), "Even geduld…".encode()))
-    for wrong in ({"a": "b"}, [["a"]], [["", "b"]], [["a", "b<"]], [["a", 'b"']], [["a\n", "b"]], [[1, "b"]], [["a", "b"]] * 201):
-        path.write_text(_json.dumps(wrong))
-        with pytest.raises(ValueError, match="wording file"):
-            load_wording(path)
-    with pytest.raises(ValueError, match="wording file"):
-        load_wording(tmp_path / "missing.json")
-
-    with_words = home(wording=wording)
-    plain = home()
-    assert "Demonstratie" in with_words and "Synthetische demo" not in with_words
-    assert "Synthetische demo" in plain
-    # Pages, scripts and JSON get it; other content does not.
-    def fetch(url, path):
-        with urlopen(url + path, timeout=10) as response:
-            return response.status, response.headers.get("Content-Type"), response.read()
-
-    with serve(session, wording=wording) as (server, url):
-        thread = Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            for path in ("/", "/demo", "/verkenner", "/veiling", "/over", "/app.js", "/lib.js", "/views.js", "/live.js",
-                         "/auction.js", "/api/snapshot", "/api/config"):
-                status, kind, body = fetch(url, path)
-                assert status == 200 and not re.search(b"(?i)Synthetische demo", body), path
-            assert b"Demonstratie" in fetch(url, "/")[2]
-            assert b"Even geduld" in fetch(url, "/live.js")[2]
-            assert fetch(url, "/favicon.svg")[2] == (Path(__file__).resolve().parent / "favicon.svg").read_bytes()
-        finally:
-            server.shutdown()
-            server.server_close()
-            thread.join(timeout=3)
     # A section of another page can be shown on the home page instead: same markup and ids, in
     # front of the home page's guide to the other pages, and no longer linked where it was.
     moved = home(home=["security"], hidden=["network"])
@@ -588,6 +545,57 @@ def test_a_deployment_can_present_the_pages_in_its_own_words(session, tmp_path):
     for wrong in ("netwerk", "page-overzicht", "Network", "title"):
         with pytest.raises(ValueError, match="Unknown page section"):
             serve(session, hidden=[wrong])  # no section, a whole page, or not a name: refused at start
+
+
+def test_a_deployment_can_present_the_pages_in_its_own_words(session, tmp_path):
+    from threading import Thread
+    from urllib.request import urlopen
+
+    from inferentienet.netcompute.__main__ import serve
+
+    def fetch(path, **options):
+        server, url = serve(session, **options)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urlopen(url + path, timeout=10) as response:
+                return response.read()
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    paths = ("/", "/verkenner", "/live.js", "/api/config")
+    plain = {path: fetch(path) for path in (*paths, "/style.css", "/favicon.svg")}
+    from server import load_wording  # the launcher has put the dashboard on the path
+
+    # The table: whole phrases, applied in order; text that could break a page is refused.
+    table = tmp_path / "wording.json"
+    pairs = [
+        ["Gedeelde AI-capaciteit", "Samen rekenen"],
+        ["Stand laden…", "Even geduld…"],
+        ["De live demonstratie is nu niet bereikbaar", "De demo is er even niet"],
+        ["live_demo", "live_voorbeeld"],
+    ]
+    table.write_text(json.dumps(pairs))
+    wording = load_wording(table)
+    assert wording == tuple((old.encode(), new.encode()) for old, new in pairs)
+    refused = ({"a": "b"}, [["a"]], [["", "b"]], [["a", "b<"]], [["a", 'b"']], [["a\n", "b"]], [[1, "b"]])
+    for wrong in (*refused, [["a", "b"]] * 201):
+        table.write_text(json.dumps(wrong))
+        with pytest.raises(ValueError, match="wording file"):
+            load_wording(table)
+    with pytest.raises(ValueError, match="wording file"):
+        load_wording(tmp_path / "missing.json")
+
+    # The launcher hands the table to the portal: a page, a script and JSON are in its words.
+    for path, (old, new) in zip(paths, wording, strict=True):
+        assert old in plain[path] and new not in plain[path], path
+        body = fetch(path, wording=wording)
+        assert new in body and old not in body, path
+        assert body == plain[path].replace(old, new) or path == "/api/config", path
+    # Anything else is sent as it is.
+    for path in ("/style.css", "/favicon.svg"):
+        assert fetch(path, wording=wording) == plain[path], path
 
 
 def test_a_closed_session_accepts_nothing(tmp_path):

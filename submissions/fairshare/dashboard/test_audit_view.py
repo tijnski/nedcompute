@@ -235,9 +235,10 @@ assert len(audit_view.TOTALS) == 22 and set(audit_view.TOTALS) == set(totals()) 
 html = audit_view.page(FIXTURE).decode("utf-8")
 assert html.startswith("<!doctype html>\n<html lang=\"nl\">") and "<title>Audit &amp; privacy | NEDcompute</title>" in html
 assert "<h1>Audit &amp; privacy</h1>" in html and BIG in html
-assert not re.search(r"<script|<style|<img|<iframe|\sstyle=|\son[a-z]+=", html), "no inline script, style or handler"
+# The one image of a page is the logo in the header, a file of this portal.
+assert not re.search(r"<script|<style|<img(?! class=.brand-logo. src=./nedcompute-logo\.svg. )|<iframe|\sstyle=|\son[a-z]+=", html), "no inline script, style or handler"
 assert set(re.findall(r'(?:href|src)="([^"]*)"', html)) == {
-    "/favicon.svg", "/style.css", "#main", "/", "/chat", "/organisaties", "/capaciteit",
+    "/favicon.svg", "/nedcompute-logo.svg", "/style.css", "#main", "/", "/chat", "/organisaties", "/capaciteit",
     "/routering", "/verrekening", "/veiligheid", "/over", "/audit", "/api/audit/v1",
     "/veiligheid#mock-validatoren",
 }
@@ -276,7 +277,7 @@ with sync_playwright() as pw:
     # ── Organisation view: structure, status labels, totals, envelopes ─────────────────────
     with viewer(audit=FIXTURE) as base:
         bodies = browse(page, base + "/audit")
-        assert set(bodies) - {"/favicon.svg"} == {"/audit", "/style.css"}, sorted(bodies)
+        assert set(bodies) - {"/favicon.svg", "/nedcompute-logo.svg"} == {"/audit", "/style.css"}, sorted(bodies)
         expect(page).to_have_title("Audit & privacy | NEDcompute")
         expect(page.locator("html")).to_have_attribute("lang", "nl")
         expect(page.get_by_role("banner")).to_have_count(1)
@@ -288,7 +289,7 @@ with sync_playwright() as pw:
         assert page.locator("main > section:not([aria-labelledby])").count() == 0
         expect(page.locator(".page-head")).to_contain_text("gesimuleerde inferentie")
         expect(page.locator(".page-head")).to_contain_text("lokale ontwikkelsetup van één partij, geen ceremonie")
-        assert page.locator("img, script, style, [style]").count() == 0
+        assert page.locator("img:not(.brand-logo), script, style, [style]").count() == 0
         assert page.evaluate("performance.getEntriesByType('resource').every(r => new URL(r.name).origin === location.origin)")
         assert "Seravek" in page.evaluate("getComputedStyle(document.body).fontFamily"), "portal stylesheet applied"
         status, headers, body = get(base + "/audit")

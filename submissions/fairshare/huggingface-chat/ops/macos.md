@@ -71,6 +71,13 @@ The deployed Caddy configuration is
 Cloudflare tunnel. It serves the allowlisted NEDcompute portal pages at `/`, retains
 `/chat` and `/chat/*`, and redirects `www` to the canonical hostname. The read-only auction
 page needs `/veiling`, `/auction.js` and `/api/auction/v1/state` in that allowlist.
+The header logo needs `/nedcompute-logo.svg` there (the white logo and the two marks are
+allowed as well). A static file of the portal that is not in the allowlist answers 404 on the
+public address while it works on the loopback port.
+
+The edge cache in front of the host keeps files under `/chat/chatui/` for four hours
+(`max-age=14400`); portal pages, scripts and logo files are not cached. A changed chat asset
+therefore gets a new file name, as the mark did (`nedcompute-mark.svg`).
 
 ### Demonstration engine
 
@@ -128,6 +135,7 @@ The owner asked on 10 December 2026 for a site that a new visitor can take in: s
 | `--hide-section network`, `ladder` | On the home page: the route map and the ladder of fixture, simulation, mock runtime and live. |
 | `--hide-section comparison` | On `/capaciteit`: the scenario comparison, a fixed copy of earlier offline simulations, with its link in that page's table of contents. |
 | `--hide-section auction-providers` | On `/veiling`: the table of the four organisations' configured capacity, which is configuration and not a measurement. |
+| `--hide-section auction-notice` | On `/veiling`: the notice under the heading ("Synthetische demo: …"), at the owner's instruction of 10 December. The banner on every page and the line under the chat's message field stay. |
 
 A section is named by its id, by the heading that labels it, or by its label. It stays in the document, marked hidden, so the page's scripts keep working; it is not displayed and not read out. Labels on the data itself are not touched: an attempt that a gateway executed with the mock runtime still says so. A name that is on none of the portal's pages, or a page the menu does not have, stops the service at start.
 

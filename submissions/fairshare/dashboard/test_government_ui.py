@@ -250,7 +250,7 @@ with sync_playwright() as pw:
             policy = response.headers["Content-Security-Policy"]
         assert policy.startswith("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'")
         # A blocked inline style or script would be logged as a console error and fail the run below.
-        assert page.locator("img, script:not([src]), style").count() == 0
+        assert page.locator("img:not(.brand-logo), script:not([src]), style").count() == 0
         assert page.evaluate("performance.getEntriesByType('resource').every(r => new URL(r.name).origin === location.origin)")
         fonts = page.evaluate("getComputedStyle(document.body).fontFamily")
         assert "Seravek" in fonts and "sans-serif" in fonts

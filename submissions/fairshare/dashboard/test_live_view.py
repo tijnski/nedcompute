@@ -433,12 +433,13 @@ def contract_checks():
         assert f"<h1>{title}</h1>" in html and '<main id="main" tabindex="-1">' in html
         assert '<a class="skip" href="#main">Naar hoofdinhoud</a>' in html
         assert re.findall(r"<script[^>]*>", html) == ['<script type="module" src="/live.js">']
-        assert not re.search(r"<style|<img|<iframe|\sstyle=|\son[a-z]+=|\stitle=", html), "no inline style, handler or title attribute"
+        # The one image of a page is the logo in the header, a file of this portal.
+        assert not re.search(r"<style|<img(?! class=.brand-logo. src=./nedcompute-logo\.svg. )|<iframe|\sstyle=|\son[a-z]+=|\stitle=", html), "no inline style, handler or title attribute"
         assert "Alleen lezen" not in html and '<p class="read-only">Live demonstratie</p>' in html
         assert "Live demonstratie met synthetische gegevens." in html and "synthetische fixture" not in html
         assert f'<a href="{path}" aria-current="page">{title}</a>' in html
         assert set(re.findall(r'(?:href|src)="([^"]*)"', html)) == {
-            "/favicon.svg", "/style.css", "/live.js", "#main", "/", "/chat", "/organisaties", "/capaciteit", "/routering",
+            "/favicon.svg", "/nedcompute-logo.svg", "/style.css", "/live.js", "#main", "/", "/chat", "/organisaties", "/capaciteit", "/routering",
             "/verrekening", "/veiligheid", "/over", "/demo", "/verkenner"}  # fmt: skip
     demo = live_view.demo_page(config).decode("utf-8")
     assert [title for title in STEP_TITLES.values() if f"<h3>{title}</h3>" in demo] == list(STEP_TITLES.values())
@@ -760,7 +761,7 @@ def browser_checks():
             expect(ledgers).to_have_text(["Marktgrootboek, blok 14", "Auditgrootboek, blok 7"])
             assert ledgers.evaluate_all("els => els.map(e => e.getAttribute('href'))") == ["/verkenner#market-14", "/verkenner#audit-7"]
             expect(page.locator("#recent-jobs")).to_have_text("Nog geen opdrachten in deze sessie.")
-            assert page.locator("img, style, [style], [title]").count() == 0 and page.locator("script").count() == 1
+            assert page.locator("img:not(.brand-logo), style, [style], [title]").count() == 0 and page.locator("script").count() == 1
             assert page.evaluate("performance.getEntriesByType('resource').every(r => new URL(r.name).origin === location.origin)")
             assert "Seravek" in page.evaluate("getComputedStyle(document.body).fontFamily"), "portal stylesheet applied"
             settled()
@@ -1135,7 +1136,7 @@ def browser_checks():
                 len(block["transactions"]) for blocks in planted.chains.values() for block in blocks))  # fmt: skip
             for label, html in (("/demo", demo_html), ("/verkenner", probe.content().encode())):
                 assert not leaked(html), (label, leaked(html))
-            assert probe.locator("img, iframe, [onerror], main script, [style]").count() == 0
+            assert probe.locator("img:not(.brand-logo), iframe, [onerror], main script, [style]").count() == 0
             expected = {"/demo", "/verkenner", "/live.js", "/style.css", "/api/live/v1/state", "/api/live/v1/explorer",
                         "/api/live/v1/jobs", "/api/live/v1/jobs/j-0001"}  # fmt: skip
             assert expected <= set(bodies), sorted(expected - set(bodies))
@@ -1189,7 +1190,7 @@ def browser_checks():
                 local_time(offers["time_ms"]), "3", "4 van 4: gemeenten, ministerie, provincie, uitvoering",
                 tx_root[:12] + "…" + tx_root[-6:], state_root[:12] + "…" + state_root[-6:]])  # fmt: skip
             expect(page.locator("#market-5").get_by_role("cell").nth(2)).to_have_text("3 van 4: ministerie, uitvoering, provincie")
-            assert page.locator("[title]").count() == 0 and page.locator("img, style, [style]").count() == 0
+            assert page.locator("[title]").count() == 0 and page.locator("img:not(.brand-logo), style, [style]").count() == 0
 
             # Keyboard only: skip link, the chain-id disclosure, the table region, the first block.
             page.keyboard.press("Tab")

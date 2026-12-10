@@ -15,7 +15,15 @@ from inferentienet.block_market.policy import SERVICES
 from inferentienet.catalog import DATA_DIR
 from inferentienet.httpjson import request_json
 from inferentienet.netcompute.api import api_profile
-from inferentienet.netcompute.auction import CONTRACT, MODELS, PREFIX, Refused, auction_profile
+from inferentienet.netcompute.auction import (
+    CONTRACT,
+    EXPLORER_FIELDS,
+    EXPLORER_ROLES,
+    MODELS,
+    PREFIX,
+    Refused,
+    auction_profile,
+)
 from inferentienet.onchain_market.protocol import MarketRejected
 from inferentienet.providers.backends import DEMO_MESSAGES
 
@@ -102,6 +110,46 @@ def test_every_priority_is_cleared_in_a_block_and_pays_by_its_multiplier(tmp_pat
         public = json.dumps(view)
         assert QUESTION[0]["content"] not in public and "worker-" not in public
         assert not any(token in public for token in auction.service.profiles)
+
+        # The same ledger in the shape of the portal's explorer: the certified blocks that hold
+        # a transaction, with the block of every settlement that a receipt links to.
+        ledger = auction.explorer()
+        assert ledger["id"] == "auction" and ledger["chain"] == auction.seq.chain
+        assert (ledger["quorum"], len(ledger["validators"])) == (3, 4) and ledger["height"] >= view["block"][
+            "height"
+        ]
+        assert ledger["vote_signatures"] == ledger["transaction_signatures"] == "ed25519+mldsa65"
+        heights = [block["height"] for block in ledger["blocks"]]
+        assert heights == sorted(heights, reverse=True) and len(heights) == len(set(heights)) <= 48
+        assert all(block["transactions"] and len(block["signers"]) >= 3 for block in ledger["blocks"])
+        settled = {
+            block["height"]
+            for block in ledger["blocks"]
+            for tx in block["transactions"]
+            if tx["kind"] == "settle"
+        }
+        assert {job["terminal_height"] for job in auction.seq.state["jobs"].values()} <= settled
+        shown = [tx for block in ledger["blocks"] for tx in block["transactions"]]
+        assert {tx["kind"] for tx in shown} >= {"bid", "dispatch", "settle"}
+        # A signer is shown as a role. No account name, no prompt digest, no signed receipt.
+        assert {tx["actor"] for tx in shown} <= {*EXPLORER_ROLES.values(), "deelnemer"}
+        assert all(set(tx["fields"]) <= {*EXPLORER_FIELDS, "tier"} for tx in shown)
+        public = json.dumps(ledger)
+        assert QUESTION[0]["content"] not in public and "worker-" not in public
+        assert not any(
+            name in public for name in auction.seq.state["actors"] if name not in ledger["validators"]
+        )
+        hidden = ("prompt", "submission", "account")
+        assert not any(
+            job[key] in public for job in auction.seq.state["jobs"].values() for key in hidden if job.get(key)
+        )
+        assert not any(token in public for token in auction.service.profiles)
+        # The portal's explorer answer takes it as it is, and nothing when the market cannot give it.
+        assert (
+            auction_view.AuctionView(auction).chain() == auction.explorer()
+            or ledger["height"] < auction.explorer()["height"]
+        )
+        assert auction_view.AuctionView(object()).chain() is None
 
 
 def test_only_the_public_chat_profile_sends_its_own_text_and_a_priority_needs_its_grant(tmp_path):

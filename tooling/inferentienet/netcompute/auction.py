@@ -62,7 +62,11 @@ EXPLORER_FIELDS = (
     "input_tokens", "output_tokens", "source", "native_receipt", "attempt",
 )  # fmt: skip
 # The signer is shown as a role, never as an account name.
-EXPLORER_ROLES = {"employee": "medewerker (synthetisch)", "provider": "aanbieder", "org_admin": "organisatiebeheer"}
+EXPLORER_ROLES = {
+    "employee": "medewerker (synthetisch)",
+    "provider": "aanbieder",
+    "org_admin": "organisatiebeheer",
+}
 
 
 class Refused(Exception):
@@ -269,7 +273,9 @@ class Auction:
             for index, tx in enumerate(record["block"]["transactions"]):
                 payload = tx["payload"] if type(tx.get("payload")) is dict else {}
                 fields = {
-                    key: str(payload[key])[:80] for key in EXPLORER_FIELDS if type(payload.get(key)) in (str, int)
+                    key: str(payload[key])[:80]
+                    for key in EXPLORER_FIELDS
+                    if type(payload.get(key)) in (str, int)
                 }
                 if type(payload.get("priority")) is str:
                     fields["tier"] = payload["priority"][:80]

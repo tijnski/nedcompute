@@ -624,7 +624,7 @@ def browser_checks():
             # A browser fetches the icon when it sees fit (headless Chromium on Linux did not); the rest is
             # exactly what the page needs.
             needed = {"/veiling", "/style.css", "/auction.js", "/api/auction/v1/state"}
-            assert needed <= set(seen) <= needed | {"/favicon.svg"}, set(seen)
+            assert needed <= set(seen) <= needed | {"/favicon.svg", "/nedcompute-logo.svg"}, set(seen)
             assert seen.count("/api/auction/v1/state") >= 3
             bodies = [(path, call(base, path)[2]) for path in sorted(needed | {"/favicon.svg"}) + ["/api/config", "/"]]
             received = page.evaluate("async () => (await fetch('/api/auction/v1/state', {cache: 'no-store'})).text()").encode("utf-8")

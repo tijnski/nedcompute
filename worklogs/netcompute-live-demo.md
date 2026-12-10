@@ -114,3 +114,16 @@ Owner's instructions: the #22 chat panel closed when a slider was pressed and it
 - **Integrator note, portal UI and server (starter dashboard workstream):** `server.py` gets `make_handler(..., wording=())`, applied to every text response it sends; `portal_shell.py`, `index.html` and `style.css` get the logo markup. Default responses are byte-identical to before.
 - **Integrator note, chat package (#16/#22):** `patch_upstream.py` writes the logo and icon assets and removes the Models link; `adapter.ts` sends the speed only for the automatic model; the generated control component is rewritten.
 - Remaining mock or unknown: unchanged from the fourth follow-up, with one addition: the wording table changes what the pages say, never what the backend did; a recorded digest or identifier containing a replaced phrase would be shown changed, which the table's own rules (whole phrases of visible text) are meant to avoid.
+
+## 10 December 2026, midday: repairs on the demo host, the auction's ledger in the Verkenner, two home cards
+
+Owner's instructions: two quick widgets on the home page for Verkenner and Veiling; remove the notice under the Veiling heading; push to production without running the tests first. Commits `3fbca26`, `31243ea` and the test and document commit after them.
+
+- Found on the live site and repaired: the launcher never passed `--wording` to the portal (`netcompute/__main__.py`); the chat patch named an icon file the pinned Chat UI does not have, so the chat build of the morning had failed and the chat was still the #22 build; the web server's allowlist lacked the logo file.
+- `tooling/inferentienet/block_market/sequencer.py`, `netcompute/auction.py`, `submissions/fairshare/dashboard/server.py`, `auction_view.py`, `live_view.py`, `live.js`: the auction's ledger as a third ledger in the Verkenner, a link from a settlement's page to its block.
+- `submissions/fairshare/dashboard/index.html`, `app.js`, `style.css`: the section "Live in deze sessie" with the two cards.
+- `submissions/fairshare/huggingface-chat/patch_upstream.py`: the mark under its own file names, because of the edge cache; `ops/wording-public-demo.json`: four more pairs; `ops/macos.md`: the allowlist, the cache and the new section name.
+- Tests: `tooling/tests/test_netcompute_live.py` (the wording test, rewritten so that it runs and checks the launcher's handover), `test_netcompute_auction.py` (the explorer view and what it must not show), four dashboard scripts (the header logo is the one image a page may hold).
+- Demo host: backend release `3fbca2613f38`, chat UI `hf-4c3e8dbcc6af-20261210g`; agent arguments gained `--hide-section auction-notice`; backups in `config/backups/pre-3fbca2613f38-20261210-123530`. Rollback: the previous backend is `a0e160b6d7bf` (restore the agent plist from that backup first, the older release does not know the new section name), the previous chat UI `hf-4c3e8dbcc6af-20261210b`.
+- **Integrator note, block market (#14):** `Sequencer.recent` is new and read-only for the market itself.
+- Remaining mock or unknown: unchanged; the full gate has not run on this head.
