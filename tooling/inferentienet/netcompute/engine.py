@@ -67,6 +67,11 @@ DEFAULT = BUDGETS["interactief"]
 THINK = re.compile(r"<think>.*?</think>", re.S)
 SENTENCE = re.compile(r"[.!?](?=\s|$)")
 PAUSE_S = 20  # an engine that failed is left alone this long
+PROOF_S = 15  # an answer this recent shows that an engine works, whatever one late answer says
+BUSY = 4  # with this many requests in flight an engine yields to one that has fewer
+# What an answer costs besides writing its tokens, and how much slower an engine writes
+# when it serves several requests at once. Both measured on the demonstration host.
+OVERHEAD_S, UNDER_LOAD = 1.0, 0.8
 # A class with a deadline this short counts it from the moment the request was submitted:
 # the time it waited for its block and its turn is the engine's time no longer.
 DEADLINES = {"kritiek": 5.0}
@@ -123,6 +128,8 @@ class Engine:
     last_ok: bool | None = None
     down_until: float = 0.0
     reachable: bool | None = None  # what the last probe found; None without a watch
+    active: int = 0  # requests in flight
+    last_success: float = 0.0  # monotonic time of the last answer
     # The public record of the meter in front of this engine: issuer and its two public keys.
     meter: dict | None = None
 
@@ -283,11 +290,19 @@ class DemoEngine:
             self.hints.pop(self.key(messages), None)
 
     def order(self, site):
-        """Engines of this site first, the others after them as a reserve."""
+        """Engines of this site first, the others after them as a reserve.
+
+        An engine that is busy yields to one that has fewer requests in flight, so that a
+        burst is spread over the engines and does not queue at one of them.
+        """
         now = time.monotonic()
         with self.lock:
-            ready = [engine for engine in self.engines if now >= engine.down_until]
-        return sorted(ready, key=lambda engine: site not in engine.sites)
+            ready = [
+                (engine.active // BUSY, site not in engine.sites, index, engine)
+                for index, engine in enumerate(self.engines)
+                if now >= engine.down_until
+            ]
+        return [row[3] for row in sorted(ready, key=lambda row: row[:3])]
 
     # --- the backend interface ----------------------------------------------------------
     def generate(self, request, timeout_s):
@@ -311,8 +326,10 @@ class DemoEngine:
         return self.mock.generate(request, timeout_s)
 
     def ask(self, engine, request, left, tokens, brevity):
-        # Never more than the request reserved: a measured count has to fit its reservation.
-        limit = min(request.max_output_tokens, max(16, min(tokens, int((left - 0.8) * engine.tokens_per_s))))
+        # What the engine can write in the time that is left, also when it is busy; and never
+        # more than the request reserved: a measured count has to fit its reservation.
+        writable = int((left - OVERHEAD_S) * engine.tokens_per_s * UNDER_LOAD)
+        limit = min(request.max_output_tokens, max(16, min(tokens, writable)))
         messages = briefed(request.messages, brevity)
         body = {
             "model": engine.model,
@@ -327,10 +344,15 @@ class DemoEngine:
         job = str(request.request_id).replace("-", "")
         if engine.meter and self.ledger and RUNTIME_REF.fullmatch(job):
             headers.update({"X-Meter-Job": job, "X-Meter-Ledger": "meter/" + self.ledger})
+        if engine.meter:
+            # The meter gives up on its engine when this caller does.
+            headers["X-Meter-Timeout"] = f"{left:.1f}"
         outgoing = urllib.request.Request(
             engine.base_url + "/chat/completions", json.dumps(body).encode(), headers
         )
         started = time.monotonic()
+        with self.lock:
+            engine.active += 1
         try:
             with self.opener.open(outgoing, timeout=left) as response:
                 if response.status != 200:
@@ -344,19 +366,33 @@ class DemoEngine:
                 text = whole(text)
             usage = reply.get("usage") or {}
             receipt = (reply.get("meter") or {}).get("wire") if engine.meter else None
-        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
+        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
             # Covers timeouts, refusals and a closed tunnel. The secret never reaches a log.
+            late = isinstance(error, TimeoutError) or isinstance(getattr(error, "reason", None), TimeoutError)
+            now = time.monotonic()
             with self.lock:
+                engine.active -= 1
                 engine.failed += 1
                 engine.last_ok = False
-                engine.down_until = time.monotonic() + PAUSE_S
-            self.log(f"demo engine {engine.id} did not answer; simulated text until it does")
+                # One answer that missed its deadline says little about an engine that answered
+                # others moments ago. Any other failure, or lateness without such an answer,
+                # leaves the engine alone for a while.
+                paused = not late or now - engine.last_success > PROOF_S
+                if paused:
+                    engine.down_until = now + PAUSE_S
+            self.log(
+                f"demo engine {engine.id} did not answer; simulated text until it does"
+                if paused
+                else f"demo engine {engine.id} was late for one request; simulated text for that one"
+            )
             return None
         elapsed = round((time.monotonic() - started) * 1000)
         with self.lock:
+            engine.active -= 1
             engine.served += 1
             engine.last_ok = True
             engine.last_ms = elapsed
+            engine.last_success = time.monotonic()
         finish = choice.get("finish_reason")
         return BackendResult(
             request.request_id,

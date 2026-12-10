@@ -181,6 +181,41 @@ def test_the_engine_of_the_executing_site_comes_first_and_another_is_its_reserve
         assert [row["status"] for row in backend.status()] == ["paused", "online"]
 
 
+def test_a_late_answer_does_not_pause_an_engine_that_answered_moments_ago():
+    """Under a burst an urgent answer may miss its deadline; the engine still serves the others."""
+    with fake_engine("snel") as (fast, _), fake_engine("traag", delay=4.0) as (slow, _):
+        backend = DemoEngine([engine(fast)], "elders")
+        (row,) = backend.engines
+        assert ask(backend).content == "snel"  # the engine works
+        row.base_url = slow  # and is then too slow for one urgent request
+        backend.hint(QUESTION, "kritiek")
+        assert ask(backend).content.startswith("[gesimuleerd]")
+        assert backend.status()[0]["failed"] == 1 and backend.status()[0]["status"] != "paused"
+        row.base_url = fast  # it is asked again at once
+        backend.hint(QUESTION, "kritiek")  # a new urgent request, with its own five seconds
+        assert ask(backend).content == "snel"
+        # Lateness without a recent answer leaves the engine alone, as any other failure does.
+        row.base_url, row.last_success = slow, time.monotonic() - 60
+        backend.hint(QUESTION, "kritiek")
+        assert ask(backend).content.startswith("[gesimuleerd]")
+        assert backend.status()[0]["status"] == "paused" and row.active == 0
+
+
+def test_a_busy_engine_yields_to_one_with_fewer_requests_in_flight():
+    with fake_engine("van nul") as (first, _), fake_engine("van een") as (second, _):
+        rows = [
+            Engine("gpu0", first, "a", "A", "GPU", "sleutel", ("min-rc1",)),
+            Engine("gpu1", second, "b", "B", "GPU", "sleutel", ("uvo-rc1",)),
+        ]
+        backend = DemoEngine(rows, "elders")
+        assert ask(backend, "min-rc1").content == "van nul"
+        rows[0].active = 4  # four requests in flight at the site's own engine
+        assert ask(backend, "min-rc1").content == "van een"
+        rows[1].active = 4  # both busy: the site's own again
+        assert ask(backend, "min-rc1").content == "van nul"
+        assert (rows[0].active, rows[1].active) == (4, 4)  # every request left the count as it found it
+
+
 def test_the_engine_file_is_private_and_names_loopback_addresses_only(tmp_path):
     def write(rows, mode=0o600):
         path = tmp_path / "engines.json"

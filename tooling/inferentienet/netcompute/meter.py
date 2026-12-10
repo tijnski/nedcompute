@@ -190,21 +190,22 @@ class Meter:
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         self.lock, self.signed = threading.Lock(), 0
 
-    def forward(self, path, authorization, body=None):
+    def forward(self, path, authorization, body=None, timeout_s=None):
+        """Pass a request to the engine. ``timeout_s`` is how long the caller itself will wait."""
         headers = {"Authorization": authorization or ""}
         data = None
         if body is not None:
             data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
         ask = urllib.request.Request(self.engine + path, data, headers)
         try:
-            with self.opener.open(ask, timeout=self.timeout_s) as response:
+            with self.opener.open(ask, timeout=min(self.timeout_s, timeout_s or self.timeout_s)) as response:
                 return response.status, response.read(MAX_REPLY)
         except urllib.error.HTTPError as error:
             return error.code, b'{"error":"engine_refused"}'
         except (OSError, ValueError):
             return 502, b'{"error":"engine_unavailable"}'
 
-    def complete(self, body, authorization, job=None, audience=None):
+    def complete(self, body, authorization, job=None, audience=None, timeout_s=None):
         """Run one request on the engine and sign for what it reported.
 
         A request that names neither a job nor a ledger is passed on within the same bounds
@@ -217,7 +218,7 @@ class Meter:
             raise MeterError(400, "ledger_required")
         messages, limit = check(body, self.record["model"])
         started = int(time.time() * 1000)
-        status, raw = self.forward("/chat/completions", authorization, {**body, "stream": False})
+        status, raw = self.forward("/chat/completions", authorization, {**body, "stream": False}, timeout_s)
         finished = int(time.time() * 1000)
         if status != 200:
             raise MeterError(status if status in (401, 403, 429) else 502, "engine_did_not_answer")
@@ -258,6 +259,15 @@ class Meter:
         with self.lock:
             self.signed += 1
         return {**reply, "meter": {"issuer": self.record["issuer"], "claim": claim, "wire": wire}}
+
+
+def patience(value):
+    """How long the caller says it will wait, in seconds; nothing when it does not say."""
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        return None
+    return seconds if 0.5 <= seconds <= 600 else None
 
 
 def handler(meter):
@@ -302,6 +312,7 @@ def handler(meter):
                     self.headers.get("Authorization"),
                     self.headers.get("X-Meter-Job"),
                     self.headers.get("X-Meter-Ledger"),
+                    patience(self.headers.get("X-Meter-Timeout")),
                 )
                 self.send(200, json.dumps(answer).encode())
             except MeterError as error:

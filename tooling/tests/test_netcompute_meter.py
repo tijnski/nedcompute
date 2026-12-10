@@ -35,7 +35,7 @@ KEY = "Bearer sleutel"
 
 
 @contextmanager
-def fake_engine(reply="Amsterdam.", *, usage=(412, 9), key=KEY):
+def fake_engine(reply="Amsterdam.", *, usage=(412, 9), key=KEY, delay=0.0):
     """An OpenAI-compatible engine on loopback that reports the usage it is told to."""
     seen = []
 
@@ -45,10 +45,13 @@ def fake_engine(reply="Amsterdam.", *, usage=(412, 9), key=KEY):
 
         def answer(self, status, value):
             data = json.dumps(value).encode()
-            self.send_response(status)
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+            try:
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            except OSError:
+                pass  # the caller gave up waiting
 
         def do_GET(self):
             ok = self.headers.get("Authorization") == key
@@ -57,6 +60,7 @@ def fake_engine(reply="Amsterdam.", *, usage=(412, 9), key=KEY):
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             seen.append(body)
+            time.sleep(delay)
             if self.headers.get("Authorization") != key:
                 self.answer(401, {"error": "refused"})
                 return
@@ -189,6 +193,16 @@ def test_an_answer_without_a_usable_count_or_from_a_refusing_engine_gets_no_rece
         assert request_json(url + "/models", None, {"Authorization": KEY}, timeout=5)[0] == 200
     with pytest.raises(metering.MeterError):
         metering.Meter(*metering.load(tmp_path / "key"), "http://10.0.0.5:8000/v1")
+
+
+def test_a_meter_gives_up_on_its_engine_when_its_caller_does(tmp_path):
+    with fake_engine(delay=1.5) as (engine, _), meter_service(tmp_path / "m", engine) as (_, _, meter):
+        started = time.monotonic()
+        with pytest.raises(metering.MeterError) as refused:
+            meter.complete(body(), KEY, JOB, LEDGER, timeout_s=0.5)
+        assert refused.value.status == 502 and time.monotonic() - started < 1.2 and meter.signed == 0
+    assert metering.patience("2.5") == 2.5 and metering.patience(None) is None
+    assert [metering.patience(value) for value in ("x", "0", "9999", "nan")] == [None] * 4
 
 
 def ledger_state(record, sites=("min-rc1",)):
