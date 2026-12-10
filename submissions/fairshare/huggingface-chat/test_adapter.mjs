@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { nedcomputeBody, nedcomputeBlockedPath } from "./adapter.ts";
+import { nedcomputeBody, nedcomputeBlockedPath, nedcomputeBudgetFromCookie } from "./adapter.ts";
 
 const valid = () => ({
 	model: "nedcompute-auto",
@@ -17,7 +17,7 @@ test("emits only audited gateway keys with per-session attribution", () => {
 		userID: "nedchat_" + "a".repeat(64),
 		"nedcompute.session": "0123456789abcdef01234567",
 	});
-	assert.equal(body.max_tokens, 256);
+	assert.equal(body.max_tokens, 128);
 	assert.deepEqual(body.messages, [{ role: "user", content: "Hallo" }]);
 });
 
@@ -39,5 +39,20 @@ test("disabled features stay inaccessible while chat/history routes work", () =>
 	}
 	for (const path of ["/", "/conversation", "/conversation/id", "/conversation/id/stream", "/api/v2/models", "/api/v2/conversations"]) {
 		assert.equal(nedcomputeBlockedPath(path), false, path);
+	}
+});
+
+test("compute slider changes only the bounded output reservation", () => {
+	for (const budget of [64, 128, 256]) {
+		const body = nedcomputeBody({ ...valid(), budget });
+		assert.equal(body.max_tokens, budget);
+		assert.equal(body.model, valid().model);
+		assert.equal(nedcomputeBudgetFromCookie("other=1; nedcompute_budget=" + budget), budget);
+	}
+	for (const budget of [undefined, 0, 999, "256", null]) {
+		assert.equal(nedcomputeBody({ ...valid(), budget }).max_tokens, 128);
+	}
+	for (const cookie of [null, "", "nedcompute_budget=999", "nedcompute_budget=64; nedcompute_budget=256"]) {
+		assert.equal(nedcomputeBudgetFromCookie(cookie), 128);
 	}
 });

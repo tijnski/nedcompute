@@ -161,11 +161,11 @@ def front(gateway, auction):
                 messages.append({"role": ROLES[item["role"]], "content": item["content"]})
             if not 1 <= sum(len(item["content"].encode("utf-8")) for item in messages) <= 16_000:
                 raise APIError(400, "input_bound_exceeded", "messages")
+            metadata = value.get("metadata")
+            chat = type(metadata) is dict and str(metadata.get("userID", "")).startswith("nedchat_")
             try:
                 completion, job = auction.complete(messages, MODELS[value["model"]], max_tokens=limit)
             except Refused as refusal:
-                metadata = value.get("metadata")
-                chat = type(metadata) is dict and str(metadata.get("userID", "")).startswith("nedchat_")
                 if refusal.code == "budget_limit" and chat:
                     said = {"role": "assistant", "content": LIMIT_REACHED}
                     self.answer(
@@ -184,8 +184,11 @@ def front(gateway, auction):
                 status, code = REFUSALS.get(refusal.code, (409, "veiling_geweigerd_" + refusal.code[:48]))
                 raise APIError(status, code) from None
             choice = completion["choices"][0]
-            text = choice["message"]["content"] + "\n\n" + auction.footer(job, completion)
-            if auction.source(completion) and sum(item["role"] == "user" for item in messages) == 1:
+            if chat:
+                text = choice["message"]["content"] + "\n\n---\n\n" + auction.chat_footer(job, completion)
+            else:
+                text = choice["message"]["content"] + "\n\n" + auction.footer(job, completion)
+            if not chat and auction.source(completion) and sum(item["role"] == "user" for item in messages) == 1:
                 # A chat hides its caveat on a small screen; the first real answer says it once.
                 text += "\n" + REAL_ANSWER
             response = {

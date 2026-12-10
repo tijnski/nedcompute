@@ -21,12 +21,13 @@ of the API does.
 
 from __future__ import annotations
 
+import re
 import time
 from contextlib import contextmanager
 from dataclasses import replace
 
 from ..onchain_market.chain import QUORUM, clock_ms
-from ..onchain_market.protocol import MarketRejected
+from ..onchain_market.protocol import MarketRejected, digest, read_json
 
 CONTRACT = "netcompute-auction/v1"
 PREFIX = "nedcompute-veiling-"
@@ -183,6 +184,41 @@ class Auction:
             " credits binnen de limiet"
         )
         return lead + "Veiling · " + " · ".join(parts)
+
+    def transaction(self, tx_id):
+        """Return only the certified public-demo settlement reference, never its payload."""
+        if not isinstance(tx_id, str) or not re.fullmatch(r"[0-9a-f]{64}", tx_id):
+            return None
+        with self.seq.lock:
+            row = self.seq.db.execute(
+                """SELECT s.height, s.tx FROM outbox s
+                JOIN requests r ON r.settlement=s.id
+                WHERE s.id=? AND s.status='certified' AND r.actor=?""",
+                (tx_id, self.profile.actor),
+            ).fetchone()
+            if row is None:
+                return None
+            height, raw = row
+            tx = read_json(raw)
+            if tx["kind"] != "settle" or digest(tx) != tx_id or type(height) is not int or height < 1:
+                return None
+            return {"id": tx_id, "height": height, "kind": "settle"}
+
+    def chat_footer(self, view, completion=None):
+        """Short receipt for the text-only browser demo, with a genuine settlement reference."""
+        parts = ["**NEDcompute · Afgerond**"]
+        if self.source(completion):
+            parts.append("Demo-engine buiten EU; geen persoonsgegevens")
+        else:
+            parts.append("Gesimuleerd")
+        if type(view.get("cost")) is int:
+            parts.append(f"{thousands(view['cost'])} credits (fictief)")
+        transaction = self.transaction(view.get("settlement_tx_id"))
+        if transaction:
+            parts.append(f"[Bekijk blockchaintransactie](/veiling/tx/{transaction['id']})")
+        else:
+            parts.append("Transactie niet beschikbaar")
+        return " · ".join(parts)
 
     # --- the portal side ----------------------------------------------------------------
     def snapshot(self):

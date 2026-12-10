@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import urllib.request
 from dataclasses import replace
 
@@ -34,6 +35,14 @@ def test_every_priority_is_cleared_in_a_block_and_pays_by_its_multiplier(tmp_pat
             footer = auction.footer(job)
             assert footer.startswith("Veiling · ") and SERVICES[job["tier"]].label in footer
             assert f"blok {job['allocation_height']}" in footer and "binnen de limiet" in footer
+            tx_id = job["settlement_tx_id"]
+            assert re.fullmatch(r"[0-9a-f]{64}", tx_id)
+            assert auction.transaction(tx_id) == {
+                "id": tx_id, "height": job["receipt_height"], "kind": "settle",
+            }
+            assert f"/veiling/tx/{tx_id}" in auction.chat_footer(job, completion)
+            assert "binnen de limiet" not in auction.chat_footer(job, completion)
+            assert auction.transaction("0" * 64) is None
             cost[priority] = job["cost"]
         # A faster class pays more for the same work.
         assert cost["batch"] <= cost["laag"] <= cost["interactief"] <= cost["kritiek"]
@@ -130,7 +139,10 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
         assert int(headers["x-nedcompute-auction-block"]) >= 1
 
         # A chat client asks for a stream and gets the same answer as server-sent events.
-        stream = json.dumps({**body, "model": PREFIX + "batch", "stream": True}).encode()
+        stream = json.dumps({
+            **body, "model": PREFIX + "batch", "stream": True",
+            "metadata": {"userID": "nedchat_test"},
+        }).encode()
         request = urllib.request.Request(
             api + "/v1/chat/completions", stream, {**auth, "Content-Type": "application/json"}
         )
@@ -141,7 +153,10 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
         chunks = [json.loads(event) for event in events[:-1]]
         assert {chunk["object"] for chunk in chunks} == {"chat.completion.chunk"}
         said = "".join(chunk["choices"][0]["delta"].get("content", "") for chunk in chunks)
-        assert "Veiling · prioriteit Batch (0,25×)" in said and chunks[-1]["choices"][0]["finish_reason"]
+        match = re.search(r"/veiling/tx/([0-9a-f]{64})", said)
+        assert match and auction.transaction(match.group(1))
+        assert "**NEDcompute · Afgerond**" in said and "Gesimuleerd" in said
+        assert "binnen de limiet" not in said and chunks[-1]["choices"][0]["finish_reason"]
 
         # The front keeps the gateway's own checks, and refuses what the market cannot take.
         wrong = {"Authorization": "Bearer ned_" + "x" * 43}

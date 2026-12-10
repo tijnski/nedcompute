@@ -412,14 +412,14 @@ class MarketService:
         with self.seq.lock:
             row = self.seq.db.execute(
                 """
-                SELECT b.status, b.tx, r.result, r.outcome, r.failure, s.height, r.intake_ms
+                SELECT b.status, b.tx, r.result, r.outcome, r.failure, s.height, r.intake_ms, s.id, s.status
                 FROM requests r JOIN outbox b ON b.id=r.bid LEFT JOIN outbox s ON s.id=r.settlement
                 WHERE r.id=? AND r.actor=?
             """,
                 (handle, profile.actor),
             ).fetchone()
             require(row, "job_not_found")
-            bid_status, raw, result, archived, failure, receipt_height, intake_ms = row
+            bid_status, raw, result, archived, failure, receipt_height, intake_ms, settlement_id, settlement_status = row
             name = read_json(raw)["payload"]["job"]
             job = read_json(archived) if archived else self.seq.state["jobs"].get(name)
             if job is None or bid_status != "certified":
@@ -462,6 +462,7 @@ class MarketService:
                 view.update(
                     receipt=job["receipt"]["native_receipt"],
                     receipt_height=receipt_height,
+                    settlement_tx_id=settlement_id if settlement_status == "certified" else None,
                     admitted_ms=job["receipt"]["admitted_ms"],
                     started_ms=job["receipt"]["started_ms"],
                     completed_ms=job["receipt"]["completed_ms"],

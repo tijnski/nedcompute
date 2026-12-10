@@ -1,12 +1,22 @@
 /** NEDcompute's intentionally small, audited demo request contract. */
 type PlainMessage = { role: "system" | "developer" | "user" | "assistant"; content: string };
 
+// A bounded output/work reservation, not a claim about a model's internal reasoning effort.
+export const NEDCOMPUTE_BUDGETS = [64, 128, 256] as const;
+export function nedcomputeBudgetFromCookie(cookie: string | null): number {
+	const entries = (cookie ?? "").split(";").map((part) => part.trim()).filter((part) => part.startsWith("nedcompute_budget="));
+	if (entries.length !== 1) return 128;
+	const value = entries[0].slice("nedcompute_budget=".length);
+	return value === "64" ? 64 : value === "256" ? 256 : 128;
+}
+
 export function nedcomputeBody(input: {
 	model: string;
 	messages: unknown[];
 	stream: boolean;
 	subject?: string;
 	conversation?: string;
+	budget?: unknown;
 }) {
 	if (!input.subject || !/^[A-Za-z0-9_-]{1,128}$/.test(input.subject)) {
 		throw new Error("Chat session missing. Reload the page before sending a message.");
@@ -37,7 +47,7 @@ export function nedcomputeBody(input: {
 		model: input.model,
 		messages,
 		stream: input.stream,
-		max_tokens: 256,
+		max_tokens: input.budget === 64 || input.budget === 256 ? input.budget : 128,
 		metadata: {
 			userID: `nedchat_${input.subject}`,
 			"nedcompute.session": input.conversation,

@@ -33,6 +33,7 @@ def patched_files(source):
                 stream: streamingSupported,
                 subject: locals?.user?._id?.toString() ?? locals?.sessionId,
                 conversation: conversationId?.toString(),
+                budget: Reflect.get(locals ?? {}, "nedcomputeBudget"),
             });""" + new[end:]
     new = replace(new, "body: { ...body, ...extraBody },", "body,", count=3)
     result[path] = (old, new)
@@ -91,7 +92,46 @@ def patched_files(source):
     end = new.index("</a>", content_start)
     inner = new[content_start:end].replace('<CarbonCaretDown class="-ml-0.5 shrink-0 text-xxs" />', "")
     new = new[:start] + '<span class="inline-flex min-w-0 items-center gap-1">\n' + inner + "</span>" + new[end + 4:]
+    new = replace(new, 'import { page } from "$app/state";',
+                  'import { page } from "$app/state";\nimport NedcomputeComputeSlider from "./NedcomputeComputeSlider.svelte";')
+    anchor = "\t\t\t\t\t\t{#if ML_ASSISTANT_MODE}\n\t\t\t\t\t\t\t<MlAssistantStrip"
+    new = replace(new, anchor, "\t\t\t\t\t\t<NedcomputeComputeSlider />\n" + anchor)
     result[path] = (old, new)
+
+    path = "src/lib/components/chat/NedcomputeComputeSlider.svelte"
+    result[path] = (None, """<script lang="ts">
+    import { onMount } from "svelte";
+    const budgets = [64, 128, 256];
+    const labels = ["Snel", "Gebalanceerd", "Meer compute"];
+    let index = $state(1);
+    onMount(() => {
+        const entries = document.cookie.split(";").map(part => part.trim()).filter(part => part.startsWith("nedcompute_budget="));
+        const value = entries.length === 1 ? entries[0].split("=")[1] : "";
+        index = value === "64" ? 0 : value === "256" ? 2 : 1;
+    });
+    function change(event: Event) {
+        const value = (event.currentTarget as HTMLInputElement).valueAsNumber;
+        if (!Number.isInteger(value) || value < 0 || value > 2) return;
+        index = value;
+        document.cookie = "nedcompute_budget=" + budgets[index] + "; Path=/chat; SameSite=Lax" +
+            (location.protocol === "https:" ? "; Secure" : "");
+    }
+</script>
+
+<div class="mx-3 mt-2 rounded-lg border border-gray-200 px-3 py-2 text-xs dark:border-gray-700">
+    <label class="flex flex-col gap-1">
+        <span class="flex items-center justify-between gap-2">
+            <span class="font-medium">Rekenbudget</span>
+            <span aria-live="polite">{labels[index]} · max. {budgets[index]} tokens</span>
+        </span>
+        <input type="range" min="0" max="2" step="1" value={index}
+            aria-label="Rekenbudget" aria-valuetext={labels[index] + ", maximaal " + budgets[index] + " tokens"}
+            oninput={change} class="w-full cursor-pointer accent-blue-600" />
+        <span class="flex justify-between opacity-70"><span>Snel</span><span>Meer compute</span></span>
+    </label>
+    <p class="mt-1 opacity-70">Uitvoerbudget; geen garantie op snelheid of redeneerkracht.</p>
+</div>
+""")
 
     path = "src/lib/components/NavMenu.svelte"
     old = original(path)
@@ -121,6 +161,9 @@ def patched_files(source):
     if (form.getAll("files").length > 0) {
         error(400, "File uploads are disabled for the text-only NEDcompute demo.");
     }""")
+    new = 'import { nedcomputeBudgetFromCookie } from "$lib/server/nedcompute";\n' + new
+    new = replace(new, "const form = await request.formData();",
+                  'Object.assign(locals, { nedcomputeBudget: nedcomputeBudgetFromCookie(request.headers.get("cookie")) });\n    const form = await request.formData();')
     result[path] = (old, new)
 
     path = "src/lib/server/nedcompute.ts"
