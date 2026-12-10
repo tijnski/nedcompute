@@ -579,9 +579,12 @@ def browser_checks():
             expect(block.locator(".auction-height strong")).to_have_text("1234")
             page.remove_listener("response", record)
             # Everything the page loaded, fetched again as bytes, with the backend answering and failing.
-            assert set(seen) == {"/veiling", "/style.css", "/auction.js", "/favicon.svg", "/api/auction/v1/state"}, set(seen)
+            # A browser fetches the icon when it sees fit (headless Chromium on Linux did not); the rest is
+            # exactly what the page needs.
+            needed = {"/veiling", "/style.css", "/auction.js", "/api/auction/v1/state"}
+            assert needed <= set(seen) <= needed | {"/favicon.svg"}, set(seen)
             assert seen.count("/api/auction/v1/state") >= 3
-            bodies = [(path, call(base, path)[2]) for path in sorted(set(seen)) + ["/api/config", "/"]]
+            bodies = [(path, call(base, path)[2]) for path in sorted(needed | {"/favicon.svg"}) + ["/api/config", "/"]]
             received = page.evaluate("async () => (await fetch('/api/auction/v1/state', {cache: 'no-store'})).text()").encode("utf-8")
             fake.failing = True
             bodies += [("/api/auction/v1/state", received), ("/api/auction/v1/state", call(base, "/api/auction/v1/state")[2])]
