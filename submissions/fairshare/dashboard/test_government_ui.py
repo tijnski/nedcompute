@@ -241,7 +241,7 @@ with sync_playwright() as pw:
         expect(page.get_by_role("main")).to_have_count(1)
         expect(page.get_by_role("contentinfo")).to_have_count(1)
         nav = page.get_by_role("navigation", name="Hoofdnavigatie")
-        assert nav.get_by_role("link").all_text_contents() == [title for _, title in PAGES]
+        assert nav.get_by_role("link").all_text_contents() == [PAGES[0][1], "Chatdemo", *[title for _, title in PAGES[1:]]]
         expect(page.locator(".prototype")).to_contain_text("geen officiële overheidsdienst")
         expect(page.locator(".phase-tag")).to_have_text("Prototype")
         expect(page.locator("#about")).to_contain_text("geen Rijkswapen")
@@ -254,7 +254,7 @@ with sync_playwright() as pw:
         assert page.evaluate("performance.getEntriesByType('resource').every(r => new URL(r.name).origin === location.origin)")
         fonts = page.evaluate("getComputedStyle(document.body).fontFamily")
         assert "Seravek" in fonts and "sans-serif" in fonts
-        print("PASS Dutch landmarks, seven navigation items, prototype and identity disclaimers, same-origin resources only")
+        print("PASS Dutch landmarks, eight navigation items, prototype and identity disclaimers, same-origin resources only")
 
         # ── Seven pages: real URLs, one visible h1, title, focus, history ──
         for path, title in PAGES:
@@ -264,7 +264,7 @@ with sync_playwright() as pw:
             expect(page.get_by_role("heading", level=1)).to_have_count(1)
             expect(nav.get_by_role("link", name=title, exact=True)).to_have_attribute("aria-current", "page")
             assert page.locator(".navigation a[aria-current]").count() == 1
-            assert page.title() == f"{title} | NetCompute"
+            assert page.title() == f"{title} | NEDcompute"
             # A same-page click can leave the other assertions true while
             # startViewTransition() is still waiting to run its update.
             expect(page.get_by_role("heading", level=1)).to_be_focused()
@@ -283,6 +283,11 @@ with sync_playwright() as pw:
         assert page.evaluate("document.activeElement.className") == "skip"
         page.keyboard.press("Enter")
         page.wait_for_function("document.activeElement.id === 'main'")
+        page.keyboard.press("Tab")
+        # The link to the chat demo leads the page; the profile link follows it.
+        chat = page.get_by_role("link", name="Open de chatdemo", exact=True)
+        expect(chat).to_be_focused()
+        expect(chat).to_have_attribute("href", "/chat")
         page.keyboard.press("Tab")
         profile_route = page.locator("#module-federation").get_by_role("link", name="Routebeslissingen bekijken", exact=True)
         expect(profile_route).to_be_focused()

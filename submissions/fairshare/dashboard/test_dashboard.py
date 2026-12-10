@@ -68,7 +68,7 @@ AUDIT = {
                    "gap": 0, "source_revision": 1, "proof_bytes": 244, "verified": True}],
     "retention": None,
 }
-BASE_NAV = ["Overzicht", "Organisaties", "Capaciteit", "Routering", "Verrekening", "Veiligheid", "Over dit netwerk"]
+BASE_NAV = ["Overzicht", "Chatdemo", "Organisaties", "Capaciteit", "Routering", "Verrekening", "Veiligheid", "Over dit netwerk"]
 
 
 def utc(delta=0):

@@ -1,0 +1,34 @@
+# Optional, gated demo fragment. Import INSIDE the canonical portal site block,
+# before its broad @chat handler. Keep this disabled until the operator approves
+# the KR demo data boundary and configures access/rate limiting at the edge.
+@krChat path /chat/kr /chat/kr/*
+handle @krChat {
+	route {
+		@krRead {
+			method GET
+			path /chat/kr /chat/kr/ /chat/kr/status /chat/kr/v1/models
+		}
+		handle @krRead {
+			reverse_proxy 127.0.0.1:22445 {
+				header_up X-Forwarded-Proto https
+			}
+		}
+		@krWrite {
+			method POST
+			path /chat/kr/v1/chat/completions
+			header Origin https://tijnhoorneman.com
+		}
+		handle @krWrite {
+			request_body {
+				max_size 16384
+			}
+			reverse_proxy 127.0.0.1:22445 {
+				header_up X-Forwarded-Proto https
+				flush_interval -1
+			}
+		}
+		handle {
+			respond "Not found" 404
+		}
+	}
+}

@@ -3,9 +3,11 @@
 import secrets
 import sqlite3
 import time
+from contextlib import closing
 
 import pytest
 from confidential_audit_support import ORG, deployment, history
+from inferentienet.confidential_audit.journal import AuditError
 from inferentienet.confidential_audit.vault import Unavailable
 from inferentienet.onchain_market.chain import audit_chain, clock_ms
 from inferentienet.onchain_market.protocol import MarketRejected, digest
@@ -25,7 +27,8 @@ def test_replicated_full_output_expires_without_losing_chain_history(tmp_path):
         pseudonym_key=secrets.token_bytes(32),
         api_keys={key_digest(token): grant()},
     )
-    config = blob_ledger(rows=8, retention_ms=5_000)
+    # A retention this short states its own minimum lifetime; the default is a minute.
+    config = {**blob_ledger(rows=8, retention_ms=5_000), "min_lifetime_ms": 500}
     with deployment(
         tmp_path, genesis_options={"blob_ledger": config}, sink_factory=MandatorySink
     ) as d:
@@ -55,12 +58,17 @@ def test_replicated_full_output_expires_without_losing_chain_history(tmp_path):
         assert MESSAGES[-1]["content"].encode() not in blob
         assert len(blob) == config["size"]
 
-        until = published["expires_ms"] + 2_500
-        while clock_ms() < until:
+        def pruned(node):
             # Read-only SQLite observes idle worker pruning without requesting it over RPC.
-            with sqlite3.connect(tmp_path / f"{next(iter(d.network.nodes))}.db") as db:
-                if db.execute("SELECT COUNT(*) FROM sidecars").fetchone()[0] == 0:
-                    break
+            with closing(sqlite3.connect(tmp_path / f"{node}.db")) as db:
+                rows = db.execute("SELECT COUNT(*) FROM sidecars").fetchone()[0]
+                pending = db.execute("SELECT pending FROM sidecar_checkpoint WHERE id=1").fetchone()[0]
+            return rows == 0 and not pending
+
+        # Each validator prunes on its own idle pass, up to half a second apart. Wait for all
+        # four within the same bound, not for the first one only.
+        until = published["expires_ms"] + 2_500
+        while clock_ms() < until and not all(pruned(node) for node in d.network.nodes):
             time.sleep(0.1)
         with pytest.raises(Unavailable):
             publisher.recover(published["epoch"])
@@ -144,3 +152,13 @@ def test_quorum_requires_ciphertext_repairs_online_and_revokes_key_on_erasure(
         with pytest.raises(Unavailable):
             publisher.recover(published["epoch"])
         assert d.network.call(offline, "sidecar_held", published["digest"])
+
+
+def test_a_second_replica_publisher_on_one_chain_is_refused():
+    """The pipeline replicates in the default profile; the gateway's publisher must not join it."""
+    from types import SimpleNamespace
+
+    registrar = SimpleNamespace(replicating=True)
+    audit = SimpleNamespace(vault=None, registrar=registrar, pipeline=SimpleNamespace(ledger=None))
+    with pytest.raises(AuditError, match="replica_publisher_conflict"):
+        BlobPublisher(SimpleNamespace(audit=audit, org=ORG, sink=None))

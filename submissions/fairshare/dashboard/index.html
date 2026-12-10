@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Overzicht | NetCompute</title>
+  <title>Overzicht | NEDcompute</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -47,14 +47,15 @@
         <path d="M12 12h20v20H12zM12 12l20 20M32 12L12 32" fill="none" stroke="#9fc0e6" stroke-width="1.5"/>
         <path d="M8.5 8.5h7v7h-7zM28.5 8.5h7v7h-7zM8.5 28.5h7v7h-7zM28.5 28.5h7v7h-7z" fill="#fff"/>
       </svg>
-      <span class="brand-text"><span class="brand-name">NetCompute <span class="brand-product">Inferentienetwerk</span></span><span class="brand-payoff">Gedeelde rekenkracht, eigen zeggenschap</span></span>
+      <span class="brand-text"><span class="brand-name">NEDcompute <span class="brand-product">Inferentienetwerk</span></span><span class="brand-payoff">Gedeelde rekenkracht, eigen zeggenschap</span></span>
     </a>
-    <p class="read-only"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg>Alleen lezen</p>
+    <p class="read-only"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg>Dashboard · alleen lezen</p>
     <button class="menu-button" id="menu-button" type="button" aria-expanded="false" aria-controls="navigation"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg>Menu</button>
   </div>
   <nav class="navigation" id="navigation" aria-label="Hoofdnavigatie">
     <div class="wrap nav-inner">
       <a href="/">Overzicht</a>
+      <a href="/chat">Chatdemo</a>
       <a href="/organisaties">Organisaties</a>
       <a href="/capaciteit">Capaciteit</a>
       <a href="/routering">Routering</a>
@@ -65,6 +66,7 @@
       <a href="/audit" data-capability="audit" hidden>Audit &amp; privacy</a>
       <a href="/demo" data-capability="live" hidden>Live demo</a>
       <a href="/verkenner" data-capability="explorer" hidden>Verkenner</a>
+      <a href="/veiling" data-capability="auction" hidden>Veiling</a>
       <a href="/gateway" data-capability="inference" hidden>Inference-audit</a>
       <a href="/over">Over dit netwerk</a>
     </div>
@@ -90,7 +92,11 @@
     <header class="page-head">
       <div class="wrap">
         <h1>Gedeelde AI-capaciteit, eigen zeggenschap</h1>
-        <p class="lead">NetCompute verbindt vier eigen gateways voor toegestaan AI-werk. De ontvanger beslist over toelating. De computemarkt rekent fictieve credits af; het afzonderlijke auditprofiel controleert verbruiksadministratie zonder individuele opdrachten op het grootboek te publiceren.</p>
+        <p class="lead">NEDcompute verbindt vier eigen gateways voor toegestaan AI-werk. De ontvanger beslist over toelating. De computemarkt rekent fictieve credits af; het afzonderlijke auditprofiel controleert verbruiksadministratie zonder individuele opdrachten op het grootboek te publiceren.</p>
+        <div class="home-actions">
+          <a class="button" href="/chat">Open de chatdemo <svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+          <p class="sub">Interactieve OneGov-demo met gesimuleerde modelantwoorden.</p>
+        </div>
       </div>
     </header>
 
@@ -198,6 +204,7 @@
     <section class="wrap section" aria-labelledby="guide-title">
       <h2 id="guide-title">Verder in dit portaal</h2>
       <ul class="guide">
+        <li><a href="/chat">Chatdemo</a><span>Probeer NEDcompute met gesimuleerde modelantwoorden en controleer de werking van de demo.</span></li>
         <li><a href="/organisaties">Organisaties</a><span>Per organisatie de eigen gateway, lokale capaciteit en gemelde routes.</span></li>
         <li><a href="/capaciteit">Capaciteit</a><span>Benutting, eerlijk aandeel, tijdelijk lenen en scenariovergelijking.</span></li>
         <li><a href="/routering">Routering</a><span>Waarom een aanvraag deze route kreeg, of geweigerd werd.</span></li>
@@ -225,7 +232,7 @@
       <div class="wrap">
         <div class="section-head">
           <h2 id="external-title">Externe aanbieders</h2>
-          <p>Capaciteit buiten de vier organisaties. GreenPT EU is de verplichte EU-cloudadapter; in de demo alleen voor openbare of synthetische inhoud.</p>
+          <p>Capaciteit buiten de vier organisaties. GreenPT EU is de EU-cloudadapter van de gewone gatewayruntime; in de demo alleen voor openbare of synthetische inhoud.</p>
         </div>
         <div id="external-profiles" class="profiles"></div>
       </div>
@@ -449,7 +456,7 @@
       <section class="wrap section" aria-labelledby="audit-integration-title">
         <h2 id="audit-integration-title">Afzonderlijk auditprofiel</h2>
         <div id="audit-integration" class="module-detail" aria-live="polite"></div>
-        <p class="note">Native receipts en registrarattestaties gebruiken Ed25519 + ML-DSA-65; het peertransport gebruikt hybride TLS. Markt- en audittransacties en validatorstemmen gebruiken Ed25519. De Groth16-bewijzen zijn klassiek. Dit kwalificeert het hele netwerk niet als quantumveilig.</p>
+        <p class="note">Native receipts en registrarattestaties gebruiken Ed25519 + ML-DSA-65; het peertransport gebruikt hybride TLS. Markt- en audittransacties en validatorstemmen gebruiken standaard Ed25519; in de live demonstratie dragen ze daarnaast een ML-DSA-65-handtekening. De Groth16-bewijzen zijn klassiek. Dit kwalificeert het hele netwerk niet als quantumveilig.</p>
       </section>
 
       <section id="mock-validatoren" class="wrap section prose-grid" aria-labelledby="mock-validatoren-title">
@@ -484,17 +491,17 @@
     <header class="page-head">
       <div class="wrap">
         <h1>Over dit netwerk</h1>
-        <p class="lead">NetCompute is een OneGov-hackathonprototype: eigen gateways delen toegestaan AI-werk, een computemarkt rekent fictieve credits af en een afzonderlijk auditprofiel controleert vertrouwelijke verbruiksadministratie.</p>
+        <p class="lead">NEDcompute is een OneGov-hackathonprototype: eigen gateways delen toegestaan AI-werk, een computemarkt rekent fictieve credits af en een afzonderlijk auditprofiel controleert vertrouwelijke verbruiksadministratie.</p>
       </div>
     </header>
     <div id="about">
       <section class="wrap section prose-grid" aria-labelledby="profile-boundaries-title">
-        <h2 id="profile-boundaries-title">Drie profielen, eigen bronnen</h2>
+        <h2 id="profile-boundaries-title">Profielen met eigen bronnen</h2>
         <div class="prose">
           <p><strong>Gatewayfederatie.</strong> De zeven operationele pagina’s lezen dezelfde gatewaysnapshot. Lokale en toegestane federatieroutes, toelating, reserveringen en receipts komen uit die bron. De standaarddemonstratie bootst modeluitvoering na.</p>
           <p><strong>Computemarkt.</strong> Een vastgelegde demorun toont escrow en afwikkeling in fictieve credits. Vier lokale validators certificeren blokken. Die credits zijn geen eurobedragen uit de gatewaysnapshot.</p>
-          <p><strong>Audit &amp; privacy.</strong> Een apart grootboekprofiel bevat commitments, bewijzen en vrijgegeven totalen. Versleutelde gegevens per opdracht staan in een lokale auditkluis en registraradministratie. De bewaartermijn geldt voor die beheerde records; runtimekopieën en exports vallen er niet automatisch onder. Een on-chain versleutelde blobledger is nog niet geïmplementeerd.</p>
-          <p>De hoofdpagina toont welke profielen in deze sessie beschikbaar zijn. Ook als beide rapporten zijn geopend, blijven hun grootboeken en bewijsketens afzonderlijk. Vertrouwelijke opdrachten worden niet via de legacy per-job computemarkt afgerekend.</p>
+          <p><strong>Audit &amp; privacy.</strong> Een apart grootboekprofiel bevat commitments, bewijzen en vrijgegeven totalen. Versleutelde gegevens per opdracht staan in een lokale auditkluis en registraradministratie. De bewaartermijn geldt voor die beheerde records; runtimekopieën en exports vallen er niet automatisch onder. Optioneel legt het auditgrootboek een commitment vast op een versleutelde kopie per afgesloten periode; de validators bewaren die kopie naast het grootboek en wissen haar op de vervaldatum. Er staat geen versleutelde inhoud in een blok.</p>
+          <p>De hoofdpagina toont welke profielen in deze sessie beschikbaar zijn. Ook als beide rapporten zijn geopend, blijven hun grootboeken en bewijsketens afzonderlijk. Vertrouwelijke opdrachten worden niet via de legacy per-job computemarkt afgerekend. De live demonstratie volgt een synthetische opdracht door gateways, marktgrootboek en auditgrootboek en heeft eigen pagina’s.</p>
         </div>
       </section>
       <section class="wrap section prose-grid" aria-labelledby="principles-title">
@@ -535,8 +542,8 @@
           <div><dt>RWU</dt><dd>Referentiewerkeenheid: een rekeneenheid voor de omvang van inferentiewerk. Geen gemeten GPU-bezetting; het aantal fysieke GPU's blijft onbekend tenzij het is opgegeven.</dd></div>
           <div><dt>Aanvraag en poging</dt><dd>Een aanvraag is één logisch verzoek. Een poging is één mogelijke uitvoering daarvan. Een herhaling is een nieuwe poging, geen nieuw aangeboden werk.</dd></div>
           <div><dt>Naive, coordinated, fair-share</dt><dd>Drie routeermodi. Naive kiest op prestatie en kosten. Coordinated beschermt daarnaast de ontvanger. Fair-share verdeelt vrije ruimte naar gewogen aandelen, met tijdelijk lenen.</dd></div>
-          <div><dt>GreenPT EU</dt><dd>De verplichte EU-cloudadapter. Een geslaagde aanroep bewijst de koppeling; de fysieke capaciteit bij de aanbieder blijft onbekend.</dd></div>
-          <div><dt>HELD</dt><dd>Een mogelijke toekomstige adapter. Niet aangesloten en niet getest.</dd></div>
+          <div><dt>GreenPT EU</dt><dd>De EU-cloudadapter van de gewone gatewayruntime; niet in het pad van de live demo. Een geslaagde aanroep bewijst de koppeling; de fysieke capaciteit bij de aanbieder blijft onbekend.</dd></div>
+          <div><dt>HELD</dt><dd>Een clientadapter met fixturetests bestaat; hij is niet aangesloten op een gateway en nooit tegen een HELD-dienst uitgevoerd.</dd></div>
         </dl>
       </section>
 
@@ -545,7 +552,7 @@
           <h2 id="colophon-title">Verantwoording</h2>
           <div class="prose">
             <p><strong>Prototype.</strong> Dit portaal is gebouwd voor de OneGov-hackathon. Het is geen officiële dienst en geen beveiligingscertificering. Vraag, capaciteit en tarieven zijn fictief. De vier organisatielabels bij Mock-validatoren zijn uitsluitend illustratief en geen bevestiging van daadwerkelijke deelname.</p>
-            <p><strong>Vormgeving.</strong> De identiteit van NetCompute is origineel. Het portaal gebruikt geen Rijkswapen, geen logo van de Rijksoverheid en geen beschermde lettertypen, en is geen uiting in de Rijkshuisstijl.</p>
+            <p><strong>Vormgeving.</strong> De identiteit van NEDcompute is origineel. Het portaal gebruikt geen Rijkswapen, geen logo van de Rijksoverheid en geen beschermde lettertypen, en is geen uiting in de Rijkshuisstijl.</p>
             <p><strong>Toegankelijkheid.</strong> Gebouwd naar WCAG 2.2 niveau AA: toetsenbordbediening, zichtbare focus, tekstalternatieven voor elke grafiek en ondersteuning voor verminderde beweging. Getest met geautomatiseerde browsercontroles; een handmatige audit met schermlezers is nog niet uitgevoerd.</p>
             <p><strong>Contract.</strong> Snapshotcontract 0.1.0, alleen lezen. Lokale demonstratie op <code>127.0.0.1</code>.</p>
           </div>
@@ -567,7 +574,7 @@
 <footer class="footer">
   <div class="wrap footer-inner">
     <div>
-      <p class="footer-name">NetCompute · OneGov-prototype</p>
+      <p class="footer-name">NEDcompute · OneGov-prototype</p>
       <p>Hackathonprototype. Alleen lezen. Geen officiële overheidsdienst.</p>
     </div>
     <ul>

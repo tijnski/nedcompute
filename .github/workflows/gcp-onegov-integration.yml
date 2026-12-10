@@ -2,18 +2,28 @@ name: OneGov Google Cloud integration
 
 on:
   push:
-    branches: [hackathon/integration]
+    # The integration branch, the release candidate and the branches of open pull requests.
+    # The same list is configured in the autoscaler, which starts a runner only for these
+    # branches. A branch that is here but not there would wait for a runner that never comes.
+    # A push starts a run only when the pushed commit itself carries this list.
+    branches:
+      - hackathon/integration
+      - hackathon/release-candidate
+      - hackathon/block-driven-compute-market
+      - hackathon/jury-acceptance-check
+      - hackathon/huggingface-chat
 
 permissions:
   contents: read
 
 concurrency:
-  group: onegov-trusted-integration
+  # One run at a time per branch; a run of one branch never replaces a waiting run of another.
+  group: onegov-gcp-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   integration:
-    # The existing autoscaler permits only this trusted branch and workflow.
+    # The existing autoscaler permits only this workflow, on the branches listed above.
     # A JIT runner is scoped to this repository; the shared global cap is one.
     runs-on: [self-hosted, linux, x64, held-ci-standard]
     timeout-minutes: 18

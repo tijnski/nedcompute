@@ -26,15 +26,17 @@ from pathlib import Path
 from ..catalog import DATA_DIR
 from ..confidential_audit import prover
 from .api import api_profile
+from .auction import auction_profile
 from .session import LiveSession
 
 
-def serve(session, port=0, organisation="gemeenten", gateway=None):
+def serve(session, port=0, organisation="gemeenten", gateway=None, auction=None):
     """Mount the session on the existing portal. Returns the server and its URL.
 
     The network pages of the portal read the live snapshot of one organisation's gateway
     of this same session, so routing, capacity and the job path describe one system. With
     ``gateway``, the inference-audit page of the OpenAI-compatible API is mounted as well.
+    With ``auction``, the public page of the block-driven market is mounted too.
     """
     dashboard = DATA_DIR.parent / "submissions" / "fairshare" / "dashboard"
     sys.path.insert(0, str(dashboard))
@@ -45,8 +47,13 @@ def serve(session, port=0, organisation="gemeenten", gateway=None):
         from inference_view import InferenceView
 
         inference = InferenceView(gateway)
+    extra = {}
+    if auction is not None:
+        from auction_view import AuctionView
+
+        extra["auction"] = AuctionView(auction)
     handler = make_handler(
-        "runtime", runtime_endpoint(session.urls[organisation]), live=session, inference=inference
+        "runtime", runtime_endpoint(session.urls[organisation]), live=session, inference=inference, **extra
     )
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     return server, f"http://127.0.0.1:{server.server_port}"
@@ -83,6 +90,18 @@ def walkthrough(session, log, timeout=120):
     return ok
 
 
+def write_api_key(path, key):
+    """Atomically hand a session key to a local UI without putting it in logs."""
+    path = Path(path).absolute()
+    descriptor, temporary = tempfile.mkstemp(prefix=".nedcompute-key-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "w") as output:
+            output.write(key + "\n")
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -107,7 +126,36 @@ def main():
         default=1000,
         help="fictional credits the organisation puts in escrow for API requests; 0 runs without clearing",
     )
+    parser.add_argument(
+        "--api-key-file",
+        type=Path,
+        help="write the API key atomically to a private 0600 file instead of printing it",
+    )
+    parser.add_argument(
+        "--auction",
+        action="store_true",
+        help="also start the block-driven market: a block every 500 ms, one API model per priority",
+    )
+    parser.add_argument(
+        "--auction-budget",
+        type=int,
+        help="credit limit of the auction's synthetic employee per budget period (default 2000)",
+    )
+    parser.add_argument(
+        "--demo-engines",
+        type=Path,
+        help="private file of demonstration engines that write the answers of the auction's requests",
+    )
+    parser.add_argument(
+        "--public-portal",
+        action="store_true",
+        help="omit private inference-administration routes from the public demo portal",
+    )
     args = parser.parse_args()
+    if args.api_key_file and not args.api:
+        parser.error("--api-key-file requires --api")
+    if args.demo_engines and not args.auction:
+        parser.error("--demo-engines requires --auction")
 
     def log(text):
         print(text, file=sys.stderr, flush=True)
@@ -129,18 +177,33 @@ def main():
                     raise SystemExit("NetCompute live selftest failed")
                 log("NetCompute live selftest passed: both job paths finished with a verified proof.")
                 return
-            gateway = None
+            gateway = auction = None
+            if args.auction:
+                auction = stack.enter_context(
+                    auction_profile(
+                        scratch / "auction", engines=args.demo_engines, budget=args.auction_budget, log=log
+                    )
+                )
+                log("Block-driven market: see /veiling in the portal.")
             if args.api:
                 gateway, base, key = stack.enter_context(
                     api_profile(
                         scratch / "api", binary, artifacts, port=args.api_port, log=log,
-                        escrow=args.api_credits or None,
+                        escrow=args.api_credits or None, auction=auction,
                     )
                 )  # fmt: skip
-                log(f"OpenAI-compatible API: {base}/v1   (inference audit: see /gateway in the portal)")
-                # A random key of this process only. It is printed once, for the SDK or tool to use.
-                log(f"  API key for this session: {key}")
-            server, url = serve(session, args.port, gateway=gateway)
+                log(f"OpenAI-compatible API: {base}/v1")
+                if not args.public_portal:
+                    log("  Inference audit: see /gateway in the private portal.")
+                if args.api_key_file:
+                    write_api_key(args.api_key_file, key)
+                    log("  API key written to the configured private file.")
+                else:
+                    # A random key of this process only, for an interactive SDK/tool demo.
+                    log(f"  API key for this session: {key}")
+            server, url = serve(
+                session, args.port, gateway=None if args.public_portal else gateway, auction=auction
+            )
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             log(f"NetCompute live demo: {url}/demo   (explorer: {url}/verkenner)")

@@ -100,7 +100,9 @@ def run(args, stop, reload_config):
             raise ValueError("invalid_escrow_funding")
         options.update(credit_invoices=True, provider_payouts=True)
     args.state.mkdir(mode=0o700)
-    binary = prover.build_binary(args.state)
+    binary = (
+        prover.binary() if prover.BINARY_ENV in os.environ else prover.build_binary(args.state)
+    )
     os.environ[prover.BINARY_ENV] = str(binary)
     artifacts = args.state / "artifacts"
     manifest = deploy.artifacts(binary, artifacts, "bls12-381", args.rows)

@@ -1,6 +1,6 @@
 # Optional cryptographic trust layer (Agent 5)
 
-**Status:** isolated, implemented and synthetic-testable. Not yet integrated with the other agent branches; no real government deployment, live GreenPT execution, production invoicing, or HELD connection is demonstrated.
+**Status:** implemented and synthetic-testable; integrated in the cumulative source as a separate module (see the [current architecture](../../../docs/integration/CURRENT_ARCHITECTURE.md)). No real government deployment, live GreenPT execution, production invoicing, or HELD connection is demonstrated.
 
 The architecture is inspired by HELD's separation of work, verifiable claims and accountability. It does not depend on HELD, cryptocurrency, a blockchain, or consensus on the inference path.
 

@@ -30,6 +30,8 @@ pip install -e .[dev]
 pytest -v
 ```
 
+This is the starter's install. In this repository the full test suite also covers the NetCompute packages, which need the environment of the [root README](README.md#quickstart): Python 3.15 and the pinned qualification requirements.
+
 Using another language? Fine. Keep the data files in `data/` as your input, or replace them with your own simulated data, and make sure your rules are testable.
 
 ## 4) Make one decision work end-to-end (first hours)

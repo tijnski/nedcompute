@@ -11,6 +11,7 @@ the expiry the transaction states. The block keeps the commitment for good.
 
 from __future__ import annotations
 
+import hashlib
 import multiprocessing as mp
 import resource
 import sqlite3
@@ -48,6 +49,8 @@ AUDIT_VERSION = "onegov-audit/v1"
 WORKER_VERSION = "onegov-market-worker/v1"
 NODE_VERSION = "onegov-market-worker-node/v1"
 DISTRIBUTED_VERSION = "onegov-market-distributed/v1"
+# What a validator answers when its own storage refused the request. Callers may try again.
+STORAGE_UNAVAILABLE = "validator_storage_unavailable"
 
 
 class Rules(NamedTuple):
@@ -57,9 +60,11 @@ class Rules(NamedTuple):
     initial_state: object
     apply: object
     expire: object
-    # Optional: ``sidecars(block)`` lists the ``{"digest", "size", "expires_ms"}`` of the blobs
-    # a validator must hold before it votes for the block.
+    # Optional: ``sidecars(block)`` lists the ``{"digest", "size", "expires_ms", "prefix"}`` of
+    # the blobs a validator must hold before it votes for the block.
     sidecars: object = None
+    clear: object = None
+    encode_storage: object = canonical
 
 
 MARKET = Rules(VERSION, initial_state, apply, expire)
@@ -72,6 +77,13 @@ def rules(genesis):
     transactions and votes can never be replayed on a market chain or vice versa.
     """
     version = genesis.get("version")
+    if version == "onegov-block-market/v2":
+        from ..block_market import state
+
+        return Rules(
+            version, state.initial_state, state.apply, state.expire,
+            clear=state.clear, encode_storage=state.encode_storage,
+        )
     require(
         version in (VERSION, AUDIT_VERSION, WORKER_VERSION, NODE_VERSION, DISTRIBUTED_VERSION),
         "unsupported_ledger_profile",
@@ -196,8 +208,13 @@ def make_block(world, chain, state, transactions, head, now, machine=MARKET):
     integer(now, prior + 1)
     require(type(transactions) is list and len(transactions) <= BLOCK_LIMIT, "block_limit")
     machine.expire(state, now)
+    if machine.clear is not None:
+        order = [(tx["actor"], tx["nonce"], digest(tx)) for tx in transactions]
+        require(order == sorted(order), "noncanonical_transaction_order")
     for tx in transactions:
         machine.apply(state, world, chain, tx, now)
+    if machine.clear is not None:
+        machine.clear(state, world, height + 1, now)
     return {
         "header": {
             "version": machine.version,
@@ -207,7 +224,7 @@ def make_block(world, chain, state, transactions, head, now, machine=MARKET):
             "time_ms": now,
             "tx_root": merkle.root([canonical(tx) for tx in transactions]).hex(),
             "tx_count": len(transactions),
-            "state_root": digest(state),
+            "state_root": hashlib.sha256(machine.encode_storage(state)).hexdigest(),
         },
         "transactions": transactions,
     }
@@ -280,7 +297,8 @@ class Validator:
             self.db.execute("CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, data BLOB)")
             self.db.execute("INSERT OR IGNORE INTO metadata VALUES (1, ?)", (self.chain,))
             self.db.execute(
-                "INSERT OR IGNORE INTO state VALUES (1, ?)", (canonical(self.machine.initial_state(genesis)),)
+                "INSERT OR IGNORE INTO state VALUES (1, ?)",
+                (self.machine.encode_storage(self.machine.initial_state(genesis)),),
             )
             require(
                 self.db.execute("SELECT genesis FROM metadata WHERE id=1").fetchone()[0] == self.chain,
@@ -336,7 +354,7 @@ class Validator:
     def propose(self, transactions, now):
         block = make_block(self.world, self.chain, self.state(), transactions, self.head(), now, self.machine)
         try:
-            canonical(block)
+            self.machine.encode_storage(block)
         except ValueError:
             # Hybrid transactions are large: say so here, before any validator is asked to vote.
             raise MarketRejected("block_too_large") from None
@@ -402,7 +420,8 @@ class Validator:
                 vote = sign_hybrid(self.key, self.pq_key, "block-vote", self.chain, header)
                 stored = canonical(vote).decode("ascii")
             self.db.execute(
-                "INSERT INTO locks VALUES (?, ?, ?)", (header["height"], canonical(block), stored)
+                "INSERT INTO locks VALUES (?, ?, ?)",
+                (header["height"], self.machine.encode_storage(block), stored),
             )
             return vote
 
@@ -416,11 +435,12 @@ class Validator:
                 return False
             state = self.validate(block)
             self.db.execute(
-                "INSERT INTO blocks VALUES (?, ?, ?)", (height, canonical(block), canonical(votes))
+                "INSERT INTO blocks VALUES (?, ?, ?)",
+                (height, self.machine.encode_storage(block), canonical(votes)),
             )
             if self.sidecars is not None:
                 self.sidecars.commit(self.machine.sidecars(block), height, clock_ms())
-            self.db.execute("UPDATE state SET data=? WHERE id=1", (canonical(state),))
+            self.db.execute("UPDATE state SET data=? WHERE id=1", (self.machine.encode_storage(state),))
             self.db.execute("DELETE FROM locks WHERE height=?", (height,))
             return True
 
@@ -484,7 +504,7 @@ def worker(connection, db_path, world, genesis, name, private_key, pq_seed=None)
                 except sqlite3.Error:
                     # A full disk or a value SQLite cannot bind refuses this request. The
                     # transaction was rolled back; the validator keeps serving the others.
-                    connection.send((False, "validator_storage_unavailable"))
+                    connection.send((False, STORAGE_UNAVAILABLE))
                 except (ValueError, KeyError, TypeError, ArithmeticError) as error:
                     code = str(error) if isinstance(error, MarketRejected) else "invalid_protocol_input"
                     connection.send((False, code))
@@ -638,10 +658,11 @@ class Network:
             block = record["block"]
             header = block["header"]
             verify_certificate(self.genesis, block, record["votes"])
+            state_root = hashlib.sha256(rules(self.genesis).encode_storage(state)).hexdigest()
             require(
                 header["height"] == height
                 and digest(header) == block_hash
-                and header["state_root"] == digest(state),
+                and header["state_root"] == state_root,
                 "uncertified_state",
             )
             certificate = {"header": header, "votes": record["votes"]}

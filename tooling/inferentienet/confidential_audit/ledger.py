@@ -218,14 +218,19 @@ def blob_rules(genesis):
         type(rule) is dict and {"size", "retention_ms"} <= rule.keys() <= BLOB_RULE_FIELDS, "invalid_fields"
     )
     retention = integer(rule["retention_ms"], 1, MAX_BLOB_RETENTION_MS)
+    minimum = rule.get("min_lifetime_ms")
+    if minimum is None:
+        # The default needs room below the retention. A shorter retention has to state its
+        # own minimum, or no replica could ever be committed and nothing would say so.
+        require(retention >= 2 * MIN_BLOB_LIFETIME_MS, "blob_min_lifetime_required")
+        minimum = MIN_BLOB_LIFETIME_MS
     return {
         "size": integer(rule["size"], MIN_BLOB, MAX_BLOB),
         "retention_ms": retention,
-        # Longer than the tolerated difference between block time and a validator's clock, so
-        # that a certified block cannot name a blob that was already due for deletion.
-        "min_lifetime_ms": integer(
-            rule.get("min_lifetime_ms", min(MIN_BLOB_LIFETIME_MS, max(1, retention // 2))), 1, retention
-        ),
+        # By default longer than the tolerated difference between block time and a validator's
+        # clock, so that a certified block cannot name a blob that was already due for
+        # deletion. Always below the retention, so that some expiry satisfies both bounds.
+        "min_lifetime_ms": integer(minimum, 1, retention - 1),
         "max_per_retention": integer(rule.get("max_per_retention", MAX_BLOBS_PER_RETENTION), 1, 1_000_000),
     }
 
@@ -622,8 +627,9 @@ def apply(state, world, chain, signed, now):
     nonce = integer(body["nonce"], 1)
     require(nonce == state["nonces"].get(name, 0) + 1, "invalid_nonce")
     kind, data = body["kind"], body["payload"]
-    # A strict allowlist: nothing but these record shapes can be replicated. The fifth, ``blob``,
-    # exists only on a chain whose genesis enables it and carries a commitment, never the blob.
+    # A strict allowlist: nothing but these record shapes can be replicated. ``blob`` exists
+    # only on a chain whose genesis enables it and carries a commitment, never the blob. The
+    # two invoice kinds exist only on a chain whose genesis enables credit invoices.
     require(type(kind) is str and type(data) is dict, "unsupported_transaction")
     before = len(canonical(state))
     if kind == "source":

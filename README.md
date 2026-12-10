@@ -2,16 +2,28 @@
 
 Four simulated Dutch government organisations share permitted inference capacity while each gateway protects its own local and critical work. NetCompute extends the [official OneGov starter](docs/upstream/README.md) with weighted fair-share scheduling, a Dutch-language dashboard, hybrid secure mock gateways, a permissioned compute-credit market and confidential usage auditing with Groth16 proofs. The cumulative source includes all of these modules. The ordinary federation, market and confidential-audit demonstrations remain explicit, separately launched profiles; their inclusion in one codebase does not make every feature part of every request path. A fourth, [live profile](#live-demo-one-job-through-the-whole-system) joins them into one job path for an interactive demonstration.
 
-[Current architecture](docs/integration/CURRENT_ARCHITECTURE.md) · [Integration status](docs/integration/STATUS.md) · [Evidence index](docs/integration/EVIDENCE_INDEX.md) · [Release checklist](docs/integration/RELEASE_CHECKLIST.md) · [Draft integration PR](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/1)
+[Current architecture](docs/integration/CURRENT_ARCHITECTURE.md) · [Integration status](docs/integration/STATUS.md) · [Evidence index](docs/integration/EVIDENCE_INDEX.md) · [Release checklist](docs/integration/RELEASE_CHECKLIST.md)
+
+## What is simulated and what is real
+
+- **Organisations, capacity, demand, tariffs and credits are fictional.** The four gateways are processes on one machine; credits are internal accounting units, not money.
+- **Inference is mock** in the offline demo, the market and audit demonstrations, the live profile and the OpenAI-compatible gateway. The answer is simulated text and no model is called.
+- **A real model runs only in the opt-in physical profile**: one small model (SmolLM2 360M) with one fixed public synthetic prompt, on Apple Silicon machines. It is not part of the commands below. [Physical compute guide](docs/integration/PHYSICAL_COMPUTE.md)
+- **Two Vast.ai vLLM workers were measured, not enrolled.** Their host is outside the EU and they are in no scheduler or ledger. An operator can let them write the answer text of the auction's chat requests as a demonstration engine (`--demo-engines`); accounting and receipts stay the mock runtime's, and without the option, or when they are unreachable, those answers are simulated. [Measurement and handoff](docs/integration/DUAL_GPU_VLLM.md)
+- **The HELD adapter is a client seam with fixture tests.** It is not wired into any gateway and has never been run against a HELD service. [Adapter notes](submissions/fairshare/held-adapter/README.md)
+- **GreenPT EU has one recorded, bounded request** with public synthetic content. It is not on the path of the live demo, and the demonstrations below use mock inference.
+- **Validators are local processes on one machine** in every command below, with one sequencer and no view-change protocol.
+- **The Groth16 trusted setup is a single-party development setup.** No ceremony has run.
+- **Computed for real, on synthetic inputs:** loopback HTTP between the gateways, admission decisions, signatures and receipts, ledger blocks and Groth16 proofs.
 
 ## Quickstart
 
-From a clean checkout of `hackathon/integration`, install with [uv](https://docs.astral.sh/uv/). The Google Cloud workflow pins Python 3.15.3; the local macOS qualification environment uses Python 3.15.2 with OpenSSL 3.5.10. To reproduce that local environment, substitute `3.15.2` in the command below. In either case Python and the OpenSSL CLI need TLS 1.3 group `X25519MLKEM768`, and the CLI needs Ed25519. Consult the [evidence index](docs/integration/EVIDENCE_INDEX.md) for results on each exact revision and environment.
+From a clean checkout of this repository, install with [uv](https://docs.astral.sh/uv/). The commands need Python 3.15. The Google Cloud workflow pins Python 3.15.3; the local macOS qualification environment uses Python 3.15.2 with OpenSSL 3.5.10. To reproduce one of those environments exactly, name its patch version in the command below. In either case Python and the OpenSSL CLI need TLS 1.3 group `X25519MLKEM768`, and the CLI needs Ed25519. Consult the [evidence index](docs/integration/EVIDENCE_INDEX.md) for results on each exact revision and environment.
 
 The confidential-audit profile and full qualification additionally need the **Go 1.26.8 or newer toolchain**. Put `go` on `PATH`; Go's module toolchain selection can download the required version even if the global executable is older. The first audit build also downloads pinned modules. Complete those downloads before an offline rehearsal.
 
 ~~~sh
-uv venv --python 3.15.3 .venv-secure
+uv venv --python 3.15 .venv-secure
 uv pip install --python .venv-secure/bin/python -e 'tooling[dev]' -r tooling/requirements-qualification.txt
 ~~~
 
@@ -23,6 +35,12 @@ Launch the **offline demo** and open the loopback dashboard URL it prints. Inter
 
 The demo starts four gateways on free loopback ports. It runs local-only and peer mock inference, verifies local-only refusal, stops and restarts a peer listener, and loads the resulting snapshot and saved simulation reports. The secure stage runs mTLS, signed capacity and durable receipts for four mock completions. Three hybrid audit identities attest the checkpoint. Open **Veiligheid** for the gateway’s reported hybrid status and **Capaciteit** for the saved simulation reports. The `--legacy` option explicitly selects only the bearer-authenticated mock profile. Use `--check-only` for a non-interactive run or `--evaluation-dir PATH` for fresh reports. [Three-minute flow](docs/team/DEMO.md)
 
+To see why one request goes where it goes, route it from the command line. The command prints the decision and each step that led to it. Change a rule in [`data/policy.yaml`](data/policy.yaml), for example `max_utilisation` or `min_gain`, and run it again.
+
+~~~sh
+.venv-secure/bin/python -m inferentienet.router --org gemeenten --data-class vertrouwelijk --task chat --load uvo-rc1=0.95
+~~~
+
 ## Live demo: one job through the whole system
 
 After the same installation, one command starts an interactive session in which a visitor submits a synthetic compute job from the portal and follows it through routing, market reservation, mock execution, signed receipt, settlement, encrypted audit registration, Groth16 proof and finalization, next to an explorer of both ledgers. It needs the Go toolchain described above.
@@ -32,11 +50,26 @@ export PYTHONPATH="$PWD/tooling:$PWD"
 .venv-secure/bin/python -m inferentienet.netcompute
 ~~~
 
-All of it is synthetic and local: a fixed prompt, mock inference, fictional credits and a development trusted setup. With `--api` the same command also starts the OpenAI-compatible gateway and shows its inference-audit page in the same portal, so that an SDK or OpenCode request can be followed next to the live demo. [What it shows, its limits and its options](submissions/fairshare/netcompute-live/README.md)
+All of it is synthetic and local: a fixed prompt, mock inference, fictional credits and a development trusted setup. Without a browser, `--selftest` runs one job of each path, prints both timelines and exits non-zero on failure:
+
+~~~sh
+export PYTHONPATH="$PWD/tooling:$PWD"
+.venv-secure/bin/python -m inferentienet.netcompute --selftest --rows 8
+~~~
+
+With `--api` the same command also starts the OpenAI-compatible gateway and shows its inference-audit page in the same portal, so that an SDK or OpenCode request can be followed next to the live demo. `--api` needs the gateway's requirements file:
+
+~~~sh
+export PYTHONPATH="$PWD/tooling:$PWD"
+uv pip install --python .venv-secure/bin/python -r submissions/fairshare/openai-audit/requirements.txt
+.venv-secure/bin/python -m inferentienet.netcompute --api
+~~~
+
+[What it shows, its limits and its options](submissions/fairshare/netcompute-live/README.md)
 
 ## Additional demo profiles
 
-The [NEDcompute OpenAI compatibility profile](submissions/fairshare/openai-audit/README.md) runs authenticated, fully audited text completions through the secure mock federation and existing Groth16 audit pipeline. It includes a scoped Dutch receipt explorer and a documented profile for SDK and audit tests.
+The [NEDcompute OpenAI compatibility profile](submissions/fairshare/openai-audit/README.md) runs authenticated, fully audited text completions through the secure mock federation and existing Groth16 audit pipeline. It includes a scoped Dutch receipt explorer and a documented profile for SDK and audit tests. NEDcompute is the working name of this gateway profile; it is part of NetCompute.
 
 Choose a profile after the same installation. Both commands below run synthetic inference through the existing secure gateways and open the shared NetCompute portal. Its overview identifies the configured profile and links the available Computemarkt or Audit & privacy page; absent modules remain explicitly unavailable. Market and audit figures keep their recorded timestamps separately from the refreshed gateway snapshot. Stop one demo before starting another.
 
@@ -84,9 +117,9 @@ The [official Dutch challenge](resources/OneGov3_Challenge_Brief_Overheid_Infere
 
 ## Security and retention boundaries
 
-Native execution receipts and registrar attestations use **Ed25519 + ML-DSA-65**. Secure peer transport uses hybrid TLS key establishment. The market/audit ledger's outer transactions and validator votes use **Ed25519**, while Groth16 is classical cryptography with a development trusted setup. This does not establish post-quantum security for the entire network. The four-validator log has a single sequencer and no view-change protocol; its single-host demo is not a production consensus qualification.
+Native execution receipts and registrar attestations use **Ed25519 + ML-DSA-65**. Secure peer transport uses hybrid TLS key establishment; its certificates are classical. The market/audit ledger's outer transactions and validator votes use **Ed25519** by default. A genesis can require Ed25519 + ML-DSA-65 on both, which the live profile does. The recorded market and audit demonstrations, the OpenAI-compatible gateway's own ledgers and the distributed validator profile stay classical. Groth16 is classical cryptography with a development trusted setup. This does not establish post-quantum security for the entire network. The four-validator log has a single sequencer and no view-change protocol; its single-host demo is not a production consensus qualification.
 
-The audit profile limits access to its managed encrypted records to at most 30 days and tests expiry with an injected clock. The vault and registrar lifecycle does not erase existing native runtime ledger copies or legacy market transactions; runtime generation teardown is an operational gate. Only commitments, proofs and permitted disclosures enter the audit ledger. **Temporary on-chain encrypted blob storage remains a requested extension, not an implemented feature.** See the [current architecture](docs/integration/CURRENT_ARCHITECTURE.md) and [retention matrix](submissions/fairshare/zk-audit/RETENTION.md) for the exact boundaries.
+The audit profile limits access to its managed encrypted records to at most 30 days and tests expiry with an injected clock. The vault and registrar lifecycle does not erase existing native runtime ledger copies or legacy market transactions; runtime generation teardown is an operational gate. Only commitments, proofs and permitted disclosures enter the audit ledger. An opt-in [blob ledger](submissions/fairshare/zk-audit/BLOB_LEDGER.md) exists: the audit ledger commits to the digest, fixed size and expiry of an encrypted bundle per finalized interval, and the validators hold the ciphertext as a sidecar that they delete at expiry, at most 720 hours later. No ciphertext is written into a block. The live profile enables it. See the [current architecture](docs/integration/CURRENT_ARCHITECTURE.md) and [retention matrix](submissions/fairshare/zk-audit/RETENTION.md) for the exact boundaries.
 
 ## Licence and attribution
 

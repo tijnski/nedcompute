@@ -4,13 +4,13 @@
 
 ## Current combined result
 
-The [release candidate record](RELEASE_CANDIDATE.md#observed-results) records the integrator's complete local run on **`38257951ed12d2d911f8dace09833c444d4e3970`**: exit 0; 552 Python tests and 14 gateway tests without failures, errors or skips; 22 separate trust tests; byte-identical scenario replay; Go checks; clean dependency and history scans; all browser and actual mock-runtime checks; independent replay of 7 audit blocks with 3 proofs; and the live selftest. The same record lists what was combined, the decisions taken and what is still separate.
+The [release candidate record](RELEASE_CANDIDATE.md#observed-results) records the integrator's complete local run on **`38257951ed12d2d911f8dace09833c444d4e3970`**: exit 0; 552 Python tests and 14 gateway tests without failures, errors or skips; 22 separate trust tests; byte-identical scenario replay; Go checks; clean dependency and history scans; all browser and actual mock-runtime checks; independent replay of 7 audit blocks with 3 proofs; and the live selftest. The follow-up head `a33bf7c`, with the repairs of two reviews, passed the same gate with 563 Python and 15 gateway tests. The same record lists what was combined, the decisions taken, both reviews and what is still separate.
 
 The [portal/backend qualification record](../../evidence/integration/20261209-portal/README.md) remains the evidence for the integration head before it, `711e3fe3`: 475 Python tests, with the source-tree identifiers, complete sanitised log and six controlled synthetic desktop/mobile views.
 
 The frontend consumes advertised market/audit capabilities and their independent recorded summaries, preserves correct unit and lifecycle meanings, and clears unavailable module values. [Portal contract](../../submissions/fairshare/contracts/portal.md) · [Capability tests](../../tooling/tests/test_portal_capabilities.py) · [Browser data-to-screen tests](../../submissions/fairshare/dashboard/test_dashboard.py)
 
-The [earlier combined result](../../evidence/integration/20261209-combined/README.md) remains tied to `33d2d891` and its recorded code-equivalent candidates. No Linux run of the release candidate exists; local qualification does not imply a Linux pass. Historical evidence below retains its original source identity.
+The [earlier combined result](../../evidence/integration/20261209-combined/README.md) remains tied to `33d2d891` and its recorded code-equivalent candidates. On Linux the self-hosted runner passed the same gate on the adopted candidate, `ea40bf0` ([run 48399192878](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48399192878)); results stay scoped to their revisions. Historical evidence below retains its original source identity.
 
 ## Claim-to-source map
 

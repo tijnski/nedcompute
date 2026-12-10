@@ -1,6 +1,10 @@
 # Release candidate: what was combined and how
 
-Branch `hackathon/release-candidate`, built on `hackathon/integration` at `b413677` on 9 December 2026. It is a proposal for the integration branch: nothing was merged on GitHub, nothing was pushed to `hackathon/integration` or `main`, the repository's visibility was not changed and nothing was submitted.
+Branch `hackathon/release-candidate`, built on `hackathon/integration` at `b413677` on 9 December 2026.
+
+**Adopted.** On 9 December at 21:34 CET [pull request #13](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/13) was merged into `hackathon/integration` on GitHub from the repository owner's account, at candidate head `dbcf337`. The merge commit `ea40bf0` has the same tree as `dbcf337`. The integrator who built this branch did not perform that merge. Pull requests #5 to #10 are thereby merged; #11 and #12 were closed, their content being part of #7's branch.
+
+**Follow-up.** Commits after `dbcf337` on this branch: the self-hosted gate on this branch, the repairs from the reviews, the other open pull requests, the chat connected to the block-driven market, a demonstration engine and corrected documents. They were merged into the integration branch with [pull request #17](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/17) on 10 December 2026, by the integrator on the owner's advance approval for that night. Nothing was pushed to `main`, the repository's visibility was not changed and nothing was submitted.
 
 Synthetic prototype. The limits of each part are those of its own documents; combining the parts verified that they work side by side, not that they form one production system.
 
@@ -29,7 +33,7 @@ Later commits on those branches are not included. `git merge-base --is-ancestor 
 3. **Portal.** `make_handler` takes `live`, `compute`, `compute_token` and `inference`. Three writable routes exist, each only when its backend is mounted: the live job request, the content request of the inference-audit page, and the local compute run. Every other method and path stays read-only.
 4. **Market operator.** `Operator.enroll` accepts a key supplied by a worker (#6) and still adds a post-quantum key under a hybrid admin (#11).
 5. **Gate.** `tooling/scripts/qualify.sh` now also runs the gateway's test suite, which needs the SDK and JWT library from `submissions/fairshare/openai-audit/requirements.txt`, and the live profile's browser test and selftest.
-6. **One test changed in another workstream.** `test_validator_blobs.py` of #8 crafted a commitment that expires after ten seconds. The minimum lifetime now refuses that first, so it uses two minutes and asserts the same refusal for missing ciphertext.
+6. **Two lines changed in a test of another workstream.** `test_validator_blobs.py` of #8 crafted a commitment that expires after ten seconds. The minimum lifetime now refuses that first, so it uses two minutes and asserts the same refusal for missing ciphertext. Its chain with a retention of five seconds now states a minimum lifetime of half a second, because the default is a minute. Its wait for the validators to prune an expired blob now covers all four validators within the same bound; it used to wait for the first and then assert on all four, although each prunes on its own idle pass, up to half a second apart.
 
 ## One command for the portal
 
@@ -42,7 +46,7 @@ The parts are in one codebase and one portal, and they pass one gate. They are n
 - The **live profile** settles open classes per job on the market ledger and proves every job on its audit ledger, with hybrid signatures and replicas.
 - The **OpenAI-compatible gateway** audits every request on its own audit ledger and clears credits from audit invoices on its own market ledger. It runs the secure mock runtime only.
 - The **physical compute profile** runs real local inference through a worker market profile on its own ledger.
-- The **Vast.ai workers** are measured and shown; they are not enrolled in any scheduler or ledger, and their host is outside the EU. They may be used only in a separately permitted synthetic profile.
+- The **Vast.ai workers** are not enrolled in any scheduler or ledger, and their host is outside the EU. They may be used only in a separately permitted synthetic profile: since the third follow-up they can write the answer text of the auction's requests as a demonstration engine, with the mock runtime's accounting. Nothing else reaches them.
 - **GreenPT** and **HELD** are not on any of these paths.
 - The **distributed validator nodes** of #6 run the classical market profile. They were not combined with hybrid votes or with the blob ledger's sidecars.
 
@@ -51,8 +55,106 @@ The parts are in one codebase and one portal, and they pass one gate. They are n
 1. Which blob design is wanted: the commitment-plus-sidecar design here, or ciphertext inside blocks. See `submissions/fairshare/zk-audit/BLOB_LEDGER.md`.
 2. #5 names four real public organisations as illustrative mock validators and replaces the sentence that the portal shows no real organisations. That is a presentation decision.
 3. Evidence and documents of #6 and #10 contain machine, instance and account identifiers, an SSH host alias and billing observations. See [Before publication](#before-publication).
-4. **Hosted CI does not start.** The account's payment or spending limit stops every hosted `validate` job before its first step; a re-run on 9 December at 21:14 CET ([run 48385948163](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48385948163)) was refused the same way. Only the account owner can lift that. A draft pull request for this branch starts `validate` by itself once it is lifted.
-5. **Self-hosted CI has not seen this branch.** The Google Cloud workflow runs only on a push to `hackathon/integration`, and nothing was pushed there. Its last run, on `b413677`, passed. Both workflow files now install the gateway's requirements, which the gate needs. The self-hosted job keeps its limit of 18 minutes because that bounds paid runner time; the gate itself now takes about eleven minutes on the integrator's machine against under six before, so the limit may be too tight for the combined version.
+4. **Hosted CI does not start.** The account's payment or spending limit stops every hosted `validate` job before its first step; a re-run on 9 December at 21:14 CET ([run 48385948163](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48385948163)) was refused the same way. Only the account owner can lift that. A pull request against the integration branch starts `validate` by itself once it is lifted.
+5. **Self-hosted CI.** The Google Cloud workflow passed on the adopted candidate: [run 48399192878](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48399192878) on `ea40bf0`, the gate itself in 606 seconds, the job in under eleven minutes of its 18. On the owner's instruction the same workflow now also runs on a push to this branch and to the branches of the open pull requests; the autoscaler's list of branches was extended to match. Each such run uses paid runner time, and a commit that reaches two listed branches is qualified twice.
+
+## Independent review of the merges
+
+A second reviewer, who made none of the merges, compared every hunk of both sides of the three hand-resolved merges with the result at `3825795` and checked the combined tree for duplicate definitions, changed signatures and weakened rules. It read the code and ran small in-process checks; it did not run the test suite.
+
+Verdict: no high finding. One change of one side was lost, one rule was weaker than reviewed and one guard was dropped. All three are repaired:
+
+| Finding | Repair |
+|---|---|
+| **Medium.** A validator's storage refusal got a new name in the merged worker, which the pipeline's retry rule did not know. A replica was then destroyed on the first refusal instead of being offered again. | One constant, `STORAGE_UNAVAILABLE`, used by the worker and by the retry rule; a test at the pipeline. |
+| **Low.** The sidecar store could rewrite the expiry of a committed blob when called on its own; only the validator's call order prevented it. | The store refuses a committed digest itself. Tests on the store alone. |
+| **Low.** The default minimum lifetime had been relaxed for retentions under two minutes to keep a test of #8 passing, and its comment was wrong below ten seconds. That test also became sensitive to load. | The reviewed default is back. The test states its own minimum. |
+| **Low.** Nothing stopped a second replica publisher on a chain where the pipeline already publishes. | The gateway's publisher refuses to start there. |
+| **Low.** A length check of #8 in the replica reader was dropped. | Restored, with a test. |
+| **Low.** Three comments described the code before the merge. | Corrected. |
+
+Known and left as they are:
+
+- **Ed25519 half of a hybrid vote.** A verifier that pins only the Ed25519 roster of a hybrid chain accepts the Ed25519 halves of its votes as a classical certificate. Every verifier in the tree takes both rosters from the genesis, and the credit clearing refuses a hybrid audit chain, so no shipped path does this. A light client must pin both rosters.
+- **Distributed validator nodes of #6.** They compare re-signed transactions exactly, take no sidecars and do not catch a storage error per request. All of it fails closed: a hybrid genesis is refused at start. They stay a classical market profile.
+- **The gateway's publisher and the rule of #12.** A staged replica with less than the minimum lifetime left is offered every second until it expires, at most a minute. A stream that exhausts its quota of 4,096 replicas per retention period keeps retrying and holds later intervals.
+- **A block whose blob expired** before three validators stored a vote cannot be completed.
+
+The reviewer confirmed, among other things: one validator-side sidecar implementation and one `register_blob`; no duplicate definitions and no import of a missing name; hybrid votes signed and stored correctly in both branches of the lock logic, with no silent downgrade; the erasure hook called for every sequence position before the durable marks; three writable portal routes, each behind a loopback host check, with PUT, PATCH, DELETE and every other POST path answering 405; and conserved credits across escrow, job holds and worker settlement.
+
+## Second follow-up: #14, #15, #16 and the auction behind the chat
+
+On the owner's instruction to bring all the latest code to the demo host and to make the pitch's claims run there, the candidate branch took three more pull requests and one new connection between them.
+
+| Pull request | Head | Content | Merge |
+|---|---|---|---|
+| #16 `hackathon/huggingface-chat` | `42f34db` | Hugging Face Chat UI at `/chat`, public portal profile, Mac mini operations | Clean |
+| #14 `hackathon/block-driven-compute-market` | `4079462` | Block-driven market: a block every 500 ms, four priorities and Automatisch, delegated credit limits | Clean |
+| #15 `hackathon/jury-acceptance-check` | `1d9f4b3` | Jury criteria map and rehearsal cases; documentation only | Clean |
+
+Three test expectations were stale on #16, whose branch had not run the full gate: the portal's new name on two detail pages, the chat link in the navigation, and the chat button as first focus stop. The gate failed on each in turn; the assertions now match the portal.
+
+**New: the chat bids in the market.** #14 ran only behind its own token-protected API with a fixed request body, and the public chat talked to the audited gateway alone, so the priorities and the auction of the pitch were not reachable from the site.
+
+- `python -m inferentienet.netcompute --api --auction` starts the block-driven market in the same process (`netcompute/auction.py`).
+- The API lists `nedcompute-veiling-automatisch`, `-spoed`, `-normaal`, `-laag` and `-batch` before the audited `nedcompute-auto`. A chat completion for one of them is a bid of one synthetic employee. It is answered after a certified block allocated it, the mock runtime executed it and the receipt was settled; the answer ends with class, multiplier, block, site, credits charged and what is left of the limit. The gateway's handler is subclassed in `netcompute/api.py`, not edited.
+- The market accepts free text from a profile that was given it, in the public class only; the special-category path keeps its fixed corpus.
+- The portal has a public, read-only page `/veiling` with blocks, priorities, queue, providers, recent jobs and the employee's budget. It shows no content, account names or tokens.
+- Requests through the audited API are now kept for the profile's maximum of 30 days instead of one hour; the employee's budget period is a week, next to the daily limit.
+
+**Not one path.** A request through a priority model is settled in the market with a hybrid receipt. It does not pass the Groth16 audit pipeline or the blob ledger; a request through `nedcompute-auto` does, and has no priority auction. The live demo page joins the older per-job market with the audit pipeline for one job.
+
+**Deployed and observed on the demo host** (Mac mini, `https://tijnhoorneman.com`, release `2a47ab78bdd9`, 10 December 2026, 00:02 CET), in a headless browser from another machine:
+
+- Portal pages, `/chat/`, `/demo`, `/verkenner` and `/veiling` answer 200; `/gateway`, `/v1/models` and the gateway's status route answer 404; `www` redirects.
+- A first-time visitor at phone size opens `/chat`, gets Automatisch as the model, sends one message and receives the simulated answer with the auction's outcome in under three seconds. Spoed charged 6 credits, Normaal 4, Batch 1; the limit counted down from 2,000.
+- Blocks arrived between 0.38 and 0.55 seconds apart after the service left the background priority band; before, between 0.4 and 1 second.
+- A live demo job finished all nine steps: escrow of 38 credits, a verified hybrid receipt, settlement of 3 credits with 35 refunded, an encrypted record with 720 hours retention, a 244-byte proof and a replica at four validators.
+- Special-category jobs ran at the organisation's own site for all four organisations; where that site has no model for the task, the job was refused and not sent elsewhere.
+- Through the audited model, a request was registered and proven within twelve seconds and its replica held by four validators, expiring after 29.96 days. Its receipt is readable without content. Content is refused without an approved disclosure; the positive case is covered by the gateway's tests, not exercised on the host.
+
+All of it is simulated inference with fictional credits, local validator processes and one shared synthetic employee. The host's ledgers reset when the service restarts.
+
+Gate on this second follow-up, same machine: exit 0 on `5c0ee73` and on `70ad9c3`, each with 579 Python tests, 15 gateway tests and 22 trust tests, none failed or skipped, and all browser checks including the new auction page. Later commits change the order of the model list and these documents; their run is on the pull request.
+
+## Third follow-up: a real model writes the auction's answers
+
+The owner has two rented RTX 5070 Ti running Qwen models and asked, with advance approval for the night, for a demo that works in full. Until then every answer on the site was the mock runtime's one sentence.
+
+- `netcompute/engine.py` is a backend with the mock's interface. Started with `--demo-engines <private file>`, it asks a model on a rented GPU for the text of the requests of the auction's market, and of no other profile.
+- **What stays the mock runtime's.** Execution mode and usage. Receipts, settlement and every check on them are unchanged. They do not attest that a physical GPU did the work, and a request is charged by the token estimate of its answer, not by the engine's count.
+- **What is real.** The text. The engine's own measurements travel with the answer; the API marks it as not simulated; the chat's answer names model, GPU and location, and the first real answer of a conversation says once that no personal or confidential data belongs in the demo. The chat's own caveat says the same but is hidden by the chat UI on phone screens.
+- **When the engines are gone.** An engine is probed every thirty seconds. One that is gone is skipped, another is its reserve, and when none answers in the time its priority allows the request gets the mock sentence, labelled as simulated. A request never fails or waits longer for it.
+- **The restriction is kept.** The host is outside the EU. The live session, the audited API and the routing policy that excludes such hosts for every class are untouched; the engine is off unless the operator names the file; engines are loopback addresses reached through the operator's tunnel.
+- The auction's employee has a limit of 20,000 credits a week on the demo host, because real answers are longer than the mock sentence and one employee is shared by all visitors. A chat visitor reads a sentence, not an error, when the limit is used up.
+
+**Observed on the demo host** (release `9357b7853f28`, 10 December 2026, 00:35 CET), in a headless browser from another machine:
+
+- A first-time visitor at phone size opens `/chat`, sends one question and gets an answer written by Qwen3-8B on an RTX 5070 Ti in five to ten seconds, with the auction's outcome and the notice. Spoed answers arrived in about five seconds, the engine's part about three.
+- With the tunnel to the GPUs cut, the same visitor got the simulated sentence in about two seconds and the page showed both engines as unreachable. After the tunnel was restored the next answers were real again without a restart.
+- `/veiling` lists both engines as reachable. The audited model, the live demo job and every route checked before behave as before.
+
+Not established: how long the rental lasts. The account's balance cannot be read from here; the record of 9 December projected it to run out around 03:24 CET on 10 December unless refilled. When the instance stops, the site keeps working with simulated answers. After a restart of the instance the workers have to be started again as the operator runbook describes, and the tunnel's address may have changed.
+
+**Found under load and repaired.** Eight visitors at once: both Spoed requests answered 409 although the market settled and charged them a second later. With a real model an execution can outlast the five-second class; the market then marks the job unknown until its receipt arrives, and the API took that for final. The wait now rides through that state, and an urgent request counts its deadline from submission, so the time it waited comes off the engine's budget and it gets the mock sentence on time when too little is left. Afterwards sixteen at once: all answered, thirteen by the model, three urgent ones with the mock sentence within four seconds, every job settled.
+
+**Two more pull requests, merged and not deployed.** Another workstream opened #18 and #19 during the night (`hackathon/kr-live-chat` at `d6ee0c6`, stacked on `hackathon/kr-synthetic-worker-enrollment` at `c896484`; clean merge). They enrol the same two GPUs as workers with their own keys on an isolated ledger, settle on the tokens the workers measure and sign, and add a chat at `/chat/kr/` behind an access code and an explicit consent, for a controller that runs for a bounded time. That is the stricter path: its receipts do bind measured usage, which the demonstration engine's do not. It is not running on the demo host: its own guide asks for an operator who hands out the code and starts the bounded controller. Both paths use the same two vLLM engines; while the public chat is busy, a worker of that profile can find its engine occupied.
+
+Gate, same machine, exit 0 each time with no failed or skipped test and all browser checks: `8470f19` (the engine; 590 Python, 15 gateway, 22 trust tests), `1dbc866` (the watch; 592) and `d903011` (these documents; 592). The run of the final head, with the repair above and the two merged pull requests, is on the pull request.
+
+## Review of the follow-up commits
+
+A further review read the follow-up commits for bugs and ran the affected tests. Its findings, with what was done:
+
+| Finding | Repair |
+|---|---|
+| A proof was thrown away when a validator's storage refused the block, and the interval was proved again. The second proof does not fit the block the validators prepared, so the chain stopped. Older than the merges. | A storage refusal is now one of the answers after which the same proof is offered again. Tested at the pipeline and against a real validator process. |
+| With the reviewed default restored, a chain with a retention under two minutes and no stated minimum lifetime was accepted but could never hold a replica, and nothing said so. | Such a genesis is refused (`blob_min_lifetime_required`). A stated minimum must lie below the retention. The pipeline reports `replica_lifetime_too_short` when a chain's own rule leaves no room. |
+| A validator that voted for a proposal that never got its quorum kept that proposal's expiry when the others certified the same bytes with another one. Older than the merges. | The certified block decides: on commit an existing row takes the committed expiry and height. |
+| A new test compared a constant with itself. | It now drives a validator process into a storage refusal and checks the answer against the retry rules. |
+| The workflow listed the branches of pull requests, but a push starts a run only if the pushed commit carries that list, and those branches carried the old file. | Moot after adoption. The list is now the integration branch, this branch and the branches of the open pull requests #14, #15 and #16, each of which runs once its own commits carry the list. |
+| Two worklogs of other workstreams had been edited to remove absolute home paths, against the rule that each workstream updates only its own worklog. | Reverted. The paths are listed under [Before publication](#before-publication). |
+| These documents still described the state before the adoption and before the Linux run. | Corrected. |
 
 ## Before publication
 
@@ -80,6 +182,10 @@ The history of this branch was scanned with Gitleaks (143 commits, no leaks foun
 | Audit demo | 7 certified blocks and 3 proofs verified |
 | Live selftest | An open and a sealed job each finished with a verified proof; the replica was held by 4 validators |
 
-The earlier head `9f0fe4b` passed the same gate with 546 Python tests. No Linux run of this branch exists; see open points 4 and 5.
+The earlier head `9f0fe4b` passed the same gate with 546 Python tests.
+
+**Linux.** The self-hosted Google Cloud runner passed the same gate on `ea40bf0`, the merge of candidate head `dbcf337` into the integration branch, on 9 December at 21:47 CET: [run 48399192878](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48399192878). `dbcf337` differs from `3825795` in documents and the two workflow files only. Hosted runners have not run it; see open point 4.
+
+**Follow-up head.** `tooling/scripts/qualify.sh` on `a33bf7ce209b1a8b5ac4954709b67657343cb550`, the head with the repairs of both reviews and the corrected documents, from a clean checkout on the same machine, finished on 9 December at 22:17 CET with exit status 0: 563 Python tests, 15 gateway tests and 22 trust tests, none failed or skipped; scenario replay byte for byte; all browser checks; 7 certified blocks and 3 proofs verified; the live selftest passed; Gitleaks scanned 153 commits and found no leaks; pip-audit found no known vulnerabilities. On Linux the self-hosted runner passed the same gate on the same commit at 22:31 CET ([run 48405577346](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48405577346)), the gate in 707 seconds and the job in under thirteen minutes. Two earlier heads of this branch also passed there: `d1f8d92` ([run 48400528001](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48400528001)) and `08fdff4` ([run 48402929971](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48402929971)). Commits after `a33bf7c` change documents, the workflow's list of branches and the wait in one test. The first of them, `776b6e1`, failed once on Linux in that test of #8 ([run 48410174760](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48410174760)): 563 Python tests passed, then the gateway suite found one validator that had not pruned yet. The test waited for the first validator only; it now waits for all four. The run of the head with that change is on the pull request.
 
 Observed by hand with `python -m inferentienet.netcompute --api`, outside the gate: a request through the OpenAI SDK and one through OpenCode 2.4.2, both against the local API, returned the mock answer. Each was registered and proven on the gateway's audit ledger within about 18 seconds, its credits were reserved in provider escrow, and its replica was held by 4 validators. A payout needs a cohort of five requests and was not observed. A live job completed next to it in the same portal. The answers are simulated: no model ran.

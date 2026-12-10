@@ -6,7 +6,7 @@
 
 **Basis:** govtechnl/onegov3-inferentie-netwerk, gelezen op commit c81608da3e368592b72e409346fea0f96d481634.
 
-**Teamkeuze:** GreenPT is een verplichte EU-cloudprovider in onze architectuur. HELD is een toekomstige aansluiting via dezelfde open interface.
+**Teamkeuze:** GreenPT is de EU-cloudprovider van de gewone gatewayruntime. Het evenement stelt het gebruik ervan niet verplicht, en GreenPT zit niet in het pad van de live demo. HELD is een toekomstige aansluiting via dezelfde open interface.
 
 **Deadline volgens de starter:** 10 december 2026, 14.00 uur Nederlandse tijd, via Alkemio. De pitch duurt maximaal 3 minuten; het deck bevat maximaal 10 slides. [R1, R2]
 

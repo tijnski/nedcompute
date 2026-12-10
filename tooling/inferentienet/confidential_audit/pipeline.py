@@ -26,7 +26,7 @@ import sqlite3
 import threading
 import time
 
-from ..onchain_market.chain import clock_ms
+from ..onchain_market.chain import STORAGE_UNAVAILABLE, clock_ms
 from ..onchain_market.protocol import MarketRejected, digest, transaction
 from . import fieldhash as fh
 from . import records, replica
@@ -38,9 +38,17 @@ from .prover import ProverError
 from .records import RecordError
 from .vault import VaultError
 
-RECOVERABLE = {"validator_unavailable", "validator_timeout", "quorum_unavailable", "verifier_unavailable"}
+# The ledger could not decide. The same statement or the same bytes are offered again; a proof
+# is not thrown away, because a second proof of the interval would not fit a prepared block.
+RECOVERABLE = {
+    "validator_unavailable",
+    "validator_timeout",
+    "quorum_unavailable",
+    "verifier_unavailable",
+    STORAGE_UNAVAILABLE,
+}
 # A replica stays sealed and the same bytes are offered again after any of these.
-RETRY_REPLICA = RECOVERABLE | {"invalid_quorum", "recover_prepared_block_first", "validator_storage_error"}
+RETRY_REPLICA = RECOVERABLE | {"invalid_quorum", "recover_prepared_block_first"}
 # A replica that cannot be sealed or placed is tried again with growing pauses, this long.
 REPLICA_PATIENCE_S = 600
 REPAIR_EVERY = 50
@@ -464,9 +472,13 @@ class Pipeline:
             expires_ms = expires_ms // bucket * bucket
             # Room for the time between sealing a replica and the block that commits to it.
             margin = min(EXPIRY_MARGIN_MS, rule["min_lifetime_ms"])
-            if item.state != "retained" or expires_ms < now_ms + rule["min_lifetime_ms"] + margin:
+            short = expires_ms < now_ms + rule["min_lifetime_ms"] + margin
+            if item.state != "retained" or short:
                 self.registrar.replica_forget(epoch, reason="replica_dropped")
-                return self.skip_replica(interval)
+                # Said aloud when the chain's own rule leaves no room, so that a retention
+                # and minimum lifetime that cannot be met do not pass for an empty interval.
+                reason = "replica_lifetime_too_short" if item.state == "retained" else None
+                return self.skip_replica(interval, reason)
             self.registrar.replica_put(interval, state="sealed", key_item=item.item_id, expires_ms=expires_ms)
             # The records that go into the replica are read now, when an erasure can find and
             # revoke it.

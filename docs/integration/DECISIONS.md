@@ -17,3 +17,5 @@
 12. **Use Agent 13's criterion findings in the release evidence.** The full TechScan rehearsal, scoring and private research pointers stay on `hackathon/techscan-audit` at `9d827c1`. Rehearsal estimates are internal and Alkemio acceptance remains unobserved. Incorporate the supported four-way result, tail-cost caveat, timed rehearsal script and exact artifact links in the release materials.
 
 13. **Keep the portal and the hybrid runtime summary.** Take Agent 7’s route and presentation layer, restore the runtime’s signed-receipt and checkpoint summary under Veiligheid, and retain operational warnings. The optional security adapter displays separate recorded tests. Keep the existing snapshot and native report adapters.
+
+14. **Keep the release candidate's combining decisions in one place.** The single blob ledger design (commitment on the audit ledger, encrypted replica as a validator sidecar), the certificates of a hybrid chain, the portal's three writable routes and the gate changes are recorded in [RELEASE_CANDIDATE.md](RELEASE_CANDIDATE.md#decisions-taken-while-combining).

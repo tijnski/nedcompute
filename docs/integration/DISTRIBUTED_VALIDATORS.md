@@ -4,7 +4,7 @@ The independent worker demo supports the `onegov-market-distributed/v1` profile.
 
 The sequencer has a separate RPC credential. Requests and replies are signed with distinct domains, bound to the genesis, target validator, operation, payload digest and request challenge. Workers already verify the resulting certificate and state root before admitting GPU work. Validators listen on loopback and remote calls use host-authenticated SSH forwarding. Leave each voting key and validator directory under its node operator's OS identity. Use independent service users or explicit confinement for any processes sharing a host.
 
-The deployment has one sequencer. A stopped sequencer needs operator recovery. Conflicting partial vote locks halt progress rather than switching proposals. A partition with fewer than three reachable validators halts finality. This profile qualifies machine separation and local key custody for the market. The confidential-audit ledger remains a separate profile.
+The deployment has one sequencer. A stopped sequencer needs operator recovery. Conflicting partial vote locks halt progress rather than switching proposals. A partition with fewer than three reachable validators halts finality. This profile was rehearsed on four separate machines with node-local voting keys and one sequencer; the published evidence is a [summary](../../evidence/physical-runtime/DISTRIBUTED_VALIDATORS.md). It is not a qualification of independent organisational custody, and it uses classical votes without the blob ledger. The confidential-audit ledger remains a separate profile.
 
 ## Enrollment and start
 

@@ -3,8 +3,8 @@
 The planner is selectable for the 15-minute replay. It uses the same workload
 builder, execution loop, receiver admission, dispatch, settlement and completion
 accounting as the integrated fair-share scheduler. The running gateway has its
-own admission lock, accepted-attempt lifecycle and provider budgets. This branch
-does not change gateway behavior.
+own admission lock, accepted-attempt lifecycle and provider budgets. The planner
+is integrated in the cumulative source and does not change gateway behavior.
 
 ## Run locally
 

@@ -1,0 +1,63 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+:18190 {
+	bind 127.0.0.1
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy strict-origin-when-cross-origin
+	@www host www.tijnhoorneman.com
+	redir @www https://tijnhoorneman.com{uri} 308
+
+	@chat path /chat /chat/*
+	handle @chat {
+		reverse_proxy 127.0.0.1:18192 {
+			header_up X-Forwarded-Proto https
+			flush_interval -1
+		}
+	}
+
+	# Only the existing fixed-choice synthetic demo can submit public jobs.
+	@demoSubmit {
+		method POST
+		path /api/live/v1/jobs
+		header Origin https://tijnhoorneman.com
+	}
+	handle @demoSubmit {
+		request_body {
+			max_size 2048
+		}
+		reverse_proxy 127.0.0.1:8184 {
+			header_up Host 127.0.0.1:8184
+			header_up Origin http://127.0.0.1:8184
+		}
+	}
+
+	@portalRead {
+		method GET HEAD
+		path / /organisaties /capaciteit /routering /verrekening /veiligheid /over /demo /verkenner /veiling /app.js /lib.js /network.js /views.js /style.css /favicon.svg /live.js /auction.js /api/config /api/snapshot /api/evaluation /api/security /api/live/v1/state /api/live/v1/explorer /api/auction/v1/state
+	}
+	handle @portalRead {
+		encode zstd gzip
+		reverse_proxy 127.0.0.1:8184 {
+			method GET
+			header_up Host 127.0.0.1:8184
+		}
+	}
+
+	@jobRead {
+		method GET HEAD
+		path_regexp portal_job ^/api/live/v1/jobs/j-[0-9]{4,6}$
+	}
+	handle @jobRead {
+		reverse_proxy 127.0.0.1:8184 {
+			method GET
+			header_up Host 127.0.0.1:8184
+		}
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}

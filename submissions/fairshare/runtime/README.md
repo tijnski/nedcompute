@@ -1,8 +1,8 @@
 # Agent 2: strict gateway runtime
 
-**Status:** implemented; mock/transport-double tested; cross-agent scheduler and dashboard integration tested in an isolated source overlay (see agent-2 worklog for exact revisions). Branches remain separate. **Authenticated GreenPT EU discovery and one bounded live inference succeeded on `glm-5.3-flash`.** Do not treat a transport-double `live` result as a paid call or evidence. The old starter is retained as a mock baseline, not the strict bounded runtime. Accepted legacy peer calls also require a demo peer identity; critical priority requires strict credentials. The new strict runtime must be selected explicitly.
+**Status:** implemented; mock/transport-double tested; cross-agent scheduler and dashboard integration tested in an isolated source overlay (see agent-2 worklog for exact revisions). The runtime is now integrated in the cumulative source; see the [current architecture](../../../docs/integration/CURRENT_ARCHITECTURE.md). **Authenticated GreenPT EU discovery and one bounded live inference succeeded on `glm-5.3-flash`.** Do not treat a transport-double `live` result as a paid call or evidence. The old starter is retained as a mock baseline, not the strict bounded runtime. Accepted legacy peer calls also require a demo peer identity; critical priority requires strict credentials. The new strict runtime must be selected explicitly.
 
-## Start (after agent 1 integration)
+## Start
 
 From the repository root, using Python 3.10+:
 

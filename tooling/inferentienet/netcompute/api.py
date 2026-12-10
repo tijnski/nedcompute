@@ -18,7 +18,9 @@ from __future__ import annotations
 import hashlib
 import secrets
 import threading
+import time
 from contextlib import ExitStack, contextmanager
+from http.server import ThreadingHTTPServer
 
 from ..confidential_audit import deploy, prover
 from ..model import load_world
@@ -36,7 +38,9 @@ GRANT = {
     "default_purpose": "demo",
     "classifications": ["intern"],
     "tiers": ["interactief"],
-    "retention_s": 3600,
+    # The longest the audit profile keeps a request: 30 days. After that the record, its
+    # content and the validators' replica are gone; the proof on the ledger stays.
+    "retention_s": 30 * 24 * 3600,
     "legal_basis": "synthetic-demo",
     "roles": ["inference", "organisation_admin"],
 }
@@ -46,9 +50,210 @@ class Unavailable(RuntimeError):
     """The optional gateway dependencies are not installed."""
 
 
+# What the market answered -> what the API answers. Anything else is a conflict with its code.
+REFUSALS = {
+    "tier_forbidden": (403, "prioriteit_niet_toegestaan_voor_deze_medewerker"),
+    "actor_revoked": (403, "medewerker_ingetrokken"),
+    "sequencer_queue_full": (503, "veiling_wachtrij_vol"),
+    "storage_unavailable": (503, "veiling_opslag_niet_beschikbaar"),
+    "still_waiting": (504, "veiling_wacht_nog_op_capaciteit"),
+    "budget_limit": (429, "creditlimiet_van_de_medewerker_bereikt"),
+    "expired": (409, "opdracht_verlopen_zonder_toewijzing"),
+}
+ROLES = {"system": "system", "developer": "system", "user": "user", "assistant": "assistant"}
+# What a visitor of the chat reads when the shared employee's limit is used up. An API client
+# gets the refusal as a status; a conversation is better served by a sentence.
+REAL_ANSWER = (
+    "Let op · dit antwoord kwam van een open model op een gehuurde GPU buiten de EU. Dit is een demo: "
+    "voer geen persoonsgegevens of vertrouwelijke informatie in."
+)
+LIMIT_REACHED = (
+    "Creditlimiet bereikt. De synthetische medewerker van deze demo heeft het budget van deze periode "
+    "verbruikt, dus de veiling neemt geen nieuw bod aan. Zo werkt de harde limiet per medewerker. "
+    "Kies het model nedcompute-auto om zonder veiling verder te chatten."
+)
+
+
+def front(gateway, auction):
+    """The gateway's request handler with the auction's priority models in front of it.
+
+    A chat completion for one of those models is a bid in the block-driven market. Every
+    other request, and every other model, is the audited gateway's, unchanged.
+    """
+    from ..openai_audit.gateway import handler
+    from ..openai_audit.protocol import MAX_OUTPUT, APIError, frames, pack
+    from .auction import MODELS, Refused
+
+    class Front(handler(gateway)):
+        def read_body(self):
+            if self.parsed is None:
+                self.parsed = super().read_body()
+            return self.parsed
+
+        def send_json(self, status, value, headers=None):
+            if status == 200 and self.command == "GET" and self.path == "/v1/models" and value.get("data"):
+                extra = [
+                    {
+                        "object": "model",
+                        "id": row["id"],
+                        "created": 0,
+                        "owned_by": "nedcompute",
+                        "nedcompute": {
+                            "modalities": ["text"],
+                            "streaming": "buffered",
+                            "provenance": "secure_mock",
+                            "tools": False,
+                            "structured_outputs": False,
+                            "auction": {key: row[key] for key in row if key != "id"},
+                        },
+                    }
+                    for row in auction.models()
+                ]
+                # The priority models lead the list: a chat client takes the first as its default,
+                # and Automatisch is the one that shows a visitor the auction without a choice.
+                value = {**value, "data": [*extra, *value["data"]]}
+            super().send_json(status, value, headers)
+
+        def caller(self):
+            # The same two checks as the gateway, before any body is read.
+            hosts = self.headers.get_all("Host") or []
+            allowed = {f"{host}:{self.server.server_port}" for host in ("127.0.0.1", "localhost")}
+            if len(hosts) != 1 or hosts[0].lower() not in allowed:
+                raise APIError(403, "loopback_host_required")
+            auth = self.headers.get_all("Authorization") or []
+            identity = gateway.identity.authenticate(auth[0]) if len(auth) == 1 else None
+            if not identity:
+                raise APIError(401, "invalid_api_key")
+            return identity[0]
+
+        def route(self):
+            self.parsed = None
+            if self.command == "POST" and self.path == "/v1/chat/completions":
+                grant = self.caller()
+                value, _ = self.read_body()
+                if type(value) is dict and value.get("model") in MODELS:
+                    if "inference" not in grant.roles:
+                        raise APIError(403, "inference_role_required")
+                    self.bid(value)
+                    return
+            super().route()
+
+        def bid(self, value):
+            if set(value) - {"model", "messages", "stream", "max_tokens", "metadata"}:
+                raise APIError(400, "unsupported_parameter")
+            stream, raw = value.get("stream", False), value.get("messages")
+            limit = value.get("max_tokens", MAX_OUTPUT)
+            if type(stream) is not bool:
+                raise APIError(400, "invalid_stream", "stream")
+            if type(limit) is not int or not 1 <= limit <= MAX_OUTPUT:
+                raise APIError(400, "invalid_max_tokens", "max_tokens")
+            if type(raw) is not list or not 1 <= len(raw) <= 16:
+                raise APIError(400, "invalid_messages", "messages")
+            messages = []
+            for item in raw:
+                if (
+                    type(item) is not dict
+                    or set(item) != {"role", "content"}
+                    or item["role"] not in ROLES
+                    or type(item["content"]) is not str
+                ):
+                    raise APIError(400, "text_messages_only", "messages")
+                messages.append({"role": ROLES[item["role"]], "content": item["content"]})
+            if not 1 <= sum(len(item["content"].encode("utf-8")) for item in messages) <= 16_000:
+                raise APIError(400, "input_bound_exceeded", "messages")
+            try:
+                completion, job = auction.complete(messages, MODELS[value["model"]], max_tokens=limit)
+            except Refused as refusal:
+                metadata = value.get("metadata")
+                chat = type(metadata) is dict and str(metadata.get("userID", "")).startswith("nedchat_")
+                if refusal.code == "budget_limit" and chat:
+                    said = {"role": "assistant", "content": LIMIT_REACHED}
+                    self.answer(
+                        {
+                            "id": "chatcmpl-limit",
+                            "object": "chat.completion",
+                            "created": int(time.time()),
+                            "model": value["model"],
+                            "simulated": True,
+                            "choices": [{"index": 0, "message": said, "finish_reason": "stop"}],
+                        },
+                        {"x-nedcompute-auction-refusal": refusal.code},
+                        stream,
+                    )
+                    return
+                status, code = REFUSALS.get(refusal.code, (409, "veiling_geweigerd_" + refusal.code[:48]))
+                raise APIError(status, code) from None
+            choice = completion["choices"][0]
+            text = choice["message"]["content"] + "\n\n" + auction.footer(job, completion)
+            if auction.source(completion) and sum(item["role"] == "user" for item in messages) == 1:
+                # A chat hides its caveat on a small screen; the first real answer says it once.
+                text += "\n" + REAL_ANSWER
+            response = {
+                **completion,
+                "id": completion.get("id") or "chatcmpl-" + job["id"],
+                "created": completion.get("created") or int(time.time()),
+                "model": value["model"],
+                # True for the mock sentence, false when the demonstration engine wrote the text.
+                "simulated": auction.source(completion) is None,
+                "choices": [{**choice, "message": {**choice["message"], "content": text}}],
+            }
+            headers = {
+                "x-request-id": job["id"],
+                "x-nedcompute-provenance": "secure_mock",
+                "x-nedcompute-auction-job": job["id"],
+                "x-nedcompute-auction-block": str(job.get("allocation_height")),
+            }
+            self.answer(response, headers, stream)
+
+        def answer(self, response, headers, stream):
+            if not stream:
+                self.send_json(200, response, headers)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.send_header("X-Accel-Buffering", "no")
+            for name, item in headers.items():
+                self.send_header(name, item)
+            self.end_headers()
+            for chunk in frames(response, False):
+                self.wfile.write(b"data: " + pack(chunk) + b"\n\n")
+                self.wfile.flush()
+            self.wfile.write(b"data: [DONE]\n\n")
+
+    return Front
+
+
 @contextmanager
-def api_profile(directory, binary, artifact_dir, *, organisation="gemeenten", port=0, escrow=None, log=None):
-    """Start the gateway. Yields ``(gateway, base_url, api_key)``; stops everything on exit."""
+def serve_front(gateway, auction, port=0):
+    """Like the gateway's own ``serve``, with the auction's models in front."""
+    from ..openai_audit.gateway import Server
+
+    class FrontServer(Server):
+        def __init__(self):
+            self.slots = threading.BoundedSemaphore(32)
+            ThreadingHTTPServer.__init__(self, ("127.0.0.1", port), front(gateway, auction))
+
+    with FrontServer() as server:
+        server.daemon_threads = False
+        worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+@contextmanager
+def api_profile(
+    directory, binary, artifact_dir, *, organisation="gemeenten", port=0, escrow=None, log=None, auction=None
+):
+    """Start the gateway. Yields ``(gateway, base_url, api_key)``; stops everything on exit.
+
+    With ``auction``, the API also offers one model per priority of the block-driven market.
+    """
     try:
         from ..openai_audit.__main__ import maintenance
         from ..openai_audit.audit import MandatorySink
@@ -109,7 +314,9 @@ def api_profile(directory, binary, artifact_dir, *, organisation="gemeenten", po
             )
             ProviderClearing(gateway, market, market_keys, funding=escrow)
         gateway.sink.recover(organisation)
-        base = stack.enter_context(serve(gateway, port))
+        base = stack.enter_context(
+            serve(gateway, port) if auction is None else serve_front(gateway, auction, port)
+        )
         background = threading.Thread(
             target=maintenance, args=(gateway.audit, gateway, stop, threading.Event(), None), daemon=True
         )
