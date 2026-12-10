@@ -1,0 +1,143 @@
+{
+  "netcompute/qwen3-8b": {
+    "health": {
+      "passed": true
+    },
+    "models": {
+      "passed": true
+    },
+    "authentication": {
+      "passed": true
+    },
+    "invalid_model": {
+      "passed": true
+    },
+    "context_limit": {
+      "passed": true
+    },
+    "nonstream": {
+      "passed": true,
+      "measurements": {
+        "prompt_tokens": 27,
+        "completion_tokens": 96
+      }
+    },
+    "stream_and_usage": {
+      "passed": true,
+      "measurements": {
+        "prompt_tokens": 27,
+        "completion_tokens": 113,
+        "ttft_ms": 120.43845601147041,
+        "elapsed_ms": 6743.902116024401,
+        "output_tokens_per_second": 16.75587783688276,
+        "decode_window_ms": 6568.454777996521
+      }
+    },
+    "multi_turn": {
+      "passed": true,
+      "measurements": {
+        "prompt_tokens": 83,
+        "completion_tokens": 3
+      }
+    },
+    "structured": {
+      "passed": true,
+      "measurements": {
+        "prompt_tokens": 26,
+        "completion_tokens": 11
+      }
+    },
+    "tool_round_trip_auto": {
+      "passed": true,
+      "measurements": {
+        "call": {
+          "prompt_tokens": 171,
+          "completion_tokens": 20
+        },
+        "result": {
+          "prompt_tokens": 213,
+          "completion_tokens": 18
+        }
+      }
+    },
+    "tool_round_trip_named": {
+      "passed": true,
+      "measurements": {
+        "call": {
+          "prompt_tokens": 171,
+          "completion_tokens": 20
+        },
+        "result": {
+          "prompt_tokens": 230,
+          "completion_tokens": 7
+        }
+      }
+    }
+  },
+  "netcompute/qwen-coder-7b": {
+    "health": {
+      "passed": true
+    },
+    "models": {
+      "passed": true
+    },
+    "authentication": {
+      "passed": true
+    },
+    "invalid_model": {
+      "passed": true
+    },
+    "context_limit": {
+      "passed": true
+    },
+    "nonstream": {
+      "passed": true,
+      "measurements": {
+        "prompt_tokens": 44,
+        "completion_tokens": 96
+      }
+    },
+    "stream_and_usage": {
+      "passed": true,
+      "measurements": {
+        "prompt_tokens": 44,
+        "completion_tokens": 128,
+        "ttft_ms": 80.73180500650778,
+        "elapsed_ms": 5306.713805010077,
+        "output_tokens_per_second": 24.120388757191883,
+        "decode_window_ms": 5225.717990018893
+      }
+    },
+    "multi_turn": {
+      "passed": true,
+      "measurements": {
+        "prompt_tokens": 133,
+        "completion_tokens": 52
+      }
+    },
+    "structured": {
+      "passed": true,
+      "measurements": {
+        "prompt_tokens": 43,
+        "completion_tokens": 11
+      }
+    },
+    "tool_round_trip_auto": {
+      "passed": false,
+      "error_type": "ValueError"
+    },
+    "tool_round_trip_named": {
+      "passed": true,
+      "measurements": {
+        "call": {
+          "prompt_tokens": 183,
+          "completion_tokens": 25
+        },
+        "result": {
+          "prompt_tokens": 247,
+          "completion_tokens": 7
+        }
+      }
+    }
+  }
+}

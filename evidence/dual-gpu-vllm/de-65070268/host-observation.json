@@ -1,0 +1,85 @@
+{
+  "host_id": "vast-65070268",
+  "observed_ms": 1796891051345,
+  "expires_ms": 1796891066345,
+  "hardware_source": "nvidia-smi on Vast.ai host",
+  "worker_source": "vLLM Prometheus metrics",
+  "workers": {
+    "vast-65070268-gpu0": {
+      "online": true,
+      "gpu": {
+        "uuid": "GPU-156a7ead-5a17-3278-b91a-a23205311d2f",
+        "utilization.gpu": 16.0,
+        "utilization.memory": 12.0,
+        "memory.used": 10456,
+        "memory.free": 1477,
+        "memory.total": 12288,
+        "power.draw": 140.28,
+        "temperature.gpu": 51.62,
+        "clocks.gr": 1590
+      },
+      "vllm": {
+        "prompt_tokens": 1191.0,
+        "generated_tokens": 1032.0,
+        "completed_requests": 13.0,
+        "active_requests": 4.0,
+        "queue_depth": 0.0,
+        "kv_cache_fraction": 0.015483182060864964,
+        "e2e_request_latency_seconds_mean": 3.216749044565054,
+        "inter_token_latency_seconds_mean": 0.0559079438701428,
+        "time_to_first_token_seconds_mean": 0.23571056478163777
+      },
+      "compute_processes": [
+        {
+          "gpu_uuid": "GPU-156a7ead-5a17-3278-b91a-a23205311d2f",
+          "pid": 2976,
+          "process_name": "VLLM::EngineCore",
+          "used_gpu_memory": 10448
+        }
+      ],
+      "interval_rates": {
+        "prompt_tokens_per_second": 21.6,
+        "generated_tokens_per_second": 71.2,
+        "completed_requests_per_second": 0.4
+      }
+    },
+    "vast-65070268-gpu1": {
+      "online": true,
+      "gpu": {
+        "uuid": "GPU-bb225e94-daa8-e85a-3a33-c3f01f6407c2",
+        "utilization.gpu": 0.0,
+        "utilization.memory": 0.0,
+        "memory.used": 10406,
+        "memory.free": 1527,
+        "memory.total": 12288,
+        "power.draw": 112.59,
+        "temperature.gpu": 52.44,
+        "clocks.gr": 330
+      },
+      "vllm": {
+        "prompt_tokens": 965.0,
+        "generated_tokens": 479.0,
+        "completed_requests": 9.0,
+        "active_requests": 0.0,
+        "queue_depth": 0.0,
+        "kv_cache_fraction": 0.0,
+        "e2e_request_latency_seconds_mean": 2.415518946117825,
+        "inter_token_latency_seconds_mean": 0.040564557780917894,
+        "time_to_first_token_seconds_mean": 0.29737835460238987
+      },
+      "compute_processes": [
+        {
+          "gpu_uuid": "GPU-bb225e94-daa8-e85a-3a33-c3f01f6407c2",
+          "pid": 2960,
+          "process_name": "VLLM::EngineCore",
+          "used_gpu_memory": 10398
+        }
+      ],
+      "interval_rates": {
+        "prompt_tokens_per_second": 0.0,
+        "generated_tokens_per_second": 0.0,
+        "completed_requests_per_second": 0.0
+      }
+    }
+  }
+}

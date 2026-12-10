@@ -1,0 +1,443 @@
+[
+  {
+    "profile": "A",
+    "concurrency_per_model": 1,
+    "samples": 14,
+    "simultaneous_samples": 0,
+    "first_overlap": null,
+    "gpus": {
+      "vast-65070268-gpu0": {
+        "utilization.gpu": 15.0,
+        "memory.used": 10456,
+        "power.draw": 139.04,
+        "temperature.gpu": 52.91
+      },
+      "vast-65070268-gpu1": {
+        "utilization.gpu": 15.0,
+        "memory.used": 10406,
+        "power.draw": 138.47,
+        "temperature.gpu": 55.31
+      }
+    }
+  },
+  {
+    "profile": "A",
+    "concurrency_per_model": 2,
+    "samples": 13,
+    "simultaneous_samples": 0,
+    "first_overlap": null,
+    "gpus": {
+      "vast-65070268-gpu0": {
+        "utilization.gpu": 16.0,
+        "memory.used": 10456,
+        "power.draw": 139.96,
+        "temperature.gpu": 52.41
+      },
+      "vast-65070268-gpu1": {
+        "utilization.gpu": 0.0,
+        "memory.used": 10406,
+        "power.draw": 119.27,
+        "temperature.gpu": 54.16
+      }
+    }
+  },
+  {
+    "profile": "A",
+    "concurrency_per_model": 4,
+    "samples": 12,
+    "simultaneous_samples": 0,
+    "first_overlap": null,
+    "gpus": {
+      "vast-65070268-gpu0": {
+        "utilization.gpu": 16.0,
+        "memory.used": 10456,
+        "power.draw": 141.14,
+        "temperature.gpu": 52.03
+      },
+      "vast-65070268-gpu1": {
+        "utilization.gpu": 0.0,
+        "memory.used": 10406,
+        "power.draw": 119.22,
+        "temperature.gpu": 53.84
+      }
+    }
+  },
+  {
+    "profile": "B",
+    "concurrency_per_model": 1,
+    "samples": 11,
+    "simultaneous_samples": 0,
+    "first_overlap": null,
+    "gpus": {
+      "vast-65070268-gpu0": {
+        "utilization.gpu": 13.0,
+        "memory.used": 10456,
+        "power.draw": 137.3,
+        "temperature.gpu": 51.34
+      },
+      "vast-65070268-gpu1": {
+        "utilization.gpu": 18.0,
+        "memory.used": 10406,
+        "power.draw": 147.04,
+        "temperature.gpu": 54.28
+      }
+    }
+  },
+  {
+    "profile": "B",
+    "concurrency_per_model": 2,
+    "samples": 11,
+    "simultaneous_samples": 0,
+    "first_overlap": null,
+    "gpus": {
+      "vast-65070268-gpu0": {
+        "utilization.gpu": 0.0,
+        "memory.used": 10456,
+        "power.draw": 116.06,
+        "temperature.gpu": 50.0
+      },
+      "vast-65070268-gpu1": {
+        "utilization.gpu": 17.0,
+        "memory.used": 10406,
+        "power.draw": 145.33,
+        "temperature.gpu": 54.22
+      }
+    }
+  },
+  {
+    "profile": "B",
+    "concurrency_per_model": 4,
+    "samples": 11,
+    "simultaneous_samples": 0,
+    "first_overlap": null,
+    "gpus": {
+      "vast-65070268-gpu0": {
+        "utilization.gpu": 0.0,
+        "memory.used": 10456,
+        "power.draw": 115.79,
+        "temperature.gpu": 49.34
+      },
+      "vast-65070268-gpu1": {
+        "utilization.gpu": 18.0,
+        "memory.used": 10406,
+        "power.draw": 144.17,
+        "temperature.gpu": 54.19
+      }
+    }
+  },
+  {
+    "profile": "C",
+    "concurrency_per_model": 1,
+    "samples": 13,
+    "simultaneous_samples": 9,
+    "first_overlap": {
+      "host_id": "vast-65070268",
+      "observed_ms": 1796891070130,
+      "expires_ms": 1796891085130,
+      "hardware_source": "nvidia-smi on Vast.ai host",
+      "worker_source": "vLLM Prometheus metrics",
+      "workers": {
+        "vast-65070268-gpu0": {
+          "online": true,
+          "gpu": {
+            "uuid": "GPU-156a7ead-5a17-3278-b91a-a23205311d2f",
+            "utilization.gpu": 11.0,
+            "utilization.memory": 9.0,
+            "memory.used": 10456,
+            "memory.free": 1477,
+            "memory.total": 12288,
+            "power.draw": 120.28,
+            "temperature.gpu": 49.38,
+            "clocks.gr": 1590
+          },
+          "vllm": {
+            "prompt_tokens": 1218.0,
+            "generated_tokens": 1149.0,
+            "completed_requests": 17.0,
+            "active_requests": 1.0,
+            "queue_depth": 0.0,
+            "kv_cache_fraction": 0.0016017084890549427,
+            "e2e_request_latency_seconds_mean": 3.938596487045288,
+            "inter_token_latency_seconds_mean": 0.0561405862477249,
+            "time_to_first_token_seconds_mean": 0.22909992270999485
+          },
+          "compute_processes": [
+            {
+              "gpu_uuid": "GPU-156a7ead-5a17-3278-b91a-a23205311d2f",
+              "pid": 2976,
+              "process_name": "VLLM::EngineCore",
+              "used_gpu_memory": 10448
+            }
+          ],
+          "interval_rates": {
+            "prompt_tokens_per_second": 0.0,
+            "generated_tokens_per_second": 16.0,
+            "completed_requests_per_second": 0.0
+          }
+        },
+        "vast-65070268-gpu1": {
+          "online": true,
+          "gpu": {
+            "uuid": "GPU-bb225e94-daa8-e85a-3a33-c3f01f6407c2",
+            "utilization.gpu": 16.0,
+            "utilization.memory": 14.0,
+            "memory.used": 10406,
+            "memory.free": 1527,
+            "memory.total": 12288,
+            "power.draw": 144.71,
+            "temperature.gpu": 54.06,
+            "clocks.gr": 1590
+          },
+          "vllm": {
+            "prompt_tokens": 1317.0,
+            "generated_tokens": 1390.0,
+            "completed_requests": 16.0,
+            "active_requests": 1.0,
+            "queue_depth": 0.0,
+            "kv_cache_fraction": 0.0007756447547023759,
+            "e2e_request_latency_seconds_mean": 3.7754397243261337,
+            "inter_token_latency_seconds_mean": 0.04189612988282696,
+            "time_to_first_token_seconds_mean": 0.2101551925434786
+          },
+          "compute_processes": [
+            {
+              "gpu_uuid": "GPU-bb225e94-daa8-e85a-3a33-c3f01f6407c2",
+              "pid": 2960,
+              "process_name": "VLLM::EngineCore",
+              "used_gpu_memory": 10398
+            }
+          ],
+          "interval_rates": {
+            "prompt_tokens_per_second": 0.0,
+            "generated_tokens_per_second": 22.0,
+            "completed_requests_per_second": 0.0
+          }
+        }
+      }
+    },
+    "gpus": {
+      "vast-65070268-gpu0": {
+        "utilization.gpu": 16.0,
+        "memory.used": 10456,
+        "power.draw": 139.28,
+        "temperature.gpu": 49.62
+      },
+      "vast-65070268-gpu1": {
+        "utilization.gpu": 18.0,
+        "memory.used": 10406,
+        "power.draw": 147.74,
+        "temperature.gpu": 54.22
+      }
+    }
+  },
+  {
+    "profile": "C",
+    "concurrency_per_model": 2,
+    "samples": 13,
+    "simultaneous_samples": 10,
+    "first_overlap": {
+      "host_id": "vast-65070268",
+      "observed_ms": 1796891076131,
+      "expires_ms": 1796891091131,
+      "hardware_source": "nvidia-smi on Vast.ai host",
+      "worker_source": "vLLM Prometheus metrics",
+      "workers": {
+        "vast-65070268-gpu0": {
+          "online": true,
+          "gpu": {
+            "uuid": "GPU-156a7ead-5a17-3278-b91a-a23205311d2f",
+            "utilization.gpu": 14.0,
+            "utilization.memory": 10.0,
+            "memory.used": 10456,
+            "memory.free": 1477,
+            "memory.total": 12288,
+            "power.draw": 138.75,
+            "temperature.gpu": 49.41,
+            "clocks.gr": 1590
+          },
+          "vllm": {
+            "prompt_tokens": 1272.0,
+            "generated_tokens": 1267.0,
+            "completed_requests": 18.0,
+            "active_requests": 2.0,
+            "queue_depth": 0.0,
+            "kv_cache_fraction": 0.0026695141484249785,
+            "e2e_request_latency_seconds_mean": 4.062566677729289,
+            "inter_token_latency_seconds_mean": 0.05592443382455434,
+            "time_to_first_token_seconds_mean": 0.220302951335907
+          },
+          "compute_processes": [
+            {
+              "gpu_uuid": "GPU-156a7ead-5a17-3278-b91a-a23205311d2f",
+              "pid": 2976,
+              "process_name": "VLLM::EngineCore",
+              "used_gpu_memory": 10448
+            }
+          ],
+          "interval_rates": {
+            "prompt_tokens_per_second": 108.0,
+            "generated_tokens_per_second": 30.0,
+            "completed_requests_per_second": 0.0
+          }
+        },
+        "vast-65070268-gpu1": {
+          "online": true,
+          "gpu": {
+            "uuid": "GPU-bb225e94-daa8-e85a-3a33-c3f01f6407c2",
+            "utilization.gpu": 18.0,
+            "utilization.memory": 15.0,
+            "memory.used": 10406,
+            "memory.free": 1527,
+            "memory.total": 12288,
+            "power.draw": 125.12,
+            "temperature.gpu": 53.56,
+            "clocks.gr": 1590
+          },
+          "vllm": {
+            "prompt_tokens": 1405.0,
+            "generated_tokens": 1526.0,
+            "completed_requests": 17.0,
+            "active_requests": 2.0,
+            "queue_depth": 0.0,
+            "kv_cache_fraction": 0.0011634671320535084,
+            "e2e_request_latency_seconds_mean": 3.8525301568648396,
+            "inter_token_latency_seconds_mean": 0.041648165581317766,
+            "time_to_first_token_seconds_mean": 0.19920730590820312
+          },
+          "compute_processes": [
+            {
+              "gpu_uuid": "GPU-bb225e94-daa8-e85a-3a33-c3f01f6407c2",
+              "pid": 2960,
+              "process_name": "VLLM::EngineCore",
+              "used_gpu_memory": 10398
+            }
+          ],
+          "interval_rates": {
+            "prompt_tokens_per_second": 176.0,
+            "generated_tokens_per_second": 46.0,
+            "completed_requests_per_second": 0.0
+          }
+        }
+      }
+    },
+    "gpus": {
+      "vast-65070268-gpu0": {
+        "utilization.gpu": 16.0,
+        "memory.used": 10456,
+        "power.draw": 138.75,
+        "temperature.gpu": 49.41
+      },
+      "vast-65070268-gpu1": {
+        "utilization.gpu": 19.0,
+        "memory.used": 10406,
+        "power.draw": 145.32,
+        "temperature.gpu": 54.09
+      }
+    }
+  },
+  {
+    "profile": "C",
+    "concurrency_per_model": 4,
+    "samples": 13,
+    "simultaneous_samples": 11,
+    "first_overlap": {
+      "host_id": "vast-65070268",
+      "observed_ms": 1796891082632,
+      "expires_ms": 1796891097632,
+      "hardware_source": "nvidia-smi on Vast.ai host",
+      "worker_source": "vLLM Prometheus metrics",
+      "workers": {
+        "vast-65070268-gpu0": {
+          "online": true,
+          "gpu": {
+            "uuid": "GPU-156a7ead-5a17-3278-b91a-a23205311d2f",
+            "utilization.gpu": 22.0,
+            "utilization.memory": 11.0,
+            "memory.used": 10456,
+            "memory.free": 1477,
+            "memory.total": 12288,
+            "power.draw": 137.2,
+            "temperature.gpu": 49.12,
+            "clocks.gr": 1590
+          },
+          "vllm": {
+            "prompt_tokens": 1380.0,
+            "generated_tokens": 1495.0,
+            "completed_requests": 20.0,
+            "active_requests": 4.0,
+            "queue_depth": 0.0,
+            "kv_cache_fraction": 0.0026695141484249785,
+            "e2e_request_latency_seconds_mean": 4.3174044489860535,
+            "inter_token_latency_seconds_mean": 0.0562044609777511,
+            "time_to_first_token_seconds_mean": 0.21170044938723245
+          },
+          "compute_processes": [
+            {
+              "gpu_uuid": "GPU-156a7ead-5a17-3278-b91a-a23205311d2f",
+              "pid": 2976,
+              "process_name": "VLLM::EngineCore",
+              "used_gpu_memory": 10448
+            }
+          ],
+          "interval_rates": {
+            "prompt_tokens_per_second": 216.0,
+            "generated_tokens_per_second": 40.0,
+            "completed_requests_per_second": 4.0
+          }
+        },
+        "vast-65070268-gpu1": {
+          "online": true,
+          "gpu": {
+            "uuid": "GPU-bb225e94-daa8-e85a-3a33-c3f01f6407c2",
+            "utilization.gpu": 24.0,
+            "utilization.memory": 13.0,
+            "memory.used": 10406,
+            "memory.free": 1527,
+            "memory.total": 12288,
+            "power.draw": 122.06,
+            "temperature.gpu": 53.09,
+            "clocks.gr": 1590
+          },
+          "vllm": {
+            "prompt_tokens": 1581.0,
+            "generated_tokens": 1780.0,
+            "completed_requests": 19.0,
+            "active_requests": 4.0,
+            "queue_depth": 0.0,
+            "kv_cache_fraction": 0.0019391118867558843,
+            "e2e_request_latency_seconds_mean": 4.0200372746116235,
+            "inter_token_latency_seconds_mean": 0.04183961246730484,
+            "time_to_first_token_seconds_mean": 0.186994397121927
+          },
+          "compute_processes": [
+            {
+              "gpu_uuid": "GPU-bb225e94-daa8-e85a-3a33-c3f01f6407c2",
+              "pid": 2960,
+              "process_name": "VLLM::EngineCore",
+              "used_gpu_memory": 10398
+            }
+          ],
+          "interval_rates": {
+            "prompt_tokens_per_second": 352.0,
+            "generated_tokens_per_second": 42.0,
+            "completed_requests_per_second": 0.0
+          }
+        }
+      }
+    },
+    "gpus": {
+      "vast-65070268-gpu0": {
+        "utilization.gpu": 22.0,
+        "memory.used": 10456,
+        "power.draw": 137.2,
+        "temperature.gpu": 49.12
+      },
+      "vast-65070268-gpu1": {
+        "utilization.gpu": 24.0,
+        "memory.used": 10406,
+        "power.draw": 144.72,
+        "temperature.gpu": 53.78
+      }
+    }
+  }
+]

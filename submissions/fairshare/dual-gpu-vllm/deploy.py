@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MANIFEST = json.loads((ROOT / "workers.json").read_text())
+MANIFEST = json.loads(Path(os.environ.get("NETCOMPUTE_WORKER_MANIFEST", ROOT / "workers.json")).read_text())
 WORKERS = MANIFEST["workers"]
 VENV = Path("/venv/main/bin")
 MONITOR = "netcompute-vast-telemetry"
@@ -165,7 +165,7 @@ def health(settings, forwarded=False):
 def start(settings):
     credentials(settings)
     if os.environ.get("CONTAINER_ID") != str(MANIFEST["instance_id"]):
-        raise SystemExit("The deployment is pinned to Vast.ai instance 64968904.")
+        raise SystemExit(f"The deployment is pinned to Vast.ai instance {MANIFEST['instance_id']}.")
     visible_uuids = subprocess.check_output(
         ["nvidia-smi", "--query-gpu=uuid", "--format=csv,noheader"], text=True
     ).splitlines()

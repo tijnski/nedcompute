@@ -1,0 +1,26 @@
+[
+  {
+    "worker": "vast-65070268-gpu0",
+    "model": "Qwen3 8B AWQ",
+    "market_state": "SETTLED",
+    "simulated_accounting": true,
+    "completion_tokens": 16,
+    "elapsed_ms": 1663,
+    "gpu": "RTX 3080 Ti",
+    "id": "vast-65070268-gpu0",
+    "location": "Vast.ai \u00b7 Duitsland",
+    "prompt_tokens": 442
+  },
+  {
+    "worker": "vast-65070268-gpu1",
+    "model": "Qwen2.5 Coder 7B AWQ",
+    "market_state": "SETTLED",
+    "simulated_accounting": true,
+    "completion_tokens": 39,
+    "elapsed_ms": 1742,
+    "gpu": "RTX 3080 Ti",
+    "id": "vast-65070268-gpu1",
+    "location": "Vast.ai \u00b7 Duitsland",
+    "prompt_tokens": 424
+  }
+]
