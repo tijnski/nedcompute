@@ -10,7 +10,7 @@
 - [x] Follow-up commits of the candidate branch (self-hosted gate on the branch, review repairs, corrected documents) qualified at `a33bf7ce209b1a8b5ac4954709b67657343cb550`: exit 0 locally with 563 Python tests and 15 gateway tests without failures/skips. The self-hosted Linux runner passed the same commit ([run 48405577346](https://github.com/tijnski/onegov3-inferentie-netwerk/actions/runs/48405577346)).
 - [x] Pull requests #14, #15 and #16 combined on the candidate branch, with the chat connected to the block-driven market; gate exit 0 at `70ad9c3` (579 Python, 15 gateway, 22 trust tests). [Record](RELEASE_CANDIDATE.md#second-follow-up-14-15-16-and-the-auction-behind-the-chat)
 - [x] That combination deployed on the demo host and exercised end to end in a browser. Simulated inference only.
-- [ ] Follow-up commits adopted on `hackathon/integration`. Owner decision.
+- [x] Follow-up commits adopted on `hackathon/integration` with [pull request #17](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/17) on 10 December 2026, on the owner's advance approval. Promotion to `main` stays the owner's.
 - [x] Portal capability discovery and market/audit navigation match the backend. Source timestamps, units, lifecycle state, runtime provenance, unavailability and retention scope are regression-tested; no snapshot schema change.
 - [x] Three separate launch profiles and their boundaries are documented. Hybrid receipts/registrar attestations and TLS are distinguished from classical outer transactions, validator votes and Groth16 proofs.
 - [x] Four strict mock gateways exercise local and cross-organisation requests, local-only refusal, authenticated planning status, gateway listener outage/restart and valid dashboard metadata.

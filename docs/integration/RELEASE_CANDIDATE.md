@@ -4,7 +4,7 @@ Branch `hackathon/release-candidate`, built on `hackathon/integration` at `b4136
 
 **Adopted.** On 9 December at 21:34 CET [pull request #13](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/13) was merged into `hackathon/integration` on GitHub from the repository owner's account, at candidate head `dbcf337`. The merge commit `ea40bf0` has the same tree as `dbcf337`. The integrator who built this branch did not perform that merge. Pull requests #5 to #10 are thereby merged; #11 and #12 were closed, their content being part of #7's branch.
 
-**Follow-up, not yet on the integration branch.** Commits after `dbcf337` on this branch: the self-hosted gate on this branch, the repairs from two reviews and corrected documents. Nothing was pushed to `main`, the repository's visibility was not changed and nothing was submitted.
+**Follow-up.** Commits after `dbcf337` on this branch: the self-hosted gate on this branch, the repairs from the reviews, the other open pull requests, the chat connected to the block-driven market, a demonstration engine and corrected documents. They were merged into the integration branch with [pull request #17](https://github.com/tijnski/onegov3-inferentie-netwerk/pull/17) on 10 December 2026, by the integrator on the owner's advance approval for that night. Nothing was pushed to `main`, the repository's visibility was not changed and nothing was submitted.
 
 Synthetic prototype. The limits of each part are those of its own documents; combining the parts verified that they work side by side, not that they form one production system.
 
