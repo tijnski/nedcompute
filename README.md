@@ -1,20 +1,46 @@
-# NetCompute — OneGov Inference Network
+# NEDcompute — an inference network for Dutch government organisations
 
-Four simulated Dutch government organisations share permitted inference capacity while each gateway protects its own local and critical work. NetCompute extends the [official OneGov starter](docs/upstream/README.md) with weighted fair-share scheduling, a Dutch-language dashboard, hybrid secure mock gateways, a permissioned compute-credit market and confidential usage auditing with Groth16 proofs. The cumulative source includes all of these modules. The ordinary federation, market and confidential-audit demonstrations remain explicit, separately launched profiles; their inclusion in one codebase does not make every feature part of every request path. A fourth, [live profile](#live-demo-one-job-through-the-whole-system) joins them into one job path for an interactive demonstration.
+**OneGov hackathon #3, challenge "Overheid Inferentie Netwerk".** Four government organisations share scarce AI capacity through their own gateways. Every chat request is a bid in a block-driven auction: a block closes every 500 ms, four validators certify it with hybrid post-quantum signatures, and the request is settled on tokens that a meter on the GPU host measured and signed. Each organisation keeps authority over what its own gateway admits.
 
-[Current architecture](docs/integration/CURRENT_ARCHITECTURE.md) · [Integration status](docs/integration/STATUS.md) · [Evidence index](docs/integration/EVIDENCE_INDEX.md) · [Release checklist](docs/integration/RELEASE_CHECKLIST.md)
+**Live demo:** [tijnhoorneman.com](https://tijnhoorneman.com) · [chat](https://tijnhoorneman.com/chat) · [auction](https://tijnhoorneman.com/veiling) · [ledger explorer](https://tijnhoorneman.com/verkenner)
 
-## What is simulated and what is real
+This is a hackathon prototype. It is not an official government service and not production-ready. Enter no personal data or confidential information in the demo.
 
-- **Organisations, capacity, demand, tariffs and credits are fictional.** The four gateways are processes on one machine; credits are internal accounting units, not money.
-- **Inference is mock** in the offline demo, the market and audit demonstrations, the live profile and the OpenAI-compatible gateway. The answer is simulated text and no model is called.
-- **A real model runs only in the opt-in physical profile**: one small model (SmolLM2 360M) with one fixed public synthetic prompt, on Apple Silicon machines. It is not part of the commands below. [Physical compute guide](docs/integration/PHYSICAL_COMPUTE.md)
-- **Two Vast.ai vLLM workers were measured, not enrolled.** Their host is outside the EU and they are in no scheduler or ledger. An operator can let them write the answer text of the auction's chat requests as a demonstration engine (`--demo-engines`); accounting and receipts stay the mock runtime's, and without the option, or when they are unreachable, those answers are simulated. [Measurement and handoff](docs/integration/DUAL_GPU_VLLM.md)
-- **The HELD adapter is a client seam with fixture tests.** It is not wired into any gateway and has never been run against a HELD service. [Adapter notes](submissions/fairshare/held-adapter/README.md)
-- **GreenPT EU has one recorded, bounded request** with public synthetic content. It is not on the path of the live demo, and the demonstrations below use mock inference.
-- **Validators are local processes on one machine** in every command below, with one sequencer and no view-change protocol.
+[Current architecture](docs/integration/CURRENT_ARCHITECTURE.md) · [Governance proposal](docs/team/GOVERNANCE.md) · [Release notes with observed results](docs/integration/RELEASE_CANDIDATE.md) · [Evidence index](docs/integration/EVIDENCE_INDEX.md) · [Judging criteria](docs/judging-criteria.md)
+
+## What you can see in the live demo
+
+| Where | What happens |
+|---|---|
+| [/chat](https://tijnhoorneman.com/chat) | Ask a question, choose a speed (Auto, Batch, Laag, Normaal, Spoed), an answer length and a data class (Openbaar, Intern, Vertrouwelijk, Bijzonder). The message is a bid. The answer ends with a receipt: class, priority served, which GPU wrote it, measured tokens, credits charged and a link to the settlement transaction. |
+| [/veiling](https://tijnhoorneman.com/veiling) | The auction: block height, priorities and their price factors, queue, the credit limit of the one synthetic employee, the GPU engines and their meters, recent jobs with their data class. |
+| [/verkenner](https://tijnhoorneman.com/verkenner) | Three permissioned ledgers of this session, block by block: the auction's ledger, the market ledger of the live job path, and the audit ledger with commitments and Groth16 proofs only. A receipt in the chat links to its block here. |
+| [/demo](https://tijnhoorneman.com/demo) | One fixed synthetic job followed through routing, reservation, execution, signed receipt, settlement, encrypted audit registration, zero-knowledge proof and finalisation. |
+| [/](https://tijnhoorneman.com) | Live block status and the newest blocks, routing and capacity of the four gateways, and recorded post-quantum test evidence. |
+
+## How it meets the challenge
+
+| Requirement of the challenge | In this prototype |
+|---|---|
+| Federated routing, internal and external, between at least two roles | Four gateways, one per organisation, route to their own sites and to each other's. The receiver decides on admission. [Routing criteria](docs/routing-criteria.md) |
+| On which criteria a request is routed, and which data that needs | Data class, task, model, capacity, priority and borrowing rules in one policy file, [`data/policy.yaml`](data/policy.yaml). `python -m inferentienet.router` prints a decision with every step that led to it. |
+| Legal or administrative vehicle | A cooperation covenant with accession terms and service-level agreements; organisations keep classification and receiver authority. [Governance proposal](docs/team/GOVERNANCE.md) · [Legal context](docs/legal-context.md) |
+| Allocation and settlement of scarce capacity | A block auction with four priorities and price factors, per-employee credit limits delegated down from the organisation, escrow at the bid and settlement against a signed receipt. Supplying capacity earns credits, using it costs them. [Market and settlement](docs/market-and-settlement.md) |
+| Open source with a readable explanation | Apache 2.0 for code, CC BY 4.0 for data and documents; this README and the documents it links. |
+| Auditable decisions (Should) | Every allocation and settlement is a transaction on a ledger that 3 of 4 validators sign; a confidential audit proves usage totals per organisation with Groth16 proofs without publishing individual jobs. |
+
+## What is real and what is simulated
+
+- **Real in the live demo:** the answers in the chat are written by open models (Qwen3-8B and Qwen2.5-Coder-7B) on rented GPUs. A meter on each GPU host counts the tokens and signs the count with its own key; the ledger settles on that count. Blocks, validator votes, transactions, receipts and Groth16 proofs are computed for real. Block votes, transactions and receipts carry Ed25519 + ML-DSA-65 signatures.
+- **When no GPU answers, the chat gives an error.** The demo host does not replace a missing answer by a simulated one (`--real-answers-only`). Without that option, and in the repository's default commands below, a missing engine gives the mock runtime's simulated sentence, labelled as such.
+- **The GPUs are rented machines, not government sites.** They stand in for the organisations' sites as demonstration engines; one host is in Germany, a reserve host is outside the EU. The receipt says where each answer came from.
+- **The data class is a declaration about synthetic text.** It is part of the bid on the ledger and the allocation gives the job only to a site that the policy allows for that class, but the computation still runs on a rented GPU. Real sensitive data would need approved policy, controls and sites.
+- **Organisations, capacity, demand and tariffs are examples.** The four gateways and the four validators are processes on one machine, with one sequencer and no view-change protocol. Credits are accounting units without monetary value.
+- **Mock inference elsewhere.** The offline demo, the recorded market and audit demonstrations and the fixed job on `/demo` use the mock runtime: the answer is a simulated sentence and no model is called.
 - **The Groth16 trusted setup is a single-party development setup.** No ceremony has run.
-- **Computed for real, on synthetic inputs:** loopback HTTP between the gateways, admission decisions, signatures and receipts, ledger blocks and Groth16 proofs.
+- **A ledger lives as long as its service.** A restart starts every ledger of the demo again at block 0.
+- **The HELD adapter is a client seam with fixture tests**, never run against a HELD service. **GreenPT EU** has one recorded, bounded request with public synthetic content. [Adapter notes](submissions/fairshare/held-adapter/README.md)
+- **Not run on the final head:** the full qualification gate. The affected test suites were run; see the [release notes](docs/integration/RELEASE_CANDIDATE.md) and the [worklog](worklogs/netcompute-live-demo.md) for what was observed and when.
 
 ## Quickstart
 
@@ -40,6 +66,18 @@ To see why one request goes where it goes, route it from the command line. The c
 ~~~sh
 .venv-secure/bin/python -m inferentienet.router --org gemeenten --data-class vertrouwelijk --task chat --load uvo-rc1=0.95
 ~~~
+
+## The auction and the chat API
+
+The same command with `--api --auction` adds an OpenAI-compatible API whose models are bids in the block-driven market, and the `/veiling` page. Without `--demo-engines` the answers are the mock runtime's simulated sentence.
+
+~~~sh
+export PYTHONPATH="$PWD/tooling:$PWD"
+uv pip install --python .venv-secure/bin/python -r submissions/fairshare/openai-audit/requirements.txt
+.venv-secure/bin/python -m inferentienet.netcompute --api --auction
+~~~
+
+The chat interface is the pinned Hugging Face Chat UI with a small patch: [chat package](submissions/fairshare/huggingface-chat/README.md). How the public demo host is set up: [host runbook](submissions/fairshare/huggingface-chat/ops/macos.md).
 
 ## Live demo: one job through the whole system
 
@@ -113,7 +151,7 @@ The command prints the executable Git revision and report directory. It runs sta
 - **GreenPT EU.** One bounded public/synthetic request completed with `glm-5.3-flash` on the explicit EU endpoint. [Sanitised provider evidence](submissions/fairshare/runtime/evidence/55d293f9-e311-4880-a052-34521d4a6efb.json)
 - **Governance.** The proposed pilot uses a cooperation covenant, accession terms and service-level agreements. Organisations retain classification and receiver authority. The modelled settlement credits capacity supplied and debits reconciled use. [Governance proposal](docs/team/GOVERNANCE.md)
 
-The [official Dutch challenge](resources/OneGov3_Challenge_Brief_Overheid_Inferentie_Netwerk.pdf) and [judging criteria](docs/judging-criteria.md) guide the prototype. The public source, short explanation and original pitch deck are submitted through Alkemio after release approval.
+The [official Dutch challenge](resources/OneGov3_Challenge_Brief_Overheid_Inferentie_Netwerk.pdf) and [judging criteria](docs/judging-criteria.md) guide the prototype. The public source, short explanation and pitch deck are submitted through Alkemio.
 
 ## Security and retention boundaries
 
