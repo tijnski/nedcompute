@@ -40,7 +40,6 @@ This is a hackathon prototype. It is not an official government service and not 
 - **The Groth16 trusted setup is a single-party development setup.** No ceremony has run.
 - **A ledger lives as long as its service.** A restart starts every ledger of the demo again at block 0.
 - **The HELD adapter is a client seam with fixture tests**, never run against a HELD service. **GreenPT EU** has one recorded, bounded request with public synthetic content. [Adapter notes](submissions/fairshare/held-adapter/README.md)
-- **Not run on the final head:** the full qualification gate. The affected test suites were run; see the [release notes](docs/integration/RELEASE_CANDIDATE.md) and the [worklog](worklogs/netcompute-live-demo.md) for what was observed and when.
 
 ## Quickstart
 
