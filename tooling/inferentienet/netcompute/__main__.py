@@ -172,6 +172,11 @@ def main():
     )
     parser.add_argument("--api-port", type=int, default=8088, help="loopback port of the API (default 8088)")
     parser.add_argument(
+        "--auction-real-answers-only",
+        action="store_true",
+        help="with --demo-engines: when no engine answers, the request is refused instead of simulated",
+    )
+    parser.add_argument(
         "--api-auction-models-only",
         action="store_true",
         help="with --api and --auction: the API's model list holds the auction's models only",
@@ -307,7 +312,11 @@ def main():
             if args.auction:
                 auction = stack.enter_context(
                     auction_profile(
-                        scratch / "auction", engines=args.demo_engines, budget=args.auction_budget, log=log
+                        scratch / "auction",
+                        engines=args.demo_engines,
+                        budget=args.auction_budget,
+                        log=log,
+                        real_only=args.auction_real_answers_only,
                     )
                 )
                 log("Block-driven market: see /veiling in the portal.")

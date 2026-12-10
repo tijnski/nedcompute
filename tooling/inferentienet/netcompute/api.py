@@ -65,6 +65,7 @@ REFUSALS = {
     "still_waiting": (504, "veiling_wacht_nog_op_capaciteit"),
     "budget_limit": (429, "creditlimiet_van_de_medewerker_bereikt"),
     "expired": (409, "opdracht_verlopen_zonder_toewijzing"),
+    "engines_unavailable": (503, "gpu_niet_bereikbaar"),
 }
 ROLES = {"system": "system", "developer": "system", "user": "user", "assistant": "assistant"}
 # What a visitor of the chat reads when the shared employee's limit is used up. An API client
@@ -93,9 +94,14 @@ STILL_WAITING = (
 LIMIT_REACHED = (
     "Creditlimiet bereikt. De synthetische medewerker van deze demo heeft het budget van deze periode "
     "verbruikt, dus de veiling neemt geen nieuw bod aan. Zo werkt de harde limiet per medewerker. "
-    "Kies het model nedcompute-auto om zonder veiling verder te chatten."
+    "Probeer het in een volgende periode opnieuw."
+)
+ENGINES_UNAVAILABLE = (
+    "Fout: de GPU's van deze demo zijn nu niet bereikbaar. Er is geen antwoord gegeven; er komt geen "
+    "gesimuleerd antwoord voor in de plaats. Probeer het over een paar minuten opnieuw."
 )
 CHAT_REFUSALS = {
+    "engines_unavailable": ENGINES_UNAVAILABLE,
     "budget_limit": LIMIT_REACHED,
     "expired": NOT_ALLOCATED,
     "disputed": NOT_FINISHED,

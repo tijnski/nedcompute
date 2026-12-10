@@ -378,6 +378,15 @@ def test_the_auction_settles_a_request_whose_answer_a_real_engine_wrote(tmp_path
         assert completion["choices"][0]["message"]["content"].startswith("[gesimuleerd]")
         assert job["state"] == "SETTLED" and auction.source(completion) is None
         assert auction.footer(job, completion).startswith("Veiling · ")
+    # A deployment that wants real answers only refuses instead: nothing is bid or charged.
+    from inferentienet.netcompute.auction import Refused
+
+    with auction_profile(tmp_path / "market-3", interval_ms=100, engines=path, real_only=True) as auction:
+        before = auction.account()["remaining_spendable"]
+        with pytest.raises(Refused) as refusal:
+            auction.complete(QUESTION, "interactief")
+        assert refusal.value.code == "engines_unavailable"
+        assert auction.account()["remaining_spendable"] == before and auction.snapshot()["jobs"] == []
 
 
 def test_a_conversation_comes_back_without_the_receipts_under_its_earlier_answers():

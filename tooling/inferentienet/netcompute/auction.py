@@ -89,7 +89,7 @@ def thousands(value):
 class Auction:
     """One synthetic employee's opening into the block-driven market."""
 
-    def __init__(self, service, profile, *, wait_s=30, engine=None):
+    def __init__(self, service, profile, *, wait_s=30, engine=None, real_only=False):
         from ..block_market.policy import SERVICES
         from ..block_market.state import budget
 
@@ -108,6 +108,8 @@ class Auction:
         # A demonstration engine writes the text in the place of the mock sentence, for the
         # gateways of this market only. Receipts and settlement stay the mock runtime's.
         self.engine = engine
+        # With real_only a request gets the engine's text or a refusal, never the mock sentence.
+        self.real_only = real_only and engine is not None
         if engine is not None:
             # A meter signs its receipts for this ledger and no other.
             engine.ledger = service.seq.chain
@@ -157,6 +159,9 @@ class Auction:
         not serve it within the waiting time; a bid that is still open then stays in the market.
         """
         asked, reserved = max_tokens, 256 if max_tokens is None else max_tokens
+        if self.real_only and not any(row["status"] == "online" for row in self.engine.status()):
+            # No engine to write the answer: nothing is bid and nothing is charged.
+            raise Refused("engines_unavailable")
         if self.engine is not None:
             # The brief the engine reads is part of the request that is reserved and paid for,
             # and so is the room a measured count needs on top of the answer that was asked.
@@ -165,7 +170,12 @@ class Auction:
         if self.engine is not None:
             self.engine.hint(messages, priority, asked)
         try:
-            return self.bid(body, priority, classification)
+            completion, view = self.bid(body, priority, classification)
+            if self.real_only and self.source(completion) is None:
+                # The engine went away while the job ran. The market settled the job on the
+                # mock runtime's estimate; the visitor gets a refusal, not that sentence.
+                raise Refused("engines_unavailable", view)
+            return completion, view
         finally:
             if self.engine is not None:
                 self.engine.forget(messages)
@@ -469,6 +479,7 @@ def auction_profile(
     budget=None,
     engines=None,
     log=None,
+    real_only=False,
 ):
     """Start the block-driven market. Yields an ``Auction``; stops everything on exit.
 
@@ -508,7 +519,7 @@ def auction_profile(
         ) as (_, service):
             actor = f"worker-{organisation}-public"
             profile = next(profile for profile in service.profiles.values() if profile.actor == actor)
-            yield Auction(service, profile, wait_s=wait_s, engine=engine)
+            yield Auction(service, profile, wait_s=wait_s, engine=engine, real_only=real_only)
     finally:
         if engine is not None:
             engine.close()

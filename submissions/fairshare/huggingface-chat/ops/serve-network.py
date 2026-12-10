@@ -75,6 +75,11 @@ def main():
     parser.add_argument("--greenpt-state-dir", type=Path, help="private directory for the budget journal")
     parser.add_argument("--greenpt-check", action="store_true", help="one fixed synthetic call at start")
     parser.add_argument(
+        "--real-answers-only",
+        action="store_true",
+        help="when no demonstration engine answers, the chat gets an error instead of a simulated answer",
+    )
+    parser.add_argument(
         "--auction-models-only",
         action="store_true",
         help="the chat's model list holds the auction's models only, not the mock-runtime ones",
@@ -176,6 +181,7 @@ def main():
                     *(part for path in args.hide_page for part in ("--hide-page", path)),
                     *(["--wording", str(args.wording)] if args.wording else []),
                     *(["--api-auction-models-only"] if args.auction_models_only else []),
+                    *(["--auction-real-answers-only"] if args.real_answers_only else []),
                     *(
                         [
                             "--greenpt-config",
