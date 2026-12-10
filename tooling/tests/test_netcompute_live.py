@@ -483,14 +483,24 @@ def test_a_deployment_can_leave_a_section_of_the_page_out(session):
             server.shutdown()
             server.server_close()
 
-    shown, left_out = home(), home(hidden=["network"])
-    assert '<section id="network" class=' in shown and '<section id="network" hidden ' not in shown
-    # The section is still in the document for the scripts that fill it, but marked hidden;
-    # nothing else on the page changes.
-    assert '<section id="network" hidden class=' in left_out
-    assert left_out.replace('<section id="network" hidden ', '<section id="network" ') == shown
-    with pytest.raises(ValueError, match="Unknown page section"):
-        serve(session, hidden=["netwerk"])  # a name that is no section is refused at start
+    shown, left_out = home(), home(hidden=["network", "ladder"])
+    network = 'id="network" class="band band-flush" aria-labelledby="network-title"'
+    ladder = 'class="wrap section" aria-labelledby="ladder-title"'
+    assert f"<section {network}>" in shown and f"<section {ladder}>" in shown
+    # A section is named by its id or by the heading that labels it. It is still in the
+    # document for the scripts that fill it, but marked hidden; nothing else changes.
+    assert f"<section {network} hidden>" in left_out and f"<section {ladder} hidden>" in left_out
+    assert (
+        left_out.replace(f"{network} hidden>", f"{network}>").replace(f"{ladder} hidden>", f"{ladder}>")
+        == shown
+    )
+    # A section that a page's table of contents links to takes that link with it.
+    contents = '<li><a href="#comparison">'
+    without = home(hidden=["comparison"])
+    assert contents in shown and contents not in without and '<li hidden><a href="#comparison">' in without
+    for wrong in ("netwerk", "page-overzicht", "Network", "title"):
+        with pytest.raises(ValueError, match="Unknown page section"):
+            serve(session, hidden=[wrong])  # no section, a whole page, or not a name: refused at start
 
 
 def test_a_closed_session_accepts_nothing(tmp_path):

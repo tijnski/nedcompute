@@ -209,18 +209,36 @@ def portal_configuration(source, market=None, audit=None, *, live=False):
     return config
 
 
+SECTION_TAG = re.compile(rb"<section\b[^>]*>")
+SECTION_NAME = re.compile(r"[a-z][a-z0-9-]{0,40}")
+
+
 def without_sections(page, hidden):
     """The page with the named sections marked ``hidden``: a deployment may leave a section out.
 
-    The section stays in the document, so the scripts that fill it keep working, but it is
-    not shown and not in the accessibility tree. A name that is not a section of the page
-    is refused, so that a typing error does not silently show what was meant to be left out.
+    A section is named by its ``id`` or by the heading that labels it (``ladder`` for the
+    section labelled by ``ladder-title``). It stays in the document, so the scripts that
+    fill it keep working, but it is not shown and not in the accessibility tree. A name
+    that is not exactly one section of a page is refused, so that a typing error does not
+    silently show what was meant to be left out. Whole pages cannot be left out this way.
+    A link to the section in a page's own table of contents is left out with it.
     """
     for name in hidden:
-        marker = f'<section id="{name}" '.encode()
-        if not name.isidentifier() or page.count(marker) != 1:
+        wanted = (f'id="{name}"'.encode(), f'aria-labelledby="{name}-title"'.encode())
+        found = [
+            match
+            for match in SECTION_TAG.finditer(page)
+            if any(mark in match.group(0) for mark in wanted) and b'class="page"' not in match.group(0)
+        ]
+        if not SECTION_NAME.fullmatch(name) or len(found) != 1:
             raise ValueError("Unknown page section: " + repr(name))
-        page = page.replace(marker, marker + b"hidden ")
+        tag = found[0].group(0)
+        page = page[: found[0].start()] + tag[:-1] + b" hidden>" + page[found[0].end() :]
+        # The list items of a page's own table of contents that point at the section go with it.
+        identifier = re.search(rb'\bid="([^"]+)"', tag)
+        if identifier:
+            link = b'<li><a href="#' + identifier.group(1) + b'">'
+            page = page.replace(link, link.replace(b"<li>", b"<li hidden>"))
     return page
 
 

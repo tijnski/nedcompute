@@ -105,7 +105,13 @@ At every start the four gateways check the model and the price at `https://api.e
 
 ### Sections this host leaves out
 
-The network agent is started with `--hide-section network`: the public home page does not show the section "Het netwerk volgens deze snapshot" (the route map with the organisations and the EU cloud provider). The owner asked for that on 10 December 2026. The section stays in the document, marked hidden, so the page's scripts keep working; it is not displayed and not read out. Take the option out of the agent's arguments and restart the agent to show it again. A name that is not a section of the page stops the service at start.
+The network agent is started with `--hide-section network --hide-section ladder --hide-section comparison`. The owner asked for this on 10 December 2026: the public site shows what the running backend reports, and leaves out
+
+- `network`: the route map "Het netwerk volgens deze snapshot" on the home page;
+- `ladder`: "Wat is aangetoond, en hoe sterk" on the home page, the ladder of fixture, simulation, mock runtime and live;
+- `comparison`: "Scenariovergelijking" on `/capaciteit`, which showed a fixed copy of earlier offline simulations, with its link in that page's table of contents.
+
+A section is named by its id or by the heading that labels it. It stays in the document, marked hidden, so the page's scripts keep working; it is not displayed and not read out. Labels on the data itself are not touched: an attempt that a gateway executed with the mock runtime still says so. Take an option out of the agent's arguments and restart the agent to show that section again. A name that is not a section of the page stops the service at start.
 
 ### Security evidence
 
