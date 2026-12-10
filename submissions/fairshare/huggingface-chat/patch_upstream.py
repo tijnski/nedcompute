@@ -118,7 +118,16 @@ def patched_files(source):
     mark, mark_white = ((ASSETS / name).read_text() for name in ("nedcompute-mark.svg", "nedcompute-mark-white.svg"))
     for path in ("static/chatui/logo.svg", "static/chatui/icon.svg", "static/chatui/favicon.svg", "static/chatui/favicon-dev.svg"):
         result[path] = (original(path), mark)
-    result["static/chatui/logo-dark.svg"] = (None, mark_white)
+    # A file under an upstream name stays in the edge cache for hours after a new build, so
+    # the pages refer to the mark under names of its own.
+    result["static/chatui/nedcompute-mark.svg"] = (None, mark)
+    result["static/chatui/nedcompute-mark-white.svg"] = (None, mark_white)
+    path = "src/routes/+layout.svelte"
+    old = original(path)
+    new = replace(old, 'href="{publicConfig.assetPath}/icon.svg"', 'href="{publicConfig.assetPath}/nedcompute-mark.svg"')
+    new = replace(new, 'href="{publicConfig.assetPath}/favicon.svg"', 'href="{publicConfig.assetPath}/nedcompute-mark.svg"')
+    new = replace(new, 'href="{publicConfig.assetPath}/favicon-dark.svg"', 'href="{publicConfig.assetPath}/nedcompute-mark-white.svg"')
+    result[path] = (old, new)
     path = "src/lib/components/icons/Logo.svelte"
     old = original(path)
     new = replace(old, """<img
@@ -133,14 +142,14 @@ def patched_files(source):
 	height="32"
 	class="{classNames.replaceAll('dark:invert', '')} dark:hidden"
 	alt="{publicConfig.PUBLIC_APP_NAME} logo"
-	src="{publicConfig.assetPath}/logo.svg"
+	src="{publicConfig.assetPath}/nedcompute-mark.svg"
 />
 <img
 	width="32"
 	height="32"
 	class="{classNames.replaceAll('dark:invert', '')} hidden dark:block"
 	alt=""
-	src="{publicConfig.assetPath}/logo-dark.svg"
+	src="{publicConfig.assetPath}/nedcompute-mark-white.svg"
 />""")
     result[path] = (old, new)
 
