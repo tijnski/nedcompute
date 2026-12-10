@@ -515,6 +515,33 @@ def test_a_deployment_can_leave_a_section_of_the_page_out(session):
     for wrong in ("status", "page-veiligheid", "geen"):
         with pytest.raises(ValueError, match="(?i)section"):
             serve(session, home=[wrong])  # already on the home page, a whole page, or no section
+
+    # A deployment may keep its menu short and trim other pages too: the links to a page are
+    # left out of the menu on every page, a section is left out of the page it is on.
+    def get(path, **options):
+        server, url = serve(session, **options)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urlopen(url + path, timeout=10) as response:
+                return response.read().decode("utf-8")
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    options = {"hidden_pages": ["/organisaties", "/routering"], "hidden": ["demo-recent", "ladder"]}
+    for path in ("/", "/demo"):
+        trimmed, plain = get(path, **options), get(path)
+        assert '<a hidden href="/organisaties"' in trimmed and '<a hidden href="/routering"' in trimmed
+        assert '<a href="/organisaties"' in plain and "<a hidden" not in plain
+        assert '<a href="/capaciteit"' in trimmed  # the rest of the menu is what it was
+    assert 'aria-labelledby="demo-recent" hidden>' in get("/demo", **options)
+    assert 'aria-labelledby="demo-recent">' in get("/demo") and "demo-recent" not in get("/", **options)
+    assert 'aria-labelledby="ladder-title" hidden>' in get("/", **options)
+    assert "<h1" in get("/organisaties", **options)  # left out of the menu, still reachable
+    for wrong in ("/", "/bestaat-niet", "organisaties"):
+        with pytest.raises(ValueError, match="page of the menu"):
+            serve(session, hidden_pages=[wrong])
     for wrong in ("netwerk", "page-overzicht", "Network", "title"):
         with pytest.raises(ValueError, match="Unknown page section"):
             serve(session, hidden=[wrong])  # no section, a whole page, or not a name: refused at start

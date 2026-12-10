@@ -39,6 +39,7 @@ def serve(
     security_evidence=None,
     hidden=(),
     home=(),
+    hidden_pages=(),
 ):
     """Mount the session on the existing portal. Returns the server and its URL.
 
@@ -49,8 +50,8 @@ def serve(
     ``security_evidence``, a directory of recorded cryptographic test evidence, the portal
     shows that evidence after recomputing the hashes its manifests list; evidence that does
     not match is refused and shown as refused. ``hidden`` names sections of the portal's
-    page that this deployment leaves out, ``home`` sections of other pages that it shows on
-    the home page instead.
+    pages that this deployment leaves out, ``hidden_pages`` pages it leaves out of the menu,
+    and ``home`` sections of other pages that it shows on the home page instead.
     """
     dashboard = DATA_DIR.parent / "submissions" / "fairshare" / "dashboard"
     sys.path.insert(0, str(dashboard))
@@ -82,6 +83,7 @@ def serve(
         inference=inference,
         hidden=hidden,
         home=home,
+        hidden_pages=hidden_pages,
         **extra,
     )
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
@@ -210,6 +212,13 @@ def main():
         help="after start, send the one fixed synthetic question to GreenPT EU and log the outcome",
     )
     parser.add_argument(
+        "--hide-page",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="leave a page out of the portal's menu (repeatable), e.g. /routering; it stays reachable",
+    )
+    parser.add_argument(
         "--home-section",
         action="append",
         default=[],
@@ -301,6 +310,7 @@ def main():
                 security_evidence=args.security_evidence_dir,
                 hidden=args.hide_section,
                 home=args.home_section,
+                hidden_pages=args.hide_page,
             )
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()

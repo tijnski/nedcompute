@@ -20,6 +20,7 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, ProxyHandler, build_opener
 
+import portal_shell
 from evaluation_view import InvalidEvaluation, load_evaluation
 from security_view import InvalidSecurityEvidence, load_security_evidence
 
@@ -217,8 +218,10 @@ HOME_GUIDE = b'aria-labelledby="guide-title"'
 
 
 def find_section(page, name):
-    """The opening tag of the one section with this id, or labelled by this name's heading."""
-    wanted = (f'id="{name}"'.encode(), f'aria-labelledby="{name}-title"'.encode())
+    """The opening tag of the one section with this id, or labelled by this name or its heading."""
+    wanted = tuple(
+        mark.encode() for mark in (f'id="{name}"', f'aria-labelledby="{name}-title"', f'aria-labelledby="{name}"')
+    )
     found = [
         match
         for match in SECTION_TAG.finditer(page)
@@ -276,7 +279,33 @@ def with_sections_on_home(page, moved):
     return page
 
 
-def without_sections(page, hidden):
+NAVIGATION = re.compile(rb'<nav class="navigation".*?</nav>', re.S)
+
+
+def without_navigation(page, paths):
+    """The page with the main navigation's links to these pages marked ``hidden``.
+
+    A deployment may keep its menu short. The pages themselves stay where they are, so a
+    link that points at one from elsewhere still works; they are only no longer offered.
+    """
+    block = NAVIGATION.search(page)
+    if block is None or not paths:
+        return page
+    menu = block.group(0)
+    for path in paths:
+        menu = menu.replace(f'<a href="{path}"'.encode(), f'<a hidden href="{path}"'.encode())
+    return page[: block.start()] + menu + page[block.end() :]
+
+
+def has_section(page, name):
+    try:
+        find_section(page, name)
+    except ValueError:
+        return False
+    return True
+
+
+def without_sections(page, hidden, *, strict=True):
     """The page with the named sections marked ``hidden``: a deployment may leave a section out.
 
     A section is named by its ``id`` or by the heading that labels it (``ladder`` for the
@@ -287,25 +316,24 @@ def without_sections(page, hidden):
     A link to the section in a page's own table of contents is left out with it.
     """
     for name in hidden:
+        if not strict and not has_section(page, name):
+            continue  # a section of another page of the portal
         tag = find_section(page, name)
-        page = page[: tag.start()] + tag.group(0)[:-1] + b" hidden>" + page[tag.end() :]
+        if b" hidden" not in tag.group(0):
+            page = page[: tag.start()] + tag.group(0)[:-1] + b" hidden>" + page[tag.end() :]
         page = leave_out_links(page, tag)
     return page
 
 
 def make_handler(source, endpoint, evaluation=None, security=None, *, market=None, audit=None, live=None,
-                 compute=None, compute_token=None, inference=None, auction=None, hidden=(), home=()):
+                 compute=None, compute_token=None, inference=None, auction=None, hidden=(), home=(),
+                 hidden_pages=()):
     import auction_view
     import audit_view
     import live_view
     import market_view
 
-    hidden, home = tuple(hidden), tuple(home)
-
-    def arranged(page):
-        return without_sections(with_sections_on_home(page, home), hidden)
-
-    arranged((ROOT / "index.html").read_bytes())  # refuse an unknown name at start
+    hidden, home, hidden_pages = tuple(hidden), tuple(home), tuple(hidden_pages)
 
     if compute is not None and (not compute_token or len(compute_token) < 32 or not compute_token.isascii()):
         raise ValueError("A local compute demo requires a bearer token")
@@ -352,12 +380,28 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
         assets = {**assets, auction_view.SCRIPT: "text/javascript"}
         auction_page = auction_view.page(config)
 
+    # Refuse at start what this deployment cannot mean: a section that is on none of the
+    # portal's pages or on more than one, and a page the menu does not have.
+    documents = [with_sections_on_home((ROOT / "index.html").read_bytes(), home), *live_pages.values()]
+    if auction_page is not None:
+        documents.append(auction_page)
+    for name in hidden:
+        if sum(has_section(document, name) for document in documents) != 1:
+            raise ValueError("Unknown page section: " + repr(name))
+    menu = {path for path, _ in portal_shell.BASE_PAGES} | {path for _, path, _ in portal_shell.OPTIONAL_PAGES}
+    for path in hidden_pages:
+        if path == "/" or path not in menu:
+            raise ValueError("Unknown page of the menu: " + repr(path))
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             # No URLs, payloads, tokens or upstream error bodies in logs.
             pass
 
         def send_bytes(self, status, body, kind):
+            if kind.startswith("text/html"):
+                # What this deployment leaves out of a page and of the menu, on every page.
+                body = without_navigation(without_sections(body, hidden, strict=False), hidden_pages)
             self.send_response(status)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
@@ -533,7 +577,7 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                     return
                 raw = (ROOT / name).read_bytes()
                 if name == "index.html":
-                    raw = arranged(raw)
+                    raw = with_sections_on_home(raw, home)
                 self.send_bytes(200, raw, kind + "; charset=utf-8")
 
         def read_only(self):

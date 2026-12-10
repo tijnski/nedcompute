@@ -113,15 +113,19 @@ The engines write the answer text of the auction's requests. With a meter in the
 
 At every start the four gateways check the model and the price at `https://api.eu.greenpt.ai/v1` and claim a new allocation; with `--greenpt-check` the service then sends the one fixed synthetic question once and writes counts and timing to `backend/state/network.log` ("GreenPT EU check: ..."). If anything fails, the log says "EU cloud provider not configured (...)" and the site runs without the provider. To run without GreenPT, take the four options out of the agent's arguments and restart it. Changing the cap means editing the provider file; the sum of the four budgets may not exceed `account_budget_eur`.
 
-### Sections this host leaves out
+### What this host leaves out
 
-The network agent is started with `--hide-section network --hide-section ladder --hide-section comparison`. The owner asked for this on 10 December 2026: the public site shows what the running backend reports, and leaves out
+The owner asked on 10 December 2026 for a site that a new visitor can take in: short, and showing what the running backend reports. The network agent's arguments say what is left out; take an argument away and restart the agent to bring that part back.
 
-- `network`: the route map "Het netwerk volgens deze snapshot" on the home page;
-- `ladder`: "Wat is aangetoond, en hoe sterk" on the home page, the ladder of fixture, simulation, mock runtime and live;
-- `comparison`: "Scenariovergelijking" on `/capaciteit`, which showed a fixed copy of earlier offline simulations, with its link in that page's table of contents.
+| Argument | Leaves out |
+|---|---|
+| `--hide-page /organisaties`, `/capaciteit`, `/routering`, `/verrekening`, `/veiligheid` | These pages from the menu, on every page. They stay reachable by their address. The menu keeps Overzicht, Chatdemo, Live demo, Verkenner, Veiling and Over dit netwerk. |
+| `--hide-section profiles`, `guide` | On the home page: the three profile cards and the guide to the other pages. |
+| `--hide-section network`, `ladder` | On the home page: the route map and the ladder of fixture, simulation, mock runtime and live. |
+| `--hide-section comparison` | On `/capaciteit`: the scenario comparison, a fixed copy of earlier offline simulations, with its link in that page's table of contents. |
+| `--hide-section auction-providers` | On `/veiling`: the table of the four organisations' configured capacity, which is configuration and not a measurement. |
 
-A section is named by its id or by the heading that labels it. It stays in the document, marked hidden, so the page's scripts keep working; it is not displayed and not read out. Labels on the data itself are not touched: an attempt that a gateway executed with the mock runtime still says so. Take an option out of the agent's arguments and restart the agent to show that section again. A name that is not a section of the page stops the service at start.
+A section is named by its id, by the heading that labels it, or by its label. It stays in the document, marked hidden, so the page's scripts keep working; it is not displayed and not read out. Labels on the data itself are not touched: an attempt that a gateway executed with the mock runtime still says so. A name that is on none of the portal's pages, or a page the menu does not have, stops the service at start.
 
 ### Sections this host shows on the home page
 

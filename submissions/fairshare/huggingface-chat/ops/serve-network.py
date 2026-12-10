@@ -75,6 +75,12 @@ def main():
     parser.add_argument("--greenpt-state-dir", type=Path, help="private directory for the budget journal")
     parser.add_argument("--greenpt-check", action="store_true", help="one fixed synthetic call at start")
     parser.add_argument(
+        "--hide-page",
+        action="append",
+        default=[],
+        help="a page that this host leaves out of the portal's menu (repeatable)",
+    )
+    parser.add_argument(
         "--home-section",
         action="append",
         default=[],
@@ -157,6 +163,7 @@ def main():
                     ),
                     *(part for name in args.hide_section for part in ("--hide-section", name)),
                     *(part for name in args.home_section for part in ("--home-section", name)),
+                    *(part for path in args.hide_page for part in ("--hide-page", path)),
                     *(
                         [
                             "--greenpt-config",
