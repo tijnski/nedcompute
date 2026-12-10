@@ -33,6 +33,8 @@ def patched_files(source):
                 stream: streamingSupported,
                 subject: locals?.user?._id?.toString() ?? locals?.sessionId,
                 conversation: conversationId?.toString(),
+                budget: Reflect.get(locals ?? {}, "nedcomputeBudget"),
+                speed: Reflect.get(locals ?? {}, "nedcomputeSpeed"),
             });""" + new[end:]
     new = replace(new, "body: { ...body, ...extraBody },", "body,", count=3)
     result[path] = (old, new)
@@ -91,7 +93,133 @@ def patched_files(source):
     end = new.index("</a>", content_start)
     inner = new[content_start:end].replace('<CarbonCaretDown class="-ml-0.5 shrink-0 text-xxs" />', "")
     new = new[:start] + '<span class="inline-flex min-w-0 items-center gap-1">\n' + inner + "</span>" + new[end + 4:]
+    new = replace(new, 'import { page } from "$app/state";',
+                  'import { page } from "$app/state";\nimport NedcomputeComputeSlider from "./NedcomputeComputeSlider.svelte";')
+    # Keep the composer uncluttered: a compact settings chip at the bottom, above
+    # the existing model/caveat line and to the left of the absolute send button.
+    anchor = "\t\t\t\t\t</form>"
+    new = replace(new, anchor, """\t\t\t\t\t\t{#if !isReadOnly && !isRecording && !isTranscribing && !lastIsError}
+                            <div class="flex min-h-10 items-center py-0.5 pl-2.5 pr-24">
+                                <NedcomputeComputeSlider model={currentModel.id} />
+                            </div>
+                        {/if}
+""" + anchor)
     result[path] = (old, new)
+
+    path = "src/lib/components/chat/NedcomputeComputeSlider.svelte"
+    result[path] = (None, """<script lang="ts">
+    import { onMount } from "svelte";
+    let { model }: { model: string } = $props();
+    const budgets = [64, 128, 256];
+    const computeLabels = ["Laag", "Gemiddeld", "Hoog"];
+    const speeds = ["batch", "laag", "normaal", "spoed"];
+    const speedLabels = ["Batch", "Economy", "Normaal", "Spoed"];
+    const priceFactors = ["0,25×", "0,60×", "1×", "1,50×"];
+    const defaults = new Map([
+        ["nedcompute-veiling-automatisch", 2],
+        ["nedcompute-veiling-batch", 0],
+        ["nedcompute-veiling-laag", 1],
+        ["nedcompute-veiling-normaal", 2],
+        ["nedcompute-veiling-spoed", 3],
+    ]);
+    let panel: HTMLDetailsElement | undefined = $state();
+    let trigger: HTMLElement | undefined = $state();
+    let computeIndex = $state(1);
+    let speedPreference = $state<number | null>(null);
+    let speedAvailable = $derived(defaults.has(model));
+    let speedIndex = $derived(speedPreference ?? defaults.get(model) ?? 2);
+    function cookie(name: string) {
+        const entries = document.cookie.split(";").map(part => part.trim()).filter(part => part.startsWith(name + "="));
+        return entries.length === 1 ? entries[0].slice(name.length + 1) : "";
+    }
+    function syncPreferences() {
+        const budget = cookie("nedcompute_budget");
+        computeIndex = budget === "64" ? 0 : budget === "256" ? 2 : 1;
+        const speed = speeds.indexOf(cookie("nedcompute_speed"));
+        speedPreference = speed < 0 ? null : speed;
+    }
+    onMount(() => {
+        syncPreferences();
+        function closePanel() {
+            if (panel) panel.open = false;
+        }
+        function outside(event: Event) {
+            if (panel?.open && event.target instanceof Node && !panel.contains(event.target)) {
+                closePanel();
+            }
+        }
+        function escape(event: KeyboardEvent) {
+            if (panel?.open && event.key === "Escape") {
+                event.preventDefault();
+                closePanel();
+                trigger?.focus();
+            }
+        }
+        const form = panel?.closest("form");
+        window.addEventListener("focus", syncPreferences);
+        document.addEventListener("pointerdown", outside);
+        document.addEventListener("focusin", outside);
+        document.addEventListener("keydown", escape);
+        form?.addEventListener("submit", closePanel);
+        return () => {
+            window.removeEventListener("focus", syncPreferences);
+            document.removeEventListener("pointerdown", outside);
+            document.removeEventListener("focusin", outside);
+            document.removeEventListener("keydown", escape);
+            form?.removeEventListener("submit", closePanel);
+        };
+    });
+    function setPreference(name: string, value: string) {
+        document.cookie = name + "=" + value + "; Path=/chat; SameSite=Lax" +
+            (location.protocol === "https:" ? "; Secure" : "");
+    }
+    function changeCompute(event: Event) {
+        const value = (event.currentTarget as HTMLInputElement).valueAsNumber;
+        if (!Number.isInteger(value) || value < 0 || value > 2) return;
+        computeIndex = value;
+        setPreference("nedcompute_budget", String(budgets[value]));
+    }
+    function changeSpeed(event: Event) {
+        const value = (event.currentTarget as HTMLInputElement).valueAsNumber;
+        if (!speedAvailable || !Number.isInteger(value) || value < 0 || value > 3) return;
+        speedPreference = value;
+        setPreference("nedcompute_speed", speeds[value]);
+    }
+</script>
+
+<details bind:this={panel} class="group relative min-w-0 max-w-full">
+    <summary bind:this={trigger}
+        class="flex h-8 w-fit max-w-full cursor-pointer list-none items-center gap-1 rounded-full border border-gray-300 bg-white px-2 text-xs font-medium text-gray-700 select-none hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600 [&::-webkit-details-marker]:hidden"
+        title="Snelheid en compute instellen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" class="size-4 shrink-0" aria-hidden="true">
+            <path d="M4 7h4m4 0h8M4 17h8m4 0h4"/>
+            <circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>
+        </svg>
+        <span class="truncate">Compute</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-3 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
+    <div class="absolute bottom-full left-0 z-50 mb-2 grid max-h-[50dvh] w-[min(15rem,calc(100vw-3.5rem))] gap-2 overflow-y-auto rounded-lg border border-gray-200 bg-white p-2.5 text-xs text-gray-700 shadow-lg dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
+    <label class="flex flex-col gap-0.5">
+        <span class="flex items-center justify-between gap-2">
+            <span class="font-medium">Snelheid</span>
+            <span aria-live="polite">{speedAvailable ? speedLabels[speedIndex] + " · " + priceFactors[speedIndex] : "Niet beschikbaar"}</span>
+        </span>
+        <input type="range" min="0" max="3" step="1" value={speedIndex} disabled={!speedAvailable}
+            title={speedAvailable ? "Veilingprioriteit; geen gegarandeerde wachttijd." : "Alleen beschikbaar voor veilingmodellen."} aria-label="Snelheid (veilingprioriteit)" aria-valuetext={speedLabels[speedIndex] + ", prijsfactor " + priceFactors[speedIndex]}
+            oninput={changeSpeed} class="h-5 w-full cursor-pointer accent-blue-600 disabled:opacity-40" />
+    </label>
+    <label class="flex flex-col gap-0.5">
+        <span class="flex items-center justify-between gap-2">
+            <span class="font-medium">Compute</span>
+            <span aria-live="polite">{budgets[computeIndex]} tokens</span>
+        </span>
+        <input type="range" min="0" max="2" step="1" value={computeIndex}
+            title="Uitvoerbudget; geen interne redeneerkracht." aria-label="Compute (uitvoerbudget)" aria-valuetext={computeLabels[computeIndex] + ", maximaal " + budgets[computeIndex] + " tokens"}
+            oninput={changeCompute} class="h-5 w-full cursor-pointer accent-blue-600" />
+    </label>
+    </div>
+</details>
+""")
 
     path = "src/lib/components/NavMenu.svelte"
     old = original(path)
@@ -121,6 +249,9 @@ def patched_files(source):
     if (form.getAll("files").length > 0) {
         error(400, "File uploads are disabled for the text-only NEDcompute demo.");
     }""")
+    new = 'import { nedcomputeBudgetFromCookie, nedcomputeSpeedFromCookie } from "$lib/server/nedcompute";\n' + new
+    new = replace(new, "const form = await request.formData();",
+                  'Object.assign(locals, { nedcomputeBudget: nedcomputeBudgetFromCookie(request.headers.get("cookie")), nedcomputeSpeed: nedcomputeSpeedFromCookie(request.headers.get("cookie")) });\n    const form = await request.formData();')
     result[path] = (old, new)
 
     path = "src/lib/server/nedcompute.ts"

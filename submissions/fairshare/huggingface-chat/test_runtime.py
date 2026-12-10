@@ -52,6 +52,15 @@ class RuntimeTests(unittest.TestCase):
         changed = apply(source)
         before = {name: (source / name).read_bytes() for name in changed}
         apply(source)
+        component = (source / "src/lib/components/chat/NedcomputeComputeSlider.svelte").read_text()
+        composer = (source / "src/lib/components/chat/ChatWindow.svelte").read_text()
+        # The disclosure is closed by default, both ranges live inside it, and
+        # the composer mounts only one chip before the form closes.
+        self.assertIn("<details bind:this={panel}", component)
+        self.assertNotIn("<details open", component)
+        self.assertEqual(component.count('type="range"'), 2)
+        self.assertIn("</details>", component)
+        self.assertEqual(composer.count("<NedcomputeComputeSlider model={currentModel.id} />"), 1)
         self.assertEqual(before, {name: (source / name).read_bytes() for name in changed})
         # Test fail-closed behavior on a synthetic checkout, without touching
         # the real build tree or requiring network access.

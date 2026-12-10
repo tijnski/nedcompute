@@ -7,6 +7,7 @@ outside it is never copied, a value of the wrong type or outside its bounds beco
 Nothing is cached, so a failure never serves earlier numbers.
 """
 
+import re
 from html import escape
 
 from portal_shell import footer, header
@@ -114,6 +115,21 @@ class AuctionView:
         except Exception:
             return 503, {"error": dict(UNAVAILABLE["error"])}
 
+    def transaction(self, tx_id):
+        if not re.fullmatch(r"[0-9a-f]{64}", tx_id):
+            return 404, None
+        try:
+            row = self.backend.transaction(tx_id)
+            if row is None:
+                return 404, None
+            if (not isinstance(row, dict) or row.get("id") != tx_id
+                    or row.get("kind") != "settle" or type(row.get("height")) is not int
+                    or not 1 <= row["height"] <= SAFE_INTEGER):
+                return 503, None
+            return 200, {"id": tx_id, "kind": "settle", "height": row["height"]}
+        except Exception:
+            return 503, None
+
     def page(self, portalconfig=None):
         return page(portalconfig)
 
@@ -155,3 +171,25 @@ def page(portalconfig=None):
 </body>
 </html>
 """.encode("utf-8")
+
+
+def transaction_page(row, portalconfig=None):
+    """Render a public synthetic settlement reference without job content or identity."""
+    details = (
+        '<p>Deze verrekening is door de lokale demovalidators gecertificeerd.</p>'
+        f'<dl><dt>Transactie-ID</dt><dd><code>{escape(row["id"])}</code></dd>'
+        f'<dt>Blokhoogte</dt><dd>{row["height"]}</dd>'
+        '<dt>Type</dt><dd>Verrekening (settle)</dd></dl>'
+        if row else '<p>Deze transactie is niet beschikbaar in de huidige demosessie.</p>'
+    )
+    return f"""<!doctype html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blockchaintransactie | NEDcompute</title><link rel="stylesheet" href="/style.css">
+</head><body class="document-portal">
+{header(PAGE, portalconfig)}
+<main id="main" class="wrap section">
+<h1>Blockchaintransactie</h1>{details}
+<p>Dit is het marktgrootboek van de synthetische demo; geen productiebetalingen of vertrouwelijke inhoud.</p>
+<p><a href="/veiling">Terug naar de veiling</a></p>
+</main>{footer(PAGE)}</body></html>""".encode("utf-8")

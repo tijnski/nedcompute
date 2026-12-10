@@ -105,7 +105,7 @@ def front(gateway, auction):
     """
     from ..openai_audit.gateway import handler
     from ..openai_audit.protocol import MAX_OUTPUT, APIError, frames, pack
-    from .auction import MODELS, Refused
+    from .auction import MODELS, SPEED_PRIORITIES, Refused
 
     class Front(handler(gateway)):
         def read_body(self):
@@ -184,11 +184,19 @@ def front(gateway, auction):
                 messages.append({"role": ROLES[item["role"]], "content": item["content"]})
             if not 1 <= sum(len(item["content"].encode("utf-8")) for item in messages) <= 16_000:
                 raise APIError(400, "input_bound_exceeded", "messages")
+            metadata = value.get("metadata")
+            chat = type(metadata) is dict and str(metadata.get("userID", "")).startswith("nedchat_")
+            priority = MODELS[value["model"]]
+            if type(metadata) is dict and "nedcompute.auction_speed" in metadata:
+                speed = metadata["nedcompute.auction_speed"]
+                if type(speed) is not str or speed not in SPEED_PRIORITIES:
+                    raise APIError(400, "invalid_auction_speed", "metadata")
+                # The same market profile and its tier grant, policy, budget and admission checks
+                # apply to a slider preference as to an explicitly named priority model.
+                priority = SPEED_PRIORITIES[speed]
             try:
-                completion, job = auction.complete(messages, MODELS[value["model"]], max_tokens=limit)
+                completion, job = auction.complete(messages, priority, max_tokens=limit)
             except Refused as refusal:
-                metadata = value.get("metadata")
-                chat = type(metadata) is dict and str(metadata.get("userID", "")).startswith("nedchat_")
                 sentence = CHAT_REFUSALS.get(refusal.code)
                 if sentence and chat:
                     said = {"role": "assistant", "content": sentence}
@@ -208,10 +216,15 @@ def front(gateway, auction):
                 status, code = REFUSALS.get(refusal.code, (409, "veiling_geweigerd_" + refusal.code[:48]))
                 raise APIError(status, code) from None
             choice = completion["choices"][0]
-            text = choice["message"]["content"] + "\n\n" + auction.footer(job, completion)
-            if auction.source(completion) and sum(item["role"] == "user" for item in messages) == 1:
-                # A chat hides its caveat on a small screen; the first real answer says it once.
-                text += "\n" + REAL_ANSWER.format(location=auction.source(completion)["location"])
+            if chat:
+                # A chat gets the compact receipt; it names the engine's place and says not to
+                # enter personal data with every real answer, so the separate notice is not added.
+                text = choice["message"]["content"] + "\n\n---\n\n" + auction.chat_footer(job, completion)
+            else:
+                text = choice["message"]["content"] + "\n\n" + auction.footer(job, completion)
+                if auction.source(completion) and sum(item["role"] == "user" for item in messages) == 1:
+                    # The first real answer of a conversation says once where it came from.
+                    text += "\n" + REAL_ANSWER.format(location=auction.source(completion)["location"])
             response = {
                 **completion,
                 "id": completion.get("id") or "chatcmpl-" + job["id"],

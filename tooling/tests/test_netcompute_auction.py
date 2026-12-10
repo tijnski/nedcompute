@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+import sys
 import urllib.request
 from dataclasses import replace
 
@@ -10,11 +12,15 @@ import pytest
 from confidential_audit_support import toolchain
 
 from inferentienet.block_market.policy import SERVICES
+from inferentienet.catalog import DATA_DIR
 from inferentienet.httpjson import request_json
 from inferentienet.netcompute.api import api_profile
 from inferentienet.netcompute.auction import CONTRACT, MODELS, PREFIX, Refused, auction_profile
 from inferentienet.onchain_market.protocol import MarketRejected
 from inferentienet.providers.backends import DEMO_MESSAGES
+
+sys.path.insert(0, str(DATA_DIR.parent / "submissions" / "fairshare" / "dashboard"))
+import auction_view  # noqa: E402
 
 QUESTION = [{"role": "user", "content": "Hoe verdeelt de veiling schaarse rekenkracht? (synthetische vraag)"}]
 
@@ -34,6 +40,25 @@ def test_every_priority_is_cleared_in_a_block_and_pays_by_its_multiplier(tmp_pat
             footer = auction.footer(job)
             assert footer.startswith("Veiling · ") and SERVICES[job["tier"]].label in footer
             assert f"blok {job['allocation_height']}" in footer and "binnen de limiet" in footer
+            tx_id = job["settlement_tx_id"]
+            assert re.fullmatch(r"[0-9a-f]{64}", tx_id)
+            assert auction.transaction(tx_id) == {
+                "id": tx_id,
+                "height": job["receipt_height"],
+                "kind": "settle",
+            }
+            assert f"/veiling/tx/{tx_id}" in auction.chat_footer(job, completion)
+            assert "binnen de limiet" not in auction.chat_footer(job, completion)
+            assert auction.transaction("0" * 64) is None
+            # The portal's page of that settlement: the digest, the block and the kind, nothing
+            # of the job; and no inline style, which the portal's content policy would refuse.
+            view = auction_view.AuctionView(auction)
+            shown = {"id": tx_id, "kind": "settle", "height": job["receipt_height"]}
+            assert view.transaction(tx_id) == (200, shown)
+            assert view.transaction("0" * 64) == (404, None) and view.transaction("../state") == (404, None)
+            page = auction_view.transaction_page(view.transaction(tx_id)[1]).decode()
+            assert tx_id in page and f"<dd>{job['receipt_height']}</dd>" in page and "style=" not in page
+            assert "niet beschikbaar" in auction_view.transaction_page(None).decode()
             cost[priority] = job["cost"]
         # A faster class pays more for the same work.
         assert cost["batch"] <= cost["laag"] <= cost["interactief"] <= cost["kritiek"]
@@ -130,7 +155,14 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
         assert int(headers["x-nedcompute-auction-block"]) >= 1
 
         # A chat client asks for a stream and gets the same answer as server-sent events.
-        stream = json.dumps({**body, "model": PREFIX + "batch", "stream": True}).encode()
+        stream = json.dumps(
+            {
+                **body,
+                "model": PREFIX + "batch",
+                "stream": True,
+                "metadata": {"userID": "nedchat_test", "nedcompute.auction_speed": "normaal"},
+            }
+        ).encode()
         request = urllib.request.Request(
             api + "/v1/chat/completions", stream, {**auth, "Content-Type": "application/json"}
         )
@@ -141,7 +173,12 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
         chunks = [json.loads(event) for event in events[:-1]]
         assert {chunk["object"] for chunk in chunks} == {"chat.completion.chunk"}
         said = "".join(chunk["choices"][0]["delta"].get("content", "") for chunk in chunks)
-        assert "Veiling · prioriteit Batch (0,25×)" in said and chunks[-1]["choices"][0]["finish_reason"]
+        match = re.search(r"/veiling/tx/([0-9a-f]{64})", said)
+        assert match and auction.transaction(match.group(1))
+        assert "**NEDcompute · Afgerond**" in said and "Gesimuleerd" in said
+        assert "Normaal (1×)" in said
+        assert auction.snapshot()["jobs"][0]["priority"] == "interactief"
+        assert "binnen de limiet" not in said and chunks[-1]["choices"][0]["finish_reason"]
 
         # The front keeps the gateway's own checks, and refuses what the market cannot take.
         wrong = {"Authorization": "Bearer ned_" + "x" * 43}
@@ -150,6 +187,17 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
         assert status == 400 and error["error"]["code"] == "unsupported_parameter"
         status, error, _ = request_json(api + "/v1/chat/completions", {**body, "messages": []}, auth)
         assert status == 400 and error["error"]["code"] == "invalid_messages"
+
+        for invalid in ["arbitrary", {}, None]:
+            status, error, _ = request_json(
+                api + "/v1/chat/completions",
+                {
+                    **body,
+                    "metadata": {"nedcompute.auction_speed": invalid},
+                },
+                auth,
+            )
+            assert status == 400 and error["error"]["code"] == "invalid_auction_speed"
 
         # The audited model is still the gateway's: registered for proof, not a bid.
         audited = {"model": "nedcompute-auto", "messages": DEMO_MESSAGES, "max_tokens": 64}

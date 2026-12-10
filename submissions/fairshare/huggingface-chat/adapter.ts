@@ -1,12 +1,43 @@
 /** NEDcompute's intentionally small, audited demo request contract. */
 type PlainMessage = { role: "system" | "developer" | "user" | "assistant"; content: string };
 
+// A bounded output/work reservation, not a claim about a model's internal reasoning effort.
+export const NEDCOMPUTE_BUDGETS = [64, 128, 256] as const;
+export function nedcomputeBudgetFromCookie(cookie: string | null): number {
+	const entries = (cookie ?? "").split(";").map((part) => part.trim()).filter((part) => part.startsWith("nedcompute_budget="));
+	if (entries.length !== 1) return 128;
+	const value = entries[0].slice("nedcompute_budget=".length);
+	return value === "64" ? 64 : value === "256" ? 256 : 128;
+}
+
+// Auction speed is a scheduling preference, independent of the output reservation.
+const SPEEDS = ["batch", "laag", "normaal", "spoed"] as const;
+type Speed = (typeof SPEEDS)[number];
+const AUCTION_SPEED: Record<string, Speed> = {
+	"nedcompute-veiling-automatisch": "normaal",
+	"nedcompute-veiling-batch": "batch",
+	"nedcompute-veiling-laag": "laag",
+	"nedcompute-veiling-normaal": "normaal",
+	"nedcompute-veiling-spoed": "spoed",
+};
+function validSpeed(value: unknown): value is Speed {
+	return typeof value === "string" && SPEEDS.some(speed => speed === value);
+}
+export function nedcomputeSpeedFromCookie(cookie: string | null): Speed | undefined {
+	const entries = (cookie ?? "").split(";").map(part => part.trim()).filter(part => part.startsWith("nedcompute_speed="));
+	if (entries.length !== 1) return undefined;
+	const value = entries[0].slice("nedcompute_speed=".length);
+	return validSpeed(value) ? value : undefined;
+}
+
 export function nedcomputeBody(input: {
 	model: string;
 	messages: unknown[];
 	stream: boolean;
 	subject?: string;
 	conversation?: string;
+	budget?: unknown;
+	speed?: unknown;
 }) {
 	if (!input.subject || !/^[A-Za-z0-9_-]{1,128}$/.test(input.subject)) {
 		throw new Error("Chat session missing. Reload the page before sending a message.");
@@ -33,14 +64,18 @@ export function nedcomputeBody(input: {
 	if (bytes > 16000) {
 		throw new Error("This demo allows 16,000 UTF-8 bytes of conversation. Start a new conversation or shorten your message.");
 	}
+	const speed = Object.hasOwn(AUCTION_SPEED, input.model)
+		? (validSpeed(input.speed) ? input.speed : AUCTION_SPEED[input.model])
+		: undefined;
 	const body = {
 		model: input.model,
 		messages,
 		stream: input.stream,
-		max_tokens: 256,
+		max_tokens: input.budget === 64 || input.budget === 256 ? input.budget : 128,
 		metadata: {
 			userID: `nedchat_${input.subject}`,
 			"nedcompute.session": input.conversation,
+			...(speed ? { "nedcompute.auction_speed": speed } : {}),
 		},
 	};
 	if (Buffer.byteLength(JSON.stringify(body), "utf8") > 24 * 1024) {

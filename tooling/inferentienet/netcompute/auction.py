@@ -26,13 +26,14 @@ not on the estimate. The credits stay fictional either way.
 
 from __future__ import annotations
 
+import re
 import time
 from contextlib import contextmanager
 from dataclasses import replace
 
 from ..block_market.state import METERED
 from ..onchain_market.chain import QUORUM, clock_ms
-from ..onchain_market.protocol import MarketRejected
+from ..onchain_market.protocol import MarketRejected, digest, read_json
 
 CONTRACT = "netcompute-auction/v1"
 PREFIX = "nedcompute-veiling-"
@@ -44,6 +45,7 @@ MODELS = {
     PREFIX + "laag": "laag",
     PREFIX + "batch": "batch",
 }
+SPEED_PRIORITIES = {"batch": "batch", "laag": "laag", "normaal": "interactief", "spoed": "kritiek"}
 ORDER = ("batch", "laag", "interactief", "kritiek")
 # States after which nothing more happens to a job. UNKNOWN is not one of them: a job whose
 # deadline passed while it ran is unknown until its receipt arrives, and then settles.
@@ -211,6 +213,56 @@ class Auction:
             " credits binnen de limiet"
         )
         return lead + "Veiling · " + " · ".join(parts)
+
+    def transaction(self, tx_id):
+        """Return only the certified public-demo settlement reference, never its payload."""
+        if not isinstance(tx_id, str) or not re.fullmatch(r"[0-9a-f]{64}", tx_id):
+            return None
+        with self.seq.lock:
+            row = self.seq.db.execute(
+                """SELECT s.height, s.tx FROM outbox s
+                JOIN requests r ON r.settlement=s.id
+                WHERE s.id=? AND s.status='certified' AND r.actor=?""",
+                (tx_id, self.profile.actor),
+            ).fetchone()
+            if row is None:
+                return None
+            height, raw = row
+            tx = read_json(raw)
+            if tx["kind"] != "settle" or digest(tx) != tx_id or type(height) is not int or height < 1:
+                return None
+            return {"id": tx_id, "height": height, "kind": "settle"}
+
+    def chat_footer(self, view, completion=None):
+        """Short receipt for the text-only browser demo, with a genuine settlement reference.
+
+        One line: the priority that was served, which engine wrote the answer and where it
+        is (or that the answer is simulated), the tokens when a meter measured and signed
+        them, the charge and what it was based on, and the certified settlement.
+        """
+        parts = ["**NEDcompute · Afgerond**"]
+        service = self.services.get(view.get("tier"))
+        if service:
+            parts.append(f"{service.label} ({comma(service.multiplier / 100)}×)")
+        engine = self.source(completion)
+        usage = view.get("usage") or {}
+        measured = usage.get("source") == METERED
+        if engine:
+            parts.append(f"{engine['model']} op een {engine['location']}; voer geen persoonsgegevens in")
+        else:
+            parts.append("Gesimuleerd")
+        if measured:
+            counted = f"{thousands(usage['input_tokens'])} tokens in, {thousands(usage['output_tokens'])} uit"
+            parts.append(f"{counted}, gemeten en ondertekend door de GPU-worker")
+        if type(view.get("cost")) is int:
+            basis = " op gemeten tokens" if measured else " op een schatting" if engine else ""
+            parts.append(f"{thousands(view['cost'])} credits (fictief){basis}")
+        transaction = self.transaction(view.get("settlement_tx_id"))
+        if transaction:
+            parts.append(f"[Bekijk blockchaintransactie](/veiling/tx/{transaction['id']})")
+        else:
+            parts.append("Transactie niet beschikbaar")
+        return " · ".join(parts)
 
     # --- the portal side ----------------------------------------------------------------
     def snapshot(self):

@@ -508,6 +508,9 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                 self.live_read(self.path[len(LIVE_API):])
             elif auction is not None and self.path == auction_view.ENDPOINT:
                 self.auction_read()
+            elif auction is not None and self.path.startswith(auction_view.PAGE + "/tx/"):
+                status, row = auction.transaction(self.path.removeprefix(auction_view.PAGE + "/tx/"))
+                self.send_bytes(status, auction_view.transaction_page(row, config), "text/html; charset=utf-8")
             elif auction is not None and self.path == auction_view.PAGE:
                 self.send_bytes(200, auction_page, "text/html; charset=utf-8")
             elif inference is not None and inference.get(self, config):
