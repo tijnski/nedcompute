@@ -95,8 +95,15 @@ def patched_files(source):
     new = new[:start] + '<span class="inline-flex min-w-0 items-center gap-1">\n' + inner + "</span>" + new[end + 4:]
     new = replace(new, 'import { page } from "$app/state";',
                   'import { page } from "$app/state";\nimport NedcomputeComputeSlider from "./NedcomputeComputeSlider.svelte";')
-    anchor = "\t\t\t\t\t\t{#if ML_ASSISTANT_MODE}\n\t\t\t\t\t\t\t<MlAssistantStrip"
-    new = replace(new, anchor, "\t\t\t\t\t\t<NedcomputeComputeSlider model={currentModel.id} />\n" + anchor)
+    # Keep the composer uncluttered: a compact settings chip at the bottom, above
+    # the existing model/caveat line and to the left of the absolute send button.
+    anchor = "\t\t\t\t\t</form>"
+    new = replace(new, anchor, """\t\t\t\t\t\t{#if !isReadOnly && !isRecording && !isTranscribing && !lastIsError}
+                            <div class="flex min-h-11 items-center py-1 pl-2.5 pr-24">
+                                <NedcomputeComputeSlider model={currentModel.id} />
+                            </div>
+                        {/if}
+""" + anchor)
     result[path] = (old, new)
 
     path = "src/lib/components/chat/NedcomputeComputeSlider.svelte"
@@ -115,6 +122,8 @@ def patched_files(source):
         ["nedcompute-veiling-normaal", 2],
         ["nedcompute-veiling-spoed", 3],
     ]);
+    let panel: HTMLDetailsElement | undefined = $state();
+    let trigger: HTMLElement | undefined = $state();
     let computeIndex = $state(1);
     let speedPreference = $state<number | null>(null);
     let speedAvailable = $derived(defaults.has(model));
@@ -131,8 +140,34 @@ def patched_files(source):
     }
     onMount(() => {
         syncPreferences();
+        function closePanel() {
+            if (panel) panel.open = false;
+        }
+        function outside(event: Event) {
+            if (panel?.open && event.target instanceof Node && !panel.contains(event.target)) {
+                closePanel();
+            }
+        }
+        function escape(event: KeyboardEvent) {
+            if (panel?.open && event.key === "Escape") {
+                event.preventDefault();
+                closePanel();
+                trigger?.focus();
+            }
+        }
+        const form = panel?.closest("form");
         window.addEventListener("focus", syncPreferences);
-        return () => window.removeEventListener("focus", syncPreferences);
+        document.addEventListener("pointerdown", outside);
+        document.addEventListener("focusin", outside);
+        document.addEventListener("keydown", escape);
+        form?.addEventListener("submit", closePanel);
+        return () => {
+            window.removeEventListener("focus", syncPreferences);
+            document.removeEventListener("pointerdown", outside);
+            document.removeEventListener("focusin", outside);
+            document.removeEventListener("keydown", escape);
+            form?.removeEventListener("submit", closePanel);
+        };
     });
     function setPreference(name: string, value: string) {
         document.cookie = name + "=" + value + "; Path=/chat; SameSite=Lax" +
@@ -152,7 +187,20 @@ def patched_files(source):
     }
 </script>
 
-<div class="mx-3 mt-2 grid grid-cols-1 gap-3 rounded-lg border border-gray-200 px-3 py-2 text-xs sm:grid-cols-2 dark:border-gray-700">
+<details bind:this={panel} class="group relative min-w-0 max-w-full">
+    <summary bind:this={trigger}
+        class="flex h-8 w-fit max-w-full cursor-pointer list-none items-center gap-1.5 rounded-full border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 select-none hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600 [&::-webkit-details-marker]:hidden"
+        title="Snelheid en compute instellen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" class="size-4 shrink-0" aria-hidden="true">
+            <path d="M4 7h4m4 0h8M4 17h8m4 0h4"/>
+            <circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>
+        </svg>
+        <span class="truncate">Compute</span>
+        <span class="max-sm:hidden truncate font-normal text-gray-500 dark:text-gray-300">{speedAvailable ? speedLabels[speedIndex] + " · " : ""}{computeLabels[computeIndex]}</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-3 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
+    <div class="absolute bottom-full left-0 z-50 mb-2 grid max-h-[50dvh] w-[min(20rem,calc(100vw-3.5rem))] gap-4 overflow-y-auto rounded-xl border border-gray-200 bg-white p-3.5 text-xs text-gray-700 shadow-lg dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
+        <p class="font-semibold">Snelheid en compute</p>
     <label class="flex flex-col gap-1">
         <span class="flex items-center justify-between gap-2">
             <span class="font-medium">Snelheid</span>
@@ -175,7 +223,8 @@ def patched_files(source):
         <span class="flex justify-between opacity-70"><span>Minder</span><span>Meer</span></span>
         <span class="opacity-70">Uitvoerbudget; geen instelling voor interne redeneerkracht.</span>
     </label>
-</div>
+    </div>
+</details>
 """)
 
     path = "src/lib/components/NavMenu.svelte"
