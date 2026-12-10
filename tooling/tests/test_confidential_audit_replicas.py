@@ -74,6 +74,21 @@ def validator_files(d):
     return b"".join(path.read_bytes() for path in sorted(d.directory.glob("*.db*")))
 
 
+def skipped(audit, epoch):
+    """The interval was decided without a replica.
+
+    Its row says so until the registrar purges it, which it does at the row's expiry: for a skipped
+    interval that is the moment of the decision, so the row is gone within a second or two. After
+    that the cursor is what remembers the decision.
+    """
+    row = audit.registrar.replica(epoch)
+    if row is not None:
+        return row["state"] == "skipped"
+    with audit.registrar.tx() as db:
+        cursor = int(db.execute("SELECT value FROM meta WHERE name='replica_cursor'").fetchone()[0])
+    return cursor >= epoch
+
+
 def wait_until(condition, seconds=15):
     deadline = time.monotonic() + seconds
     while not condition():
@@ -207,7 +222,7 @@ def test_validators_vote_only_for_a_blob_they_hold_and_the_ledger_bounds_what_it
             client.send(registrar, "blob", commitment(epoch, blob), sidecars=attached)
         # The pipeline finds the interval decided, without a replica of its own, and moves on.
         assert d.audits[ORG].pipeline.tick()["error"] is None
-        assert d.audits[ORG].registrar.replica(epoch)["state"] == "skipped"
+        assert skipped(d.audits[ORG], epoch)
 
     # The rule of a chain is bounded at its genesis.
     for rule in (
@@ -318,7 +333,7 @@ def test_erasure_revokes_every_replica_that_holds_a_record_of_the_attempt(tmp_pa
         audit.registrar.erase(alone.attempt)
         assert audit.pipeline.drain()["error"] is None
         assert [tx["payload"]["epoch"] for tx in transactions(d, "blob")] == [0, 1]
-        assert audit.registrar.replica(2)["state"] == "skipped"
+        assert skipped(audit, 2)
 
 
 def test_a_revocation_that_fails_is_finished_before_any_replica_is_read_or_placed(tmp_path, monkeypatch):
@@ -550,7 +565,7 @@ def test_a_quota_bounds_what_one_stream_can_make_the_validators_store(tmp_path):
             assert audit.pipeline.drain()["error"] is None
         # The second replica is refused by the ledger. Proving went on; the refusal is reported.
         assert stream(d)["epoch"] == 2 and stream(d)["blobs"] == 1 and stream(d)["blob_window"][1] == 1
-        assert audit.registrar.replica(1)["state"] == "skipped"
+        assert skipped(audit, 1)
         assert audit.pipeline.status()["replica_error"] == "blob_quota_exceeded"
         # The quota is per stream.
         work(d, OTHER)
@@ -565,7 +580,7 @@ def test_an_interval_that_cannot_be_replicated_is_reported_and_does_not_hold_up_
         audit = d.audits[ORG]
         work(d)
         assert audit.pipeline.drain()["error"] is None and stream(d)["epoch"] == 1
-        assert audit.registrar.replica(0)["state"] == "skipped" and transactions(d, "blob") == []
+        assert skipped(audit, 0) and transactions(d, "blob") == []
         assert audit.pipeline.status()["replica_error"] == "replica_too_large"
         assert audit.pipeline.unavailable() is None
 
@@ -585,7 +600,7 @@ def test_an_interval_that_cannot_be_replicated_is_reported_and_does_not_hold_up_
             work(d)
             assert audit.pipeline.drain()["error"] is None
         assert len(broken) == 1  # asked once, not on every pass
-        assert audit.registrar.replica(0)["state"] == "skipped"
+        assert skipped(audit, 0)
         assert audit.registrar.replica(1)["state"] == "replicated"
         assert [tx["payload"]["epoch"] for tx in transactions(d, "blob")] == [1]
 
@@ -612,7 +627,7 @@ def test_an_interval_that_cannot_be_replicated_is_reported_and_does_not_hold_up_
         audit.pipeline.replica_tries.clear()
         for _ in range(3):
             assert audit.pipeline.tick()["error"] is None
-        assert audit.registrar.replica(0)["state"] == "skipped"
+        assert skipped(audit, 0)
         assert audit.pipeline.status()["replica_error"] == "replica_not_placed"
         with pytest.raises(Unavailable):
             audit.vault.get(key_item, purpose="replica_recovery")
