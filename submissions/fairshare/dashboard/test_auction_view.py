@@ -63,13 +63,13 @@ SNAPSHOT = {
                   {"site": "prov-dc1", "organisation": "provincie", "capacity": 2500, "reserved": 80,
                    "status": "draining", "base_price": 55, "source": "measured"}],
     # Deliberately oldest first: the view serves the newest first.
-    "jobs": [{"priority": "batch", "tier": "batch", "state": "EXPIRED", "submitted_ms": 1796849980000,
+    "jobs": [{"priority": "batch", "class": "openbaar", "tier": "batch", "state": "EXPIRED", "submitted_ms": 1796849980000,
               "allocation_height": None, "terminal_ms": 1796849985000, "cost": 0, "refund": 12, "site": None,
               "usage": None},
-             {"priority": "automatic", "tier": "laag", "state": "RESERVED", "submitted_ms": 1796849985000,
+             {"priority": "automatic", "class": "vertrouwelijk", "tier": "laag", "state": "RESERVED", "submitted_ms": 1796849985000,
               "allocation_height": 1228, "terminal_ms": None, "cost": None, "refund": None, "site": "prov-dc1",
               "usage": "mock_token_estimate"},
-             {"priority": "kritiek", "tier": "kritiek", "state": "SETTLED", "submitted_ms": 1796849990000,
+             {"priority": "kritiek", "class": "bijzonder", "tier": "kritiek", "state": "SETTLED", "submitted_ms": 1796849990000,
               "allocation_height": 1230, "terminal_ms": 1796849991200, "cost": 31, "refund": 97, "site": "min-rc1",
               "usage": "worker_metered_v1"}],
     "transactions": [{"kind": "settle", "height": 1232, "id": "9f3a61c0d2e4"},
@@ -451,9 +451,9 @@ def browser_checks():
                 ["Qwen2.5-Coder-7B", "RTX 5070 Ti", "onbekend", "uvo-rc1, gem-shared", "Gepauzeerd na een fout", "0", "2",
                  "onbekend", "geen"]]  # fmt: skip
             assert cells(page, "jobs") == [
-                ["Spoed", "Spoed", "Verrekend SETTLED", "1230", "31", "97", "min-rc1", "Gemeten en ondertekend"],
-                ["Automatisch", "Laag", "Gereserveerd RESERVED", "1228", "onbekend", "onbekend", "prov-dc1", "Schatting"],
-                ["Batch", "Batch", "Verlopen EXPIRED", "onbekend", "0", "12", "onbekend", "onbekend"]]  # fmt: skip
+                ["Spoed", "Spoed", "Verrekend SETTLED", "1230", "31", "97", "min-rc1", "Gemeten en ondertekend", "Bijzonder"],
+                ["Automatisch", "Laag", "Gereserveerd RESERVED", "1228", "onbekend", "onbekend", "prov-dc1", "Schatting", "Vertrouwelijk"],
+                ["Batch", "Batch", "Verlopen EXPIRED", "onbekend", "0", "12", "onbekend", "onbekend", "Openbaar"]]  # fmt: skip
             assert page.locator("#auction-jobs code.auction-raw").all_text_contents() == ["SETTLED", "RESERVED", "EXPIRED"]
             assert page.locator("main [title]").count() == 0
             assert cells(page, "transactions") == [["Verrekening", "1232", "9f3a61c0…"], ["Toewijzing", "1231", "0b7c"],
@@ -558,7 +558,7 @@ def browser_checks():
                                  ("Einde van de periode", "onbekend")):  # fmt: skip
                 expect(fact(employee, label)).to_have_text(value)
             assert cells(page, "providers")[0] == ["onbekend", "min-rc1", "onbekend", "120", "onbekend", "40", "onbekend"]
-            assert cells(page, "jobs") == [["onbekend"] * 8]  # every column, the settlement basis included
+            assert cells(page, "jobs") == [["onbekend"] * 9]  # every column, the settlement basis included
             expect(page.locator("#auction-transactions")).to_have_text("onbekend")
             assert not re.search(r"(?<![0-9,])0(?![0-9,])", page.locator("#auction-block, #auction-queue").nth(1).inner_text())
             fake.change(lambda snap: snap.update(providers=[], jobs=[], transactions=[], services=[]))
@@ -624,7 +624,7 @@ def browser_checks():
             # A browser fetches the icon when it sees fit (headless Chromium on Linux did not); the rest is
             # exactly what the page needs.
             needed = {"/veiling", "/style.css", "/auction.js", "/api/auction/v1/state"}
-            assert needed <= set(seen) <= needed | {"/favicon.svg", "/nedcompute-logo.svg"}, set(seen)
+            assert needed <= set(seen) <= needed | {"/favicon.svg", "/nedcompute-logo.svg", "/nedcompute-logo-white.svg"}, set(seen)
             assert seen.count("/api/auction/v1/state") >= 3
             bodies = [(path, call(base, path)[2]) for path in sorted(needed | {"/favicon.svg"}) + ["/api/config", "/"]]
             received = page.evaluate("async () => (await fetch('/api/auction/v1/state', {cache: 'no-store'})).text()").encode("utf-8")

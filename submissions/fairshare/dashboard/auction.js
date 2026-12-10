@@ -194,11 +194,11 @@ function render(state) {
     })));
 
   rows($("auction-jobs"), state.jobs, "Geen opdrachten in de laatste halve minuut. Een afgeronde opdracht blijft 64 blokken in deze lijst.", jobs => table("Recente opdrachten, nieuwste eerst",
-    ["Dataklasse", "Gevraagde prioriteit", "Bediende klasse", "Status", "Blok van toewijzing", "Kosten (credits)", "Terug (credits)", "Locatie", "Afrekening"], jobs.map(job => {
+    ["Gevraagde prioriteit", "Bediende klasse", "Status", "Blok van toewijzing", "Kosten (credits)", "Terug (credits)", "Locatie", "Afrekening", "Dataklasse"], jobs.map(job => {
       const known = pick(JOB_STATES, job.state), raw = text(job.state), usage = pick(USAGE, job.usage);
       const state = raw === null ? UNKNOWN : add(el("span", null, "auction-state"), tag(...(known ?? JOB_STATES.UNKNOWN)), el("code", raw, "auction-raw"));
-      return [named(DATA_CLASSES, job.class), named(PRIORITIES, job.priority), named(PRIORITIES, job.tier), state, number(job.allocation_height), number(job.cost),
-        number(job.refund), words(job.site), usage ? tag(...usage) : words(job.usage)];
+      return [named(PRIORITIES, job.priority), named(PRIORITIES, job.tier), state, number(job.allocation_height), number(job.cost),
+        number(job.refund), words(job.site), usage ? tag(...usage) : words(job.usage), named(DATA_CLASSES, job.class)];
     })));
 
   rows($("auction-transactions"), state.transactions, "Nog geen transacties in deze sessie.", transactions => table("Laatste transacties op het marktgrootboek",

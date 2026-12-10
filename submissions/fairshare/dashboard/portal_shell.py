@@ -83,7 +83,7 @@ def footer(current_path=None):
   <footer class="footer">
     <div class="wrap footer-inner">
       <div>
-        <p class="footer-name">NEDcompute · OneGov-prototype</p>
+        <p class="footer-name"><img class="brand-logo footer-logo" src="/nedcompute-logo-white.svg" alt="NEDcompute" width="182" height="30"> · OneGov-prototype</p>
         <p>Hackathonprototype. {mode} Geen officiële overheidsdienst.</p>
       </div>
       <ul>

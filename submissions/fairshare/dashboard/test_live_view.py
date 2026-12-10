@@ -434,12 +434,12 @@ def contract_checks():
         assert '<a class="skip" href="#main">Naar hoofdinhoud</a>' in html
         assert re.findall(r"<script[^>]*>", html) == ['<script type="module" src="/live.js">']
         # The one image of a page is the logo in the header, a file of this portal.
-        assert not re.search(r"<style|<img(?! class=.brand-logo. src=./nedcompute-logo\.svg. )|<iframe|\sstyle=|\son[a-z]+=|\stitle=", html), "no inline style, handler or title attribute"
+        assert not re.search(r"<style|<img(?! class=.brand-logo[ a-z-]*. src=./nedcompute-logo(-white)?\.svg. )|<iframe|\sstyle=|\son[a-z]+=|\stitle=", html), "no inline style, handler or title attribute"
         assert "Alleen lezen" not in html and '<p class="read-only">Live demonstratie</p>' in html
         assert "Live demonstratie met synthetische gegevens." in html and "synthetische fixture" not in html
         assert f'<a href="{path}" aria-current="page">{title}</a>' in html
         assert set(re.findall(r'(?:href|src)="([^"]*)"', html)) == {
-            "/favicon.svg", "/nedcompute-logo.svg", "/style.css", "/live.js", "#main", "/", "/chat", "/organisaties", "/capaciteit", "/routering",
+            "/favicon.svg", "/nedcompute-logo.svg", "/nedcompute-logo-white.svg", "/style.css", "/live.js", "#main", "/", "/chat", "/organisaties", "/capaciteit", "/routering",
             "/verrekening", "/veiligheid", "/over", "/demo", "/verkenner"}  # fmt: skip
     demo = live_view.demo_page(config).decode("utf-8")
     assert [title for title in STEP_TITLES.values() if f"<h3>{title}</h3>" in demo] == list(STEP_TITLES.values())

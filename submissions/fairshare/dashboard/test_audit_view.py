@@ -236,9 +236,9 @@ html = audit_view.page(FIXTURE).decode("utf-8")
 assert html.startswith("<!doctype html>\n<html lang=\"nl\">") and "<title>Audit &amp; privacy | NEDcompute</title>" in html
 assert "<h1>Audit &amp; privacy</h1>" in html and BIG in html
 # The one image of a page is the logo in the header, a file of this portal.
-assert not re.search(r"<script|<style|<img(?! class=.brand-logo. src=./nedcompute-logo\.svg. )|<iframe|\sstyle=|\son[a-z]+=", html), "no inline script, style or handler"
+assert not re.search(r"<script|<style|<img(?! class=.brand-logo[ a-z-]*. src=./nedcompute-logo(-white)?\.svg. )|<iframe|\sstyle=|\son[a-z]+=", html), "no inline script, style or handler"
 assert set(re.findall(r'(?:href|src)="([^"]*)"', html)) == {
-    "/favicon.svg", "/nedcompute-logo.svg", "/style.css", "#main", "/", "/chat", "/organisaties", "/capaciteit",
+    "/favicon.svg", "/nedcompute-logo.svg", "/nedcompute-logo-white.svg", "/style.css", "#main", "/", "/chat", "/organisaties", "/capaciteit",
     "/routering", "/verrekening", "/veiligheid", "/over", "/audit", "/api/audit/v1",
     "/veiligheid#mock-validatoren",
 }
@@ -277,7 +277,7 @@ with sync_playwright() as pw:
     # ── Organisation view: structure, status labels, totals, envelopes ─────────────────────
     with viewer(audit=FIXTURE) as base:
         bodies = browse(page, base + "/audit")
-        assert set(bodies) - {"/favicon.svg", "/nedcompute-logo.svg"} == {"/audit", "/style.css"}, sorted(bodies)
+        assert set(bodies) - {"/favicon.svg", "/nedcompute-logo.svg", "/nedcompute-logo-white.svg"} == {"/audit", "/style.css"}, sorted(bodies)
         expect(page).to_have_title("Audit & privacy | NEDcompute")
         expect(page.locator("html")).to_have_attribute("lang", "nl")
         expect(page.get_by_role("banner")).to_have_count(1)
