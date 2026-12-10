@@ -126,13 +126,8 @@ def test_open_class_job_is_reserved_executed_settled_and_proven_as_one_job(sessi
 
     # The four audit nodes attested the runtime's receipt log with their hybrid keys: the
     # gateway reports this receipt as covered by a checkpoint, and none as still waiting.
-    status, snapshot, _ = request_json(session.urls["gemeenten"] + "/demo/v1/snapshot")
-    reported = {entry["code"]: entry["message"] for entry in snapshot["errors"]}
-    counts = re.search(
-        r"Accepted receipts (\d+), covered by 3-of-4 checkpoints (\d+)", reported["security_hybrid_profile"]
-    )
-    assert status == 200 and int(counts[1]) >= 1 and counts[1] == counts[2]
-    assert "security_audit_pending" not in reported
+    accepted, _, _ = attested(session)
+    assert accepted >= 1
 
     # The market ledger states the same job, cost and receipt, independently of the timeline.
     market = raw(session, "market")
@@ -209,6 +204,30 @@ def test_sealed_class_job_is_proven_without_any_per_job_ledger_entry(session):
     # The market ledger refuses the class itself; this is not only a choice of this session.
     with pytest.raises(MarketRejected, match="confidential_profile_requires_audit_path"), session.market_lock:
         session.operator.bid(session.employees["provincie"], "vertrouwelijk")
+    # A job of this path leaves a runtime receipt too, and it is attested like any other.
+    assert attested(session)[0] >= 2
+
+
+def covered(session):
+    """``(accepted, covered, waiting)`` as the gateway's own snapshot reports its receipts."""
+    status, snapshot, _ = request_json(session.urls["gemeenten"] + "/demo/v1/snapshot")
+    reported = {entry["code"]: entry["message"] for entry in snapshot["errors"]}
+    counts = re.search(
+        r"Accepted receipts (\d+), covered by 3-of-4 checkpoints (\d+)", reported["security_hybrid_profile"]
+    )
+    assert status == 200
+    return int(counts[1]), int(counts[2]), "security_audit_pending" in reported
+
+
+def attested(session, timeout=15):
+    """Wait for the checkpoint that follows a job, and require that every receipt is covered."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        accepted, checked, waiting = covered(session)
+        if accepted == checked and not waiting:
+            return accepted, checked, waiting
+        time.sleep(0.1)
+    raise AssertionError(f"{accepted} receipts accepted, {checked} covered by a checkpoint")
 
 
 def test_policy_refusal_is_audited_without_execution(session):

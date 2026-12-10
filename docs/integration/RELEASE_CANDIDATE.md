@@ -179,7 +179,7 @@ The owner pointed at the portal's "Cryptografisch bewijs" section on the demo ho
 **Observed** (10 December 2026):
 
 - On the demo host itself, with the deployed code and the service's own environment: the four demonstrations ran for real. The genuine receipt was accepted and the changed, the replayed and the one without its ML-DSA-65 signature were refused; the TLS 1.3 handshake negotiated X25519MLKEM768 and both mixed pairings were refused (OpenSSL 4.1.0 command line; the service's Python is linked against OpenSSL 3.5.10); the three-of-four hybrid checkpoint passed its sixteen cases; an ML-DSA-65 signature is 3,309 bytes. The existing four-gateway demonstration of the secure runtime, over mutual TLS with the hybrid group, ended with "Accepted receipts 4, covered by 3-of-4 checkpoints 4".
-- On the live site, after one demo job: "Accepted receipts 1, covered by 3-of-4 checkpoints 1", where it said 0 before.
+- On the live site, after one demo job: "Accepted receipts 1, covered by 3-of-4 checkpoints 1", where it said 0 before. A job of the confidential path then showed one receipt still waiting: the checkpoint was only taken on the open path. It is now taken after every job, whichever path it took.
 - The public security page, read in a browser from another machine: the three cards show the recorded evidence and a fourth lists the recomputed hashes, all matching; "Niet beschikbaar" is gone; the statement that no quantum-safe status is given is still there.
 - The evidence on the page was recorded on the development machine (Apple M3 Pro, Python 3.15.2, OpenSSL 3.5.7 command line) from a clean checkout of the deployed commit, with the JUnit report of that commit's gate: 114 focused tests and the full suite passed, none skipped.
 

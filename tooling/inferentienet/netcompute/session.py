@@ -314,6 +314,8 @@ class LiveSession:
         be taken does not fail the job: the snapshot keeps saying that the receipt waits.
         """
         try:
+            if not self.runtime_audit.primary.entries():
+                return  # a refused job leaves no receipt: nothing to attest yet
             self.runtime_audit.checkpoint()
         except Exception:  # noqa: BLE001 - the job is done; the open attestation stays visible
             self.log("runtime checkpoint not taken; the receipt stays reported as awaiting attestation")
@@ -363,6 +365,8 @@ class LiveSession:
                     else "internal_error"
                 )
                 job.stop(job.current(), "failed", code, "failed")
+            # Whichever path the job took, its receipt is in the runtime's log by now.
+            self._checkpoint()
 
     def _mirror(self, wait=False):
         """Copy new certified blocks of both ledgers and the public figures derived from them."""
@@ -575,7 +579,6 @@ class LiveSession:
             )
             # ``execute`` checked the native receipt against the runtime's signed ledger.
             job.step("receipt", "done", {"receipt_profile": "ed25519+mldsa65", "receipt_verified": "true"})
-            self._checkpoint()
             settlement = seal_settlement(self.market.genesis, self.runtime[site.owner], placed, usage)
             height = self._market(f"provider-{site.id}", "settle", settlement)
             settled = self.market.state()["jobs"][reference]
