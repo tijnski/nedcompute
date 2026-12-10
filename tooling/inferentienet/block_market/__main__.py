@@ -101,7 +101,14 @@ def configure(root, world, runtime, period_ms=None, budgets=None, meters=None):
             ).encode("ascii"),
         )
         temporary.rename(config)
-    return json.loads(read_private(config))
+    enrollment = json.loads(read_private(config))
+    # The meters are part of the genesis. An existing enrollment keeps its own; other ones
+    # would be ignored without a word, so they are refused.
+    require(
+        not meters or enrollment["genesis"].get("meters") == meters,
+        "meters_differ_from_the_existing_enrollment",
+    )
+    return enrollment
 
 
 def offer_payload(world, site_id, now, version=1, *, status="available", capacity=4_000, concurrency=4):

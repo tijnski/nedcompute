@@ -66,11 +66,10 @@ class MeterError(ValueError):
         self.status, self.code = status, code
 
 
-def prompt_digest(messages, limit):
-    """What was asked, as the meter and anyone holding the request can recompute it."""
-    raw = json.dumps(
-        {"messages": messages, "max_tokens": limit}, sort_keys=True, separators=(",", ":"), ensure_ascii=True
-    )
+def prompt_commitment(messages):
+    """What was asked. The ledger computes the same digest from the request that was bid for
+    (``block_market.state.prompt_commitment``) and accepts a receipt for that request only."""
+    raw = json.dumps({"messages": messages}, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(b"NEDcompute/meter/prompt/v1\0" + raw.encode("ascii")).hexdigest()
 
 
@@ -163,6 +162,9 @@ def enroll(state, identifier, model, label, gpu=None, gpu_index=None):
         }
         write_private(path, json.dumps(secret).encode("ascii"))
     signer, record = load(state)
+    # An existing key keeps its name and its model; another meter needs its own directory.
+    if (record["issuer"], record["model"]) != (issuer, model):
+        raise MeterError(409, "directory_holds_another_meter")
     public = signer.public_key
     return {**record, "ed25519": public.ed25519.hex(), "mldsa65": public.mldsa65.hex()}
 
@@ -238,7 +240,7 @@ class Meter:
             "model": self.record["model"],
             "input_tokens": inputs,
             "output_tokens": outputs,
-            "prompt": prompt_digest(messages, limit),
+            "prompt": prompt_commitment(messages),
             "result": result_digest(text),
             "started_ms": started,
             "finished_ms": finished,

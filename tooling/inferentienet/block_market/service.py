@@ -27,6 +27,7 @@ from .state import (
     job_identity,
     meter_digest,
     metered,
+    prompt_commitment,
     receipt_claim,
 )
 
@@ -124,7 +125,11 @@ class MarketService:
             type(model) is str and (model == "auto" or model in self.world.network.models),
             "incompatible_model",
         )
+        # In a market with meters a bid commits to its request, so that a meter's receipt can
+        # be held against what the employee asked. Without meters a bid is what it was.
+        commitment = {"prompt": prompt_commitment(parsed[3])} if self.seq.state.get("meters") else {}
         return org, {
+            **commitment,
             "class": classification,
             "priority": requested,
             "task": profile.task,
@@ -397,7 +402,8 @@ class MarketService:
         Without such a receipt, or when its count does not fit the work this job reserved,
         the estimate stands: the job is settled either way, and its receipt says which.
         """
-        wire = (response.get("measurements") or {}).get(METER_RECEIPT)
+        measurements = response.get("measurements")
+        wire = measurements.get(METER_RECEIPT) if type(measurements) is dict else None
         if type(wire) is not str:
             return usage
         try:

@@ -11,7 +11,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from inferentienet.block_market.policy import charge
-from inferentienet.block_market.state import ESTIMATED, METERED, meter_digest, meter_roster, metered
+from inferentienet.block_market.state import (
+    ESTIMATED,
+    METERED,
+    meter_digest,
+    meter_roster,
+    metered,
+    prompt_commitment,
+)
 from inferentienet.httpjson import request_json
 from inferentienet.model import load_world
 from inferentienet.netcompute import meter as metering
@@ -120,7 +127,9 @@ def test_a_meter_signs_for_the_job_the_ledger_and_the_tokens_its_engine_reported
             412,
             9,
         )
-        assert claim["prompt"] == metering.prompt_digest(QUESTION, 32)
+        # The ledger and the meter, which share no code on the engine's host, agree on the digest.
+        assert claim["prompt"] == metering.prompt_commitment(QUESTION) == prompt_commitment(QUESTION)
+        assert prompt_commitment([*QUESTION, {"role": "user", "content": "x"}]) != claim["prompt"]
         assert claim["result"] == metering.result_digest("<think>x</think>Amsterdam.")
         assert before <= claim["started_ms"] <= claim["finished_ms"] <= int(time.time() * 1000)
         # Without a job and a ledger there is nothing to sign for: the answer comes back bare.
@@ -128,6 +137,9 @@ def test_a_meter_signs_for_the_job_the_ledger_and_the_tokens_its_engine_reported
         assert "meter" not in bare and bare["usage"]["prompt_tokens"] == 412 and meter.signed == 1
         # The key is created once and kept private; enrolling again names the same key.
         assert metering.enroll(tmp_path / "m", "gpu0", "qwen-test", "Qwen-test") == record
+        for other in (("gpu1", "qwen-test"), ("gpu0", "ander-model")):
+            with pytest.raises(metering.MeterError):  # another meter needs its own directory
+                metering.enroll(tmp_path / "m", *other, "Qwen-test")
         assert (tmp_path / "m" / "meter.json").stat().st_mode & 0o077 == 0
         assert "ed25519" in record and record["gpu"] == "RTX 5070 Ti" and meter.signed == 1
 
@@ -190,7 +202,13 @@ def test_the_ledger_takes_a_measured_count_only_from_an_enrolled_meter_for_this_
         wire = meter.complete(body(), KEY, JOB, LEDGER)["meter"]["wire"]
         other = meter.complete(body(), KEY, "f" * 32, LEDGER)["meter"]["wire"]
     now = int(time.time() * 1000)
-    job = {"job": JOB + "9" * 32, "site": "min-rc1", "output": 32, "dispatched_ms": now - 2_000}
+    job = {
+        "job": JOB + "9" * 32,
+        "site": "min-rc1",
+        "output": 32,
+        "dispatched_ms": now - 2_000,
+        "prompt": prompt_commitment(QUESTION),  # what the employee's signed bid committed to
+    }
     state = ledger_state(record)
     assert metered(state, chain, job, wire, now) == (412, 9)
     # Later blocks accept what an earlier moment accepted.
@@ -205,6 +223,11 @@ def test_the_ledger_takes_a_measured_count_only_from_an_enrolled_meter_for_this_
     refused("meter_not_enrolled", state=ledger_state(record, ("uvo-rc1",)))
     refused("invalid_meter_receipt", chain="cd" * 32)  # signed for another ledger
     refused("invalid_meter_binding", wire=other)  # signed for another job
+    # A receipt for another request than the one that was bid for, under this job's name: a
+    # padded prompt would raise the count, so the bid's commitment decides.
+    padded = prompt_commitment([{"role": "user", "content": "opvulling " * 500}, *QUESTION])
+    refused("invalid_meter_binding", job={**job, "prompt": padded})
+    refused("invalid_meter_binding", job={key: value for key, value in job.items() if key != "prompt"})
     refused("invalid_meter_binding", state=ledger_state({**record, "model": "ander-model"}))
     refused("invalid_meter_receipt", wire=wire.replace('"input_tokens":412', '"input_tokens":4'))
     refused("invalid_meter_receipt", wire="[" * 4000)
@@ -292,6 +315,8 @@ def test_the_market_settles_on_the_tokens_the_meter_measured_and_signed(tmp_path
                 assert "meter_wire" not in kept["receipt"] and len(kept["receipt"]["meter"]) == 64
                 assert auction.seq.state["meters"]["meter-gpu0"]["model"] == "qwen-test"
             assert kept["receipt"]["meter"] == meter_digest(completion["measurements"]["meter_receipt"])
+            # The bid committed to the request, brief included, and the meter signed for that one.
+            assert kept["prompt"] == prompt_commitment([brief, *QUESTION])
             assert meter.signed == 1
             footer = auction.footer(job, completion).splitlines()
             assert footer[0].startswith("Antwoord · Qwen-test op een RTX 5070 Ti (gehuurde GPU buiten de EU)")
@@ -339,6 +364,13 @@ def test_a_receipt_of_a_meter_the_genesis_does_not_know_is_not_settled_on(tmp_pa
             completion, job = auction.complete(QUESTION, "interactief")
             assert completion["choices"][0]["message"]["content"] == "Een antwoord."
             assert job["state"] == "SETTLED" and job["usage"]["source"] == ESTIMATED
+        # An existing enrollment keeps its meters: starting it with other ones is refused, not
+        # silently settled on estimates.
+        with pytest.raises(MarketRejected, match="meters_differ_from_the_existing_enrollment"):
+            with auction_profile(
+                tmp_path / "market", interval_ms=100, engines=engine_file(tmp_path, url, record)
+            ):
+                pass
         # Without a meter in the file there is no roster, and the engine asks for no receipt.
         bare = engine_file(tmp_path, url)
         rows, location = load(bare)

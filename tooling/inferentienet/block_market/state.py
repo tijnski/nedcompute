@@ -1,6 +1,7 @@
 """Pure, replayable transitions for hierarchical holds and provider settlement."""
 
 import hashlib
+import json
 import re
 from collections import Counter
 from copy import deepcopy
@@ -48,8 +49,9 @@ MAX_LEDGER_BYTES = 4 * 1024 * 1024
 ESTIMATED = "mock_token_estimate"
 METERED = "worker_metered_v1"
 METER_ISSUER = re.compile(r"meter-[a-z0-9][a-z0-9-]{0,31}\Z")
-MAX_METERS = 8
+MAX_METERS = 4  # a public record is about 4 KiB and the genesis has to stay a signable 64 KiB
 MAX_METERED_INPUT = 32_000  # an engine counts more tokens than the estimate; the work bound decides
+PROMPT_DOMAIN = b"NEDcompute/meter/prompt/v1\0"
 METER_SKEW_MS = 5_000
 # Where an executing backend leaves the receipt of its meter, next to its other measurements.
 METER_RECEIPT = "meter_receipt"
@@ -59,6 +61,16 @@ def encode_storage(value):
     # The 64 KiB signature-envelope limit protects wire frames. A certified
     # state or a block containing many such frames is not a signature envelope.
     return canonical(value, max_bytes=MAX_LEDGER_BYTES)
+
+
+def prompt_commitment(messages):
+    """What a request asks: the bid commits to it, and a meter signs for it.
+
+    ``netcompute/meter.py`` computes the same digest on the engine's host, where this
+    module is not available; a test holds the two together.
+    """
+    raw = json.dumps({"messages": messages}, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(PROMPT_DOMAIN + raw.encode("ascii")).hexdigest()
 
 
 def meter_key(issuer, row):
@@ -270,11 +282,15 @@ def job_identity(account, sequence):
 
 
 def bid(state, world, actor, args, now):
+    # A bid may commit to its request, so that a meter's receipt can be held against it.
+    committed = type(args) is dict and "prompt" in args
     fields(
         args,
         "job sequence submission class priority allowed_tiers task model input output"
-        " max_bid max_spend expires policy",
+        " max_bid max_spend expires policy" + (" prompt" if committed else ""),
     )
+    if committed:
+        hex32(args["prompt"])
     require(actor["role"] == "employee", "bid_forbidden")
     account = actor["account"]
     sequence = integer(args["sequence"], 1)
@@ -349,9 +365,11 @@ def metered(state, chain, job, wire, now):
     """The measured tokens of a dispatched job, from the receipt of a meter enrolled for its site.
 
     The receipt is bound to this ledger (its audience), to this job (the first 128 bits of
-    the job identity, which is the reference the executing runtime sees) and to the meter's
-    model. Every check here only gets easier as ``now`` advances, so a receipt that passes
-    when the provider prepares its settlement also passes in the block that carries it.
+    the job identity, which is the reference the executing runtime sees), to the request the
+    employee's signed bid committed to, and to the meter's model. A job whose bid committed
+    to nothing cannot be settled on a measured count. Every check here only gets easier as
+    ``now`` advances, so a receipt that passes when the provider prepares its settlement also
+    passes in the block that carries it.
     """
     require(type(wire) is str and wire.isascii() and len(wire) <= 8192, "meter_receipt_required")
     try:
@@ -381,6 +399,8 @@ def metered(state, chain, job, wire, now):
     )
     hex32(claim["prompt"])
     hex32(claim["result"])
+    # The meter ran the request this job was bid for, not another one under its name.
+    require(claim["prompt"] == job.get("prompt"), "invalid_meter_binding")
     # Measured after the dispatch was certified, and not in the future.
     started = integer(claim["started_ms"], max(0, job["dispatched_ms"] - METER_SKEW_MS), now + METER_SKEW_MS)
     integer(claim["finished_ms"], started, now + METER_SKEW_MS)
@@ -403,12 +423,10 @@ def settle(state, world, chain, actor, job, data, now):
         # The meter's count, not the estimate. It may exceed the estimated input of the
         # reservation; the reserved work below still bounds what can be charged.
         inputs, outputs = metered(state, chain, job, data["meter_wire"], now)
-        require(
-            data["meter"] == meter_digest(data["meter_wire"])
-            and data["input_tokens"] == inputs
-            and data["output_tokens"] == outputs,
-            "invalid_meter_binding",
-        )
+        require(data["meter"] == meter_digest(data["meter_wire"]), "invalid_meter_binding")
+        # Exactly the meter's integers: nothing that merely compares equal to them.
+        integer(data["input_tokens"], inputs, inputs)
+        integer(data["output_tokens"], outputs, outputs)
     else:
         inputs = integer(data["input_tokens"], 1, job["input"])
         outputs = integer(data["output_tokens"], 0, job["output"])
