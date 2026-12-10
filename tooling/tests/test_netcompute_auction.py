@@ -141,7 +141,7 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
         # A chat client asks for a stream and gets the same answer as server-sent events.
         stream = json.dumps({
             **body, "model": PREFIX + "batch", "stream": True",
-            "metadata": {"userID": "nedchat_test"},
+            "metadata": {"userID": "nedchat_test", "nedcompute.auction_speed": "normaal"},
         }).encode()
         request = urllib.request.Request(
             api + "/v1/chat/completions", stream, {**auth, "Content-Type": "application/json"}
@@ -156,6 +156,8 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
         match = re.search(r"/veiling/tx/([0-9a-f]{64})", said)
         assert match and auction.transaction(match.group(1))
         assert "**NEDcompute · Afgerond**" in said and "Gesimuleerd" in said
+        assert "Normaal (1×)" in said
+        assert auction.snapshot()["jobs"][0]["priority"] == "interactief"
         assert "binnen de limiet" not in said and chunks[-1]["choices"][0]["finish_reason"]
 
         # The front keeps the gateway's own checks, and refuses what the market cannot take.
@@ -165,6 +167,12 @@ def test_the_api_offers_a_model_per_priority_next_to_the_audited_one(tmp_path):
         assert status == 400 and error["error"]["code"] == "unsupported_parameter"
         status, error, _ = request_json(api + "/v1/chat/completions", {**body, "messages": []}, auth)
         assert status == 400 and error["error"]["code"] == "invalid_messages"
+
+        for invalid in ["arbitrary", {}, None]:
+            status, error, _ = request_json(api + "/v1/chat/completions", {
+                **body, "metadata": {"nedcompute.auction_speed": invalid},
+            }, auth)
+            assert status == 400 and error["error"]["code"] == "invalid_auction_speed"
 
         # The audited model is still the gateway's: registered for proof, not a bid.
         audited = {"model": "nedcompute-auto", "messages": DEMO_MESSAGES, "max_tokens": 64}

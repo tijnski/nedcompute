@@ -47,7 +47,7 @@ The UI identifies itself as **NEDcompute** and shows **“OneGov hackathon-demo 
 
 The patch maintains the gateway's narrow contract:
 
-- Requests contain only model, plain text messages, stream, max_tokens, and metadata. The chat's speed/compute slider sets the real max-output-token reservation to 64, 128 (default), or 256; it does not set provider reasoning effort or guarantee latency. The preference is shared across tabs in the same browser session. Requests are limited to 16 messages, 16,000 UTF-8 bytes of message text, and 24 KiB of serialized JSON.
+- Requests contain only model, plain text messages, stream, max_tokens, and metadata. Two independent sliders control auction scheduling speed (Batch, Economy/Laag, Normaal, Spoed; current price factors 0.25x, 0.60x, 1x, 1.50x) and the max-output-token reservation (64, 128 default, or 256). Speed is sent as the narrowly validated `nedcompute.auction_speed` metadata only for known auction models, and the market's existing permissions, credit ceilings and admission policy remain authoritative. With no saved speed preference, the legacy priority model determines the starting speed (Automatisch starts at Normaal in chat). Non-auction models have speed disabled. Neither slider guarantees latency or sets provider reasoning effort. Preferences are shared across tabs in the same browser session. Requests are limited to 16 messages, 16,000 UTF-8 bytes of message text, and 24 KiB of serialized JSON.
 - `metadata.userID` is derived from Chat UI's authenticated database user ID, or its already-hashed anonymous session ID. `nedcompute.session` uses the conversation ID. The raw session cookie is never forwarded.
 - The gateway credential remains server-side. The service credential is the authenticated gateway principal; browser metadata provides attribution, not proof of a separately authenticated human identity. Anonymous identity changes when that browser's session is cleared.
 - OpenAI SDK retries are disabled. The non-HuggingChat profile disables the upstream provider fallback. An ambiguous failure is shown to the user rather than automatically reissuing a possibly executed request.
@@ -61,7 +61,7 @@ For a new deployment, use the dedicated MongoDB database. The launcher creates a
 
 ## Verification
 
-The focused tests cover the allowed request envelope, the bounded compute preference, identity/session metadata, byte and message limits, blocked feature routes, private key-file handling, pin/base/patch metadata, patch idempotence, and preservation of unexpected local edits. `runtime.py build` writes source pin and patch digest metadata only after the actual Svelte/Vite Node build succeeds.
+The focused tests cover the allowed request envelope, the independent bounded speed and compute preferences, identity/session metadata, byte and message limits, blocked feature routes, private key-file handling, pin/base/patch metadata, patch idempotence, and preservation of unexpected local edits. `runtime.py build` writes source pin and patch digest metadata only after the actual Svelte/Vite Node build succeeds.
 
 A complete deployment smoke test should open `/chat`, send a synthetic prompt, observe the answer and demo caveat, verify a corresponding gateway audit record, reload history, and confirm the gateway credential does not appear in client responses. Keep smoke-test prompts synthetic.
 

@@ -39,6 +39,7 @@ MODELS = {
     PREFIX + "laag": "laag",
     PREFIX + "batch": "batch",
 }
+SPEED_PRIORITIES = {"batch": "batch", "laag": "laag", "normaal": "interactief", "spoed": "kritiek"}
 ORDER = ("batch", "laag", "interactief", "kritiek")
 # States after which nothing more happens to a job. UNKNOWN is not one of them: a job whose
 # deadline passed while it ran is unknown until its receipt arrives, and then settles.
@@ -207,6 +208,9 @@ class Auction:
     def chat_footer(self, view, completion=None):
         """Short receipt for the text-only browser demo, with a genuine settlement reference."""
         parts = ["**NEDcompute · Afgerond**"]
+        service = self.services.get(view.get("tier"))
+        if service:
+            parts.append(f"{service.label} ({comma(service.multiplier / 100)}×)")
         if self.source(completion):
             parts.append("Demo-engine buiten EU; geen persoonsgegevens")
         else:

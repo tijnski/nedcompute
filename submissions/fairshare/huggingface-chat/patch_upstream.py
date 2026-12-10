@@ -34,6 +34,7 @@ def patched_files(source):
                 subject: locals?.user?._id?.toString() ?? locals?.sessionId,
                 conversation: conversationId?.toString(),
                 budget: Reflect.get(locals ?? {}, "nedcomputeBudget"),
+                speed: Reflect.get(locals ?? {}, "nedcomputeSpeed"),
             });""" + new[end:]
     new = replace(new, "body: { ...body, ...extraBody },", "body,", count=3)
     result[path] = (old, new)
@@ -95,41 +96,85 @@ def patched_files(source):
     new = replace(new, 'import { page } from "$app/state";',
                   'import { page } from "$app/state";\nimport NedcomputeComputeSlider from "./NedcomputeComputeSlider.svelte";')
     anchor = "\t\t\t\t\t\t{#if ML_ASSISTANT_MODE}\n\t\t\t\t\t\t\t<MlAssistantStrip"
-    new = replace(new, anchor, "\t\t\t\t\t\t<NedcomputeComputeSlider />\n" + anchor)
+    new = replace(new, anchor, "\t\t\t\t\t\t<NedcomputeComputeSlider model={currentModel.id} />\n" + anchor)
     result[path] = (old, new)
 
     path = "src/lib/components/chat/NedcomputeComputeSlider.svelte"
     result[path] = (None, """<script lang="ts">
     import { onMount } from "svelte";
+    let { model }: { model: string } = $props();
     const budgets = [64, 128, 256];
-    const labels = ["Snel", "Gebalanceerd", "Meer compute"];
-    let index = $state(1);
+    const computeLabels = ["Laag", "Gemiddeld", "Hoog"];
+    const speeds = ["batch", "laag", "normaal", "spoed"];
+    const speedLabels = ["Batch", "Economy", "Normaal", "Spoed"];
+    const priceFactors = ["0,25×", "0,60×", "1×", "1,50×"];
+    const defaults = new Map([
+        ["nedcompute-veiling-automatisch", 2],
+        ["nedcompute-veiling-batch", 0],
+        ["nedcompute-veiling-laag", 1],
+        ["nedcompute-veiling-normaal", 2],
+        ["nedcompute-veiling-spoed", 3],
+    ]);
+    let computeIndex = $state(1);
+    let speedPreference = $state<number | null>(null);
+    let speedAvailable = $derived(defaults.has(model));
+    let speedIndex = $derived(speedPreference ?? defaults.get(model) ?? 2);
+    function cookie(name: string) {
+        const entries = document.cookie.split(";").map(part => part.trim()).filter(part => part.startsWith(name + "="));
+        return entries.length === 1 ? entries[0].slice(name.length + 1) : "";
+    }
+    function syncPreferences() {
+        const budget = cookie("nedcompute_budget");
+        computeIndex = budget === "64" ? 0 : budget === "256" ? 2 : 1;
+        const speed = speeds.indexOf(cookie("nedcompute_speed"));
+        speedPreference = speed < 0 ? null : speed;
+    }
     onMount(() => {
-        const entries = document.cookie.split(";").map(part => part.trim()).filter(part => part.startsWith("nedcompute_budget="));
-        const value = entries.length === 1 ? entries[0].split("=")[1] : "";
-        index = value === "64" ? 0 : value === "256" ? 2 : 1;
+        syncPreferences();
+        window.addEventListener("focus", syncPreferences);
+        return () => window.removeEventListener("focus", syncPreferences);
     });
-    function change(event: Event) {
+    function setPreference(name: string, value: string) {
+        document.cookie = name + "=" + value + "; Path=/chat; SameSite=Lax" +
+            (location.protocol === "https:" ? "; Secure" : "");
+    }
+    function changeCompute(event: Event) {
         const value = (event.currentTarget as HTMLInputElement).valueAsNumber;
         if (!Number.isInteger(value) || value < 0 || value > 2) return;
-        index = value;
-        document.cookie = "nedcompute_budget=" + budgets[index] + "; Path=/chat; SameSite=Lax" +
-            (location.protocol === "https:" ? "; Secure" : "");
+        computeIndex = value;
+        setPreference("nedcompute_budget", String(budgets[value]));
+    }
+    function changeSpeed(event: Event) {
+        const value = (event.currentTarget as HTMLInputElement).valueAsNumber;
+        if (!speedAvailable || !Number.isInteger(value) || value < 0 || value > 3) return;
+        speedPreference = value;
+        setPreference("nedcompute_speed", speeds[value]);
     }
 </script>
 
-<div class="mx-3 mt-2 rounded-lg border border-gray-200 px-3 py-2 text-xs dark:border-gray-700">
+<div class="mx-3 mt-2 grid grid-cols-1 gap-3 rounded-lg border border-gray-200 px-3 py-2 text-xs sm:grid-cols-2 dark:border-gray-700">
     <label class="flex flex-col gap-1">
         <span class="flex items-center justify-between gap-2">
-            <span class="font-medium">Rekenbudget</span>
-            <span aria-live="polite">{labels[index]} · max. {budgets[index]} tokens</span>
+            <span class="font-medium">Snelheid</span>
+            <span aria-live="polite">{speedAvailable ? speedLabels[speedIndex] + " · " + priceFactors[speedIndex] : "Niet beschikbaar"}</span>
         </span>
-        <input type="range" min="0" max="2" step="1" value={index}
-            aria-label="Rekenbudget" aria-valuetext={labels[index] + ", maximaal " + budgets[index] + " tokens"}
-            oninput={change} class="w-full cursor-pointer accent-blue-600" />
-        <span class="flex justify-between opacity-70"><span>Snel</span><span>Meer compute</span></span>
+        <input type="range" min="0" max="3" step="1" value={speedIndex} disabled={!speedAvailable}
+            aria-label="Snelheid" aria-valuetext={speedLabels[speedIndex] + ", prijsfactor " + priceFactors[speedIndex]}
+            oninput={changeSpeed} class="w-full cursor-pointer accent-blue-600 disabled:opacity-40" />
+        <span class="flex justify-between opacity-70"><span>Economisch</span><span>Snel</span></span>
+        <span class="opacity-70">{speedAvailable ? "Veilingprioriteit; geen gegarandeerde wachttijd." : "Alleen beschikbaar voor veilingmodellen."}</span>
     </label>
-    <p class="mt-1 opacity-70">Uitvoerbudget; geen garantie op snelheid of redeneerkracht.</p>
+    <label class="flex flex-col gap-1">
+        <span class="flex items-center justify-between gap-2">
+            <span class="font-medium">Compute</span>
+            <span aria-live="polite">{computeLabels[computeIndex]} · max. {budgets[computeIndex]} tokens</span>
+        </span>
+        <input type="range" min="0" max="2" step="1" value={computeIndex}
+            aria-label="Compute" aria-valuetext={computeLabels[computeIndex] + ", maximaal " + budgets[computeIndex] + " tokens"}
+            oninput={changeCompute} class="w-full cursor-pointer accent-blue-600" />
+        <span class="flex justify-between opacity-70"><span>Minder</span><span>Meer</span></span>
+        <span class="opacity-70">Uitvoerbudget; geen instelling voor interne redeneerkracht.</span>
+    </label>
 </div>
 """)
 
@@ -161,9 +206,9 @@ def patched_files(source):
     if (form.getAll("files").length > 0) {
         error(400, "File uploads are disabled for the text-only NEDcompute demo.");
     }""")
-    new = 'import { nedcomputeBudgetFromCookie } from "$lib/server/nedcompute";\n' + new
+    new = 'import { nedcomputeBudgetFromCookie, nedcomputeSpeedFromCookie } from "$lib/server/nedcompute";\n' + new
     new = replace(new, "const form = await request.formData();",
-                  'Object.assign(locals, { nedcomputeBudget: nedcomputeBudgetFromCookie(request.headers.get("cookie")) });\n    const form = await request.formData();')
+                  'Object.assign(locals, { nedcomputeBudget: nedcomputeBudgetFromCookie(request.headers.get("cookie")), nedcomputeSpeed: nedcomputeSpeedFromCookie(request.headers.get("cookie")) });\n    const form = await request.formData();')
     result[path] = (old, new)
 
     path = "src/lib/server/nedcompute.ts"

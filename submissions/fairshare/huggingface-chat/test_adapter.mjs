@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { nedcomputeBody, nedcomputeBlockedPath, nedcomputeBudgetFromCookie } from "./adapter.ts";
+import { nedcomputeBody, nedcomputeBlockedPath, nedcomputeBudgetFromCookie, nedcomputeSpeedFromCookie } from "./adapter.ts";
 
 const valid = () => ({
 	model: "nedcompute-auto",
@@ -54,5 +54,25 @@ test("compute slider changes only the bounded output reservation", () => {
 	}
 	for (const cookie of [null, "", "nedcompute_budget=999", "nedcompute_budget=64; nedcompute_budget=256"]) {
 		assert.equal(nedcomputeBudgetFromCookie(cookie), 128);
+	}
+});
+
+test("speed and compute are independent; only known auction models receive speed metadata", () => {
+	const model = "nedcompute-veiling-automatisch";
+	for (const speed of ["batch", "laag", "normaal", "spoed"]) {
+		assert.equal(nedcomputeSpeedFromCookie("other=1; nedcompute_speed=" + speed), speed);
+		for (const budget of [64, 128, 256]) {
+			const body = nedcomputeBody({ ...valid(), model, speed, budget });
+			assert.equal(body.model, model);
+			assert.equal(body.max_tokens, budget);
+			assert.equal(body.metadata["nedcompute.auction_speed"], speed);
+			assert.equal(nedcomputeBody({ ...valid(), speed, budget }).metadata["nedcompute.auction_speed"], undefined);
+		}
+	}
+	assert.equal(nedcomputeBody({ ...valid(), model }).metadata["nedcompute.auction_speed"], "normaal");
+	assert.equal(nedcomputeBody({ ...valid(), model: "nedcompute-veiling-batch" }).metadata["nedcompute.auction_speed"], "batch");
+	assert.equal(nedcomputeBody({ ...valid(), model, speed: "arbitrary" }).metadata["nedcompute.auction_speed"], "normaal");
+	for (const cookie of [null, "", "nedcompute_speed=arbitrary", "nedcompute_speed=batch; nedcompute_speed=spoed"]) {
+		assert.equal(nedcomputeSpeedFromCookie(cookie), undefined);
 	}
 });
