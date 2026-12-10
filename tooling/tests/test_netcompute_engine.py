@@ -383,7 +383,7 @@ def test_the_auction_settles_a_request_whose_answer_a_real_engine_wrote(tmp_path
 def test_a_conversation_comes_back_without_the_receipts_under_its_earlier_answers():
     from inferentienet.netcompute.auction import RECEIPT_HEAD, RECEIPT_RULE, Auction
 
-    receipt = RECEIPT_RULE + RECEIPT_HEAD + " · Openbaar · Normaal (1×) · 34 credits (fictief)"
+    receipt = RECEIPT_RULE + RECEIPT_HEAD + " · Openbaar · Normaal (1×) · 34 credits"
     talk = [
         {"role": "system", "content": "Kort."},
         {"role": "user", "content": "Wat is een blok?" + receipt},  # what a visitor typed stays
@@ -403,7 +403,7 @@ def test_a_conversation_comes_back_without_the_receipts_under_its_earlier_answer
         "Zonder bonnetje.",
     ]
     assert [message["role"] for message in cleaned] == [message["role"] for message in talk]
-    assert talk[2]["content"].endswith("(fictief)")  # the caller's list is not changed
+    assert talk[2]["content"].endswith("34 credits")  # the caller's list is not changed
 
 
 def test_an_answer_that_hit_its_limit_ends_on_a_whole_sentence():

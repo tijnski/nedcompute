@@ -498,6 +498,49 @@ def test_a_deployment_can_leave_a_section_of_the_page_out(session):
     contents = '<li><a href="#comparison">'
     without = home(hidden=["comparison"])
     assert contents in shown and contents not in without and '<li hidden><a href="#comparison">' in without
+
+
+def test_a_deployment_can_present_the_pages_in_its_own_words(session, tmp_path):
+    import json as _json
+
+    from inferentienet.netcompute.__main__ import cloud_options, load_wording  # noqa: F401
+
+    # The table: whole phrases, applied in order; text that could break a page is refused.
+    path = tmp_path / "wording.json"
+    path.write_text(_json.dumps([["Synthetische demo", "Demonstratie"], ["Stand laden…", "Even geduld…"]]))
+    wording = load_wording(path)
+    assert wording == ((b"Synthetische demo", b"Demonstratie"), ("Stand laden…".encode(), "Even geduld…".encode()))
+    for wrong in ({"a": "b"}, [["a"]], [["", "b"]], [["a", "b<"]], [["a", 'b"']], [["a\n", "b"]], [[1, "b"]], [["a", "b"]] * 201):
+        path.write_text(_json.dumps(wrong))
+        with pytest.raises(ValueError, match="wording file"):
+            load_wording(path)
+    with pytest.raises(ValueError, match="wording file"):
+        load_wording(tmp_path / "missing.json")
+
+    with_words = home(wording=wording)
+    plain = home()
+    assert "Demonstratie" in with_words and "Synthetische demo" not in with_words
+    assert "Synthetische demo" in plain
+    # Pages, scripts and JSON get it; other content does not.
+    def fetch(url, path):
+        with urlopen(url + path, timeout=10) as response:
+            return response.status, response.headers.get("Content-Type"), response.read()
+
+    with serve(session, wording=wording) as (server, url):
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            for path in ("/", "/demo", "/verkenner", "/veiling", "/over", "/app.js", "/lib.js", "/views.js", "/live.js",
+                         "/auction.js", "/api/snapshot", "/api/config"):
+                status, kind, body = fetch(url, path)
+                assert status == 200 and not re.search(b"(?i)Synthetische demo", body), path
+            assert b"Demonstratie" in fetch(url, "/")[2]
+            assert b"Even geduld" in fetch(url, "/live.js")[2]
+            assert fetch(url, "/favicon.svg")[2] == (Path(__file__).resolve().parent / "favicon.svg").read_bytes()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=3)
     # A section of another page can be shown on the home page instead: same markup and ids, in
     # front of the home page's guide to the other pages, and no longer linked where it was.
     moved = home(home=["security"], hidden=["network"])

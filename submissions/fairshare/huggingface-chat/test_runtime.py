@@ -69,6 +69,15 @@ class RuntimeTests(unittest.TestCase):
         # A model named after a priority locks the speed slider; only the automatic one sets it.
         self.assertIn("disabled={model !== automatic}", component)
         self.assertEqual(composer.count("<NedcomputeComputeSlider model={currentModel.id} />"), 1)
+        # The model and the caveat under the message field may take two lines, not overlap.
+        self.assertIn("mt-1.5 flex min-h-5 flex-wrap", composer)
+        # The side menu has no Models entry and no settings link; the control links to the
+        # chats it used to name.
+        menu = (source / "src/lib/components/NavMenu.svelte").read_text()
+        self.assertNotIn('href="{base}/models"', menu)
+        self.assertNotIn('href="{base}/settings/application"', menu)
+        self.assertIn('href="{base}/models/{automatic}"', component)
+        self.assertIn('href="{base}/models/nedcompute-auto"', component)
         self.assertEqual(before, {name: (source / name).read_bytes() for name in changed})
         # Test fail-closed behavior on a synthetic checkout, without touching
         # the real build tree or requiring network access.

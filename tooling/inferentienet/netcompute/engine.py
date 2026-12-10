@@ -52,8 +52,9 @@ BRIEF = (
     "(1,5x) of automatisch. Het logboek bevat ondertekende bonnetjes en zero-knowledge-bewijzen: gebruik "
     "en kosten zijn controleerbaar zonder de inhoud te zien. Opdrachten staan versleuteld in een "
     "tijdelijke kluis van hooguit 30 dagen. Bijzondere gegevens verlaten de eigen organisatie nooit. "
-    "Handtekeningen zijn hybride: klassiek en post-quantum. Deze demo is synthetisch: fictieve credits "
-    "en vier fictieve organisaties. Staat iets over NEDcompute hier niet, zeg dan dat het nog niet is "
+    "Handtekeningen zijn hybride: klassiek en post-quantum. Deze demo is synthetisch: de credits zijn "
+    "rekeneenheden zonder geldwaarde en de vier organisaties zijn voorbeelden. Staat iets over NEDcompute "
+    "hier niet, zeg dan dat het nog niet is "
     "vastgesteld; verzin niets. Antwoord in de taal van de vraag, kort en feitelijk."
 )
 # How long an engine may take, how much it may write and how the brief words that.

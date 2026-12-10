@@ -267,7 +267,7 @@ class Auction:
             parts.append(f"{counted}, gemeten en ondertekend door de GPU-worker")
         if type(view.get("cost")) is int:
             basis = " op gemeten tokens" if measured else " op een schatting" if engine else ""
-            parts.append(f"{thousands(view['cost'])} credits (fictief){basis}")
+            parts.append(f"{thousands(view['cost'])} credits{basis}")
         transaction = self.transaction(view.get("settlement_tx_id"))
         if transaction:
             parts.append(f"[Bekijk blockchaintransactie](/veiling/tx/{transaction['id']})")

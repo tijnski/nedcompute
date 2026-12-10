@@ -54,7 +54,9 @@ export function nedcomputeClassificationForModel(model: string, requested?: unkn
 		throw new Error("Deze openbare chat verwerkt geen gevoelige gegevens. Gebruik de vaste synthetische opdracht op /demo.");
 	}
 	if (value !== permitted) {
-		throw new Error(value === "intern" ? "Kies nedcompute-auto in een nieuwe chat voor de interne mockroute." : "Kies een veilingmodel in een nieuwe chat voor de openbare route.");
+		throw new Error(value === "intern"
+			? "Deze chat loopt via de veiling en neemt alleen openbare tekst aan. Zet de dataclassificatie op Openbaar, of volg de link onder het tekstveld naar het interne mockmodel."
+			: "Deze chat loopt via het interne mockmodel. Zet de dataclassificatie op Intern, of volg de link onder het tekstveld naar de veiling.");
 	}
 	return value;
 }

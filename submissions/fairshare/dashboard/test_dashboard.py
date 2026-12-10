@@ -226,6 +226,33 @@ def update_payload(s):
     state["payload"] = s
 
 
+def wording_checks():
+    """The deployment's wording table: whole phrases, applied in order; text that could break a page refused."""
+    from server import load_wording
+
+    table = HERE.parents[2] / "submissions" / "fairshare" / "huggingface-chat" / "ops" / "wording-public-demo.json"
+    wording = load_wording(table)
+    assert (b" (fictief)", b"") in wording and all(type(a) is bytes and type(b) is bytes for a, b in wording)
+    for wrong in ({"a": "b"}, [["a"]], [["", "b"]], [["a", "b<"]], [["a", 'b"']], [["a\n", "b"]], [[1, "b"]], [["a", "b"]] * 201):
+        path = HERE / "evidence" / "portal" / "wording-refused.json"
+        path.write_text(json.dumps(wrong))
+        try:
+            load_wording(path)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"accepted {wrong!r}")
+        finally:
+            path.unlink()
+    try:
+        load_wording(HERE / "evidence" / "portal" / "wording-missing.json")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a missing wording file was accepted")
+
+
+wording_checks()
 with sync_playwright() as pw:
     chrome_path = os.environ.get("CHROME_EXECUTABLE", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
     launch = {"executable_path": chrome_path} if Path(chrome_path).exists() else {}

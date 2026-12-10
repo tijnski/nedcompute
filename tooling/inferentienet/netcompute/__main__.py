@@ -40,6 +40,7 @@ def serve(
     hidden=(),
     home=(),
     hidden_pages=(),
+    wording=(),
 ):
     """Mount the session on the existing portal. Returns the server and its URL.
 
@@ -52,6 +53,8 @@ def serve(
     not match is refused and shown as refused. ``hidden`` names sections of the portal's
     pages that this deployment leaves out, ``hidden_pages`` pages it leaves out of the menu,
     and ``home`` sections of other pages that it shows on the home page instead.
+    ``wording`` is the deployment's own wording of the pages: pairs of plain text, each
+    phrase replaced by the one given for it.
     """
     dashboard = DATA_DIR.parent / "submissions" / "fairshare" / "dashboard"
     sys.path.insert(0, str(dashboard))
@@ -219,6 +222,12 @@ def main():
         help="leave a page out of the portal's menu (repeatable), e.g. /routering; it stays reachable",
     )
     parser.add_argument(
+        "--wording",
+        type=Path,
+        metavar="FILE",
+        help="this deployment's own wording of the portal: a JSON list of [phrase, replacement] pairs",
+    )
+    parser.add_argument(
         "--home-section",
         action="append",
         default=[],
@@ -248,6 +257,16 @@ def main():
         parser.error("--greenpt-config, --greenpt-key-file and --greenpt-state-dir go together")
     if args.greenpt_check and not all(greenpt):
         parser.error("--greenpt-check requires the GreenPT options")
+    # Read before anything starts, so a wrong file stops the launch.
+    wording = ()
+    if args.wording is not None:
+        sys.path.insert(0, str(DATA_DIR.parent / "submissions" / "fairshare" / "dashboard"))
+        from server import load_wording
+
+        try:
+            wording = load_wording(args.wording)
+        except ValueError as refusal:
+            parser.error(f"--wording: {refusal}")
 
     def log(text):
         print(text, file=sys.stderr, flush=True)
@@ -311,6 +330,7 @@ def main():
                 hidden=args.hide_section,
                 home=args.home_section,
                 hidden_pages=args.hide_page,
+                wording=wording,
             )
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()

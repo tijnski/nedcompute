@@ -131,6 +131,17 @@ The owner asked on 10 December 2026 for a site that a new visitor can take in: s
 
 A section is named by its id, by the heading that labels it, or by its label. It stays in the document, marked hidden, so the page's scripts keep working; it is not displayed and not read out. Labels on the data itself are not touched: an attempt that a gateway executed with the mock runtime still says so. A name that is on none of the portal's pages, or a page the menu does not have, stops the service at start.
 
+### The site's own wording
+
+`--wording <file>` presents the same demonstration in this deployment's own words. The file is a JSON list of `[phrase, replacement]` pairs of plain text; the portal applies them, in order, to every page, script and JSON response it sends. The table for this host is in the repository: `submissions/fairshare/huggingface-chat/ops/wording-public-demo.json`.
+
+- **What it does.** It replaces whole phrases of the pages, such as "Een fictieve medewerker" by "Een voorbeeldmedewerker". The honesty statements stay in other words: the banner still says the site is a hackathon prototype and no official government service, and the pages still say "synthetische demo", "voorbeelden" and "rekeneenheden zonder geldwaarde".
+- **What it cannot do.** Neither side of a pair may contain a quote, a backslash, an angle bracket, a line break or a tab, and the list holds at most 200 pairs. A table that breaks those rules stops the service at start. It changes text only: page structure, scripts, digests and identifiers are served as they are, unless a pair happens to name such a text.
+- **The chat's own lines.** The receipt under a chat answer and the engine's brief are written by the backend (`tooling/inferentienet/netcompute/auction.py`, `engine.py`); a backend release changes those, the table does not.
+- **Logo and icon.** The header logo, the chat's logo and the SVG favicon are the owner's NEDcompute mark, with a white variant in dark mode. The files live in `submissions/fairshare/dashboard/` (portal) and `submissions/fairshare/huggingface-chat/assets/` (chat); `patch_upstream.py` writes the chat's copies into `static/chatui/` at build time. The PNG app icons and `favicon.ico` of the chat are still the upstream Chat UI defaults.
+
+To change the wording: edit the JSON file, copy it to the backend release, and restart `com.nedcompute.chat.network`. A chat UI rebuild is only needed when the chat's own component texts change.
+
 ### Sections this host shows on the home page
 
 The network agent is started with `--home-section security`: the section "Cryptografisch bewijs" of the Veiligheid page (the reported hybrid profile and the recorded evidence) is on the home page instead, in front of the guide to the other pages. The owner asked for that on 10 December 2026. The section keeps its markup and its ids; its link in the table of contents of the Veiligheid page is left out. A section that is already on the home page, a whole page, or a name that is no section stops the service at start.

@@ -161,7 +161,7 @@ def page(portalconfig=None):
         <h1>Veiling</h1>
         <p class="lead">Elke 500 ms sluit een blok. Elk blok is een veiling: het hoogste bod binnen de regels krijgt de rekenkracht, de rest wacht op het volgende blok.</p>
         <p class="evidence-label auction-note"><strong>Synthetische demo:</strong> fictieve credits en lokale validators. De antwoorden zijn gesimuleerd, of komen van een demo-engine op gehuurde GPU's in of buiten de EU. Voer geen persoonsgegevens of vertrouwelijke informatie in.</p>
-        <p class="sub">Zelf bieden: kies in de <a href="/chat">chatdemo</a> een model dat begint met <code>nedcompute-veiling-</code> (Automatisch, Spoed, Normaal, Laag of Batch). Je bericht is dan een bod; het antwoord sluit af met wat de veiling besliste.</p>
+        <p class="sub">Zelf bieden: stel in de <a href="/chat">chatdemo</a> onder het tekstveld de snelheid in (Auto, Batch, Laag, Normaal of Spoed). Je bericht is dan een bod; het antwoord sluit af met wat de veiling besliste.</p>
         <div id="auction-status" role="status" aria-live="polite"></div>
         <noscript><p class="notice block bad">Deze pagina heeft JavaScript nodig om de veiling te tonen.</p></noscript>
       </div>

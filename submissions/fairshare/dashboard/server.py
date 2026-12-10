@@ -32,7 +32,8 @@ MAX_BYTES = 8 * 1024 * 1024
 # Every portal page is the same static shell; the browser renders the page for its path.
 PAGES = ("/", "/organisaties", "/capaciteit", "/routering", "/verrekening", "/veiligheid", "/over")
 ASSETS = {"/app.js": "text/javascript", "/lib.js": "text/javascript", "/network.js": "text/javascript",
-          "/views.js": "text/javascript", "/style.css": "text/css", "/favicon.svg": "image/svg+xml"}
+          "/views.js": "text/javascript", "/style.css": "text/css", "/favicon.svg": "image/svg+xml",
+          "/nedcompute-logo.svg": "image/svg+xml"}
 UTC_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z")
 # Live demonstration profile: mounted only when a backend object is supplied to make_handler.
 LIVE_API = "/api/live/v1/"
@@ -325,15 +326,59 @@ def without_sections(page, hidden, *, strict=True):
     return page
 
 
+WORDING_KINDS = ("text/html", "text/javascript", "application/json")
+
+
+def load_wording(path):
+    """A deployment's own wording: ``[[phrase, replacement], ...]`` from a JSON file.
+
+    Each pair is literal text. Neither side may hold a character that could change the
+    structure of a page, a script or JSON (quotes, backslash, angle brackets, a line break),
+    so a table can change what a page says and nothing about how it works.
+    """
+    try:
+        raw = Path(path).read_bytes()
+        if len(raw) > 64 * 1024:
+            raise ValueError
+        table = json.loads(raw)
+        if type(table) is not list or len(table) > 200:
+            raise ValueError
+        pairs = []
+        for row in table:
+            if type(row) is not list or len(row) != 2 or any(type(part) is not str for part in row):
+                raise ValueError
+            phrase, replacement = row
+            if not 1 <= len(phrase) <= 200 or len(replacement) > 200:
+                raise ValueError
+            if any(char in part for part in row for char in '"\\<>\r\n\t\x00'):
+                raise ValueError
+            pairs.append((phrase.encode("utf-8"), replacement.encode("utf-8")))
+    except (OSError, ValueError, RecursionError):
+        raise ValueError("The wording file is not a list of at most 200 pairs of plain text") from None
+    return tuple(pairs)
+
+
+def with_wording(body, wording):
+    """The response in this deployment's wording: each phrase replaced, in the order given.
+
+    A deployment may present the same demonstration in other words. The phrases are whole
+    words and sentences of the pages; digests and identifiers in the data do not hold them.
+    """
+    for phrase, replacement in wording:
+        body = body.replace(phrase, replacement)
+    return body
+
+
 def make_handler(source, endpoint, evaluation=None, security=None, *, market=None, audit=None, live=None,
                  compute=None, compute_token=None, inference=None, auction=None, hidden=(), home=(),
-                 hidden_pages=()):
+                 hidden_pages=(), wording=()):
     import auction_view
     import audit_view
     import live_view
     import market_view
 
     hidden, home, hidden_pages = tuple(hidden), tuple(home), tuple(hidden_pages)
+    wording = tuple(wording)
 
     if compute is not None and (not compute_token or len(compute_token) < 32 or not compute_token.isascii()):
         raise ValueError("A local compute demo requires a bearer token")
@@ -402,6 +447,8 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
             if kind.startswith("text/html"):
                 # What this deployment leaves out of a page and of the menu, on every page.
                 body = without_navigation(without_sections(body, hidden, strict=False), hidden_pages)
+            if wording and kind.startswith(WORDING_KINDS):
+                body = with_wording(body, wording)
             self.send_response(status)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
