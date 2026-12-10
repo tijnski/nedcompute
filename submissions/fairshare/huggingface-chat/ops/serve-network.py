@@ -71,6 +71,12 @@ def main():
     )
     parser.add_argument("--auction-budget", type=int, help="credit limit of the auction's employee")
     parser.add_argument(
+        "--hide-section",
+        action="append",
+        default=[],
+        help="a section of the portal's page that this host leaves out (repeatable)",
+    )
+    parser.add_argument(
         "--security-evidence-dir",
         type=Path,
         help="recorded cryptographic test evidence for the portal's security page",
@@ -139,6 +145,7 @@ def main():
                         if args.security_evidence_dir
                         else []
                     ),
+                    *(part for name in args.hide_section for part in ("--hide-section", name)),
                 ],
                 cwd=args.repo,
                 env=environment,

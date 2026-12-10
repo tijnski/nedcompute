@@ -466,6 +466,33 @@ def test_portal_shows_recorded_security_evidence_or_says_that_it_refused_it(sess
             server.server_close()
 
 
+def test_a_deployment_can_leave_a_section_of_the_page_out(session):
+    from threading import Thread
+    from urllib.request import urlopen
+
+    from inferentienet.netcompute.__main__ import serve
+
+    def home(**options):
+        server, url = serve(session, **options)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urlopen(url + "/", timeout=10) as response:
+                return response.read().decode("utf-8")
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    shown, left_out = home(), home(hidden=["network"])
+    assert '<section id="network" class=' in shown and '<section id="network" hidden ' not in shown
+    # The section is still in the document for the scripts that fill it, but marked hidden;
+    # nothing else on the page changes.
+    assert '<section id="network" hidden class=' in left_out
+    assert left_out.replace('<section id="network" hidden ', '<section id="network" ') == shown
+    with pytest.raises(ValueError, match="Unknown page section"):
+        serve(session, hidden=["netwerk"])  # a name that is no section is refused at start
+
+
 def test_a_closed_session_accepts_nothing(tmp_path):
     zk = toolchain()
     with live.LiveSession(

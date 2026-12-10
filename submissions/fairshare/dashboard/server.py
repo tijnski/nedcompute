@@ -209,12 +209,30 @@ def portal_configuration(source, market=None, audit=None, *, live=False):
     return config
 
 
+def without_sections(page, hidden):
+    """The page with the named sections marked ``hidden``: a deployment may leave a section out.
+
+    The section stays in the document, so the scripts that fill it keep working, but it is
+    not shown and not in the accessibility tree. A name that is not a section of the page
+    is refused, so that a typing error does not silently show what was meant to be left out.
+    """
+    for name in hidden:
+        marker = f'<section id="{name}" '.encode()
+        if not name.isidentifier() or page.count(marker) != 1:
+            raise ValueError("Unknown page section: " + repr(name))
+        page = page.replace(marker, marker + b"hidden ")
+    return page
+
+
 def make_handler(source, endpoint, evaluation=None, security=None, *, market=None, audit=None, live=None,
-                 compute=None, compute_token=None, inference=None, auction=None):
+                 compute=None, compute_token=None, inference=None, auction=None, hidden=()):
     import auction_view
     import audit_view
     import live_view
     import market_view
+
+    hidden = tuple(hidden)
+    without_sections((ROOT / "index.html").read_bytes(), hidden)  # refuse an unknown name at start
 
     if compute is not None and (not compute_token or len(compute_token) < 32 or not compute_token.isascii()):
         raise ValueError("A local compute demo requires a bearer token")
@@ -437,7 +455,10 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                 else:
                     self.json(404, {"error": "Niet beschikbaar"})
                     return
-                self.send_bytes(200, (ROOT / name).read_bytes(), kind + "; charset=utf-8")
+                raw = (ROOT / name).read_bytes()
+                if name == "index.html":
+                    raw = without_sections(raw, hidden)
+                self.send_bytes(200, raw, kind + "; charset=utf-8")
 
         def read_only(self):
             self.json(405, {"error": "Dashboard is uitsluitend lezend"})

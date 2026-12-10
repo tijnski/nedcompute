@@ -92,6 +92,10 @@ The engines write the answer text of the auction's requests. With a meter in the
 - **Switching releases.** `config/deploy-release.sh <release id>` on this host backs up the engine file and the agents, points `backend/current` at the unpacked release, restarts the network agent and waits until the chat answers (about thirty seconds). `config/deploy-release.sh --rollback <release id> <backup directory>` restores the engine file and the agent of that backup with an older release.
 - **Without the engines.** Remove `--demo-engines` and its value from the network agent's arguments, `bootout` and `bootstrap` the agent, and `bootout` the tunnel agent.
 
+### Sections this host leaves out
+
+The network agent is started with `--hide-section network`: the public home page does not show the section "Het netwerk volgens deze snapshot" (the route map with the organisations and the EU cloud provider). The owner asked for that on 10 December 2026. The section stays in the document, marked hidden, so the page's scripts keep working; it is not displayed and not read out. Take the option out of the agent's arguments and restart the agent to show it again. A name that is not a section of the page stops the service at start.
+
 ### Security evidence
 
 The portal's security page shows recorded cryptographic test evidence only when the network agent is started with `--security-evidence-dir <directory>` (on this host `config/security-evidence`). Record the directory on a machine that can run the full gate, from a clean checkout of the deployed commit, and copy it over:

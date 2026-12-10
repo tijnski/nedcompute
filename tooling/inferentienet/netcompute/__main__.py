@@ -30,7 +30,9 @@ from .auction import auction_profile
 from .session import LiveSession
 
 
-def serve(session, port=0, organisation="gemeenten", gateway=None, auction=None, security_evidence=None):
+def serve(
+    session, port=0, organisation="gemeenten", gateway=None, auction=None, security_evidence=None, hidden=()
+):
     """Mount the session on the existing portal. Returns the server and its URL.
 
     The network pages of the portal read the live snapshot of one organisation's gateway
@@ -39,7 +41,8 @@ def serve(session, port=0, organisation="gemeenten", gateway=None, auction=None,
     With ``auction``, the public page of the block-driven market is mounted too. With
     ``security_evidence``, a directory of recorded cryptographic test evidence, the portal
     shows that evidence after recomputing the hashes its manifests list; evidence that does
-    not match is refused and shown as refused.
+    not match is refused and shown as refused. ``hidden`` names sections of the portal's
+    page that this deployment leaves out.
     """
     dashboard = DATA_DIR.parent / "submissions" / "fairshare" / "dashboard"
     sys.path.insert(0, str(dashboard))
@@ -69,6 +72,7 @@ def serve(session, port=0, organisation="gemeenten", gateway=None, auction=None,
         security=security,
         live=session,
         inference=inference,
+        hidden=hidden,
         **extra,
     )
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
@@ -168,6 +172,13 @@ def main():
         help="omit private inference-administration routes from the public demo portal",
     )
     parser.add_argument(
+        "--hide-section",
+        action="append",
+        default=[],
+        metavar="ID",
+        help="leave a section of the portal's page out, by its id (repeatable), e.g. network",
+    )
+    parser.add_argument(
         "--security-evidence-dir",
         type=Path,
         help="directory of recorded cryptographic test evidence for the portal's security page"
@@ -229,6 +240,7 @@ def main():
                 gateway=None if args.public_portal else gateway,
                 auction=auction,
                 security_evidence=args.security_evidence_dir,
+                hidden=args.hide_section,
             )
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
