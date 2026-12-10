@@ -32,6 +32,10 @@ CHAINS = (
     ("audit", "Auditgrootboek", "Alleen commitments en zero-knowledge-bewijzen per organisatie en epoch, "
      "en vrijgegeven totalen. Geen gegevens per opdracht."),
 )  # fmt: skip
+AUCTION_CHAIN = (
+    "auction", "Veilinggrootboek", "De biedingen, vrijgaven en verrekeningen van de veiling, waar de chatdemo "
+    "op biedt. Elke 500 ms sluit een blok; hier staan de nieuwste blokken met een transactie, de lege blokken "
+    "ertussen niet.")  # fmt: skip
 # Closed allowlists: the only step facts and transaction fields that are ever served or shown.
 FACT_KEYS = frozenset("""
     input_tokens_estimate max_output_tokens route_basis destination relation model eligible estimated_delay_ms
@@ -244,6 +248,12 @@ def demo_page(portalconfig=None):
 
 
 def explorer_page(portalconfig=None):
+    capabilities = (portalconfig or {}).get("capabilities") or {}
+    auction = bool((capabilities.get("auction") or {}).get("available"))
+    ledgers = (AUCTION_CHAIN, *CHAINS) if auction else CHAINS
+    count = "drie" if auction else "twee"
+    extra = (" Het veilinggrootboek toont de transacties van de veiling; een antwoord in de chatdemo "
+             "verwijst naar zijn verrekening op dat grootboek." if auction else "")  # fmt: skip
     chains = "".join(f"""
     <section class="wrap section" aria-labelledby="chain-{name}">
       <div class="section-head">
@@ -252,14 +262,14 @@ def explorer_page(portalconfig=None):
       </div>
       <div id="{name}-facts"><p class="empty">Grootboek laden…</p></div>
       <div id="{name}-blocks"></div>
-    </section>""" for name, title, summary in CHAINS)  # fmt: skip
+    </section>""" for name, title, summary in ledgers)  # fmt: skip
     return _page("/verkenner", "Verkenner", f"""
     <header class="page-head">
       <div class="wrap section">
         <h1>Verkenner</h1>
-        <p class="lead">Deze live sessie gebruikt twee besloten grootboeken. Een blok is pas vastgelegd als ten
+        <p class="lead">Deze live sessie gebruikt {count} besloten grootboeken. Een blok is pas vastgelegd als ten
         minste 3 van de 4 validatoren het hebben ondertekend. Het marktgrootboek toont transacties per opdracht
-        voor de open dataklassen; het auditgrootboek toont alleen commitments en bewijzen.</p>
+        voor de open dataklassen; het auditgrootboek toont alleen commitments en bewijzen.{extra}</p>
         <p class="evidence-label"><strong>Vertrouwelijke opdrachten staan hier niet afzonderlijk.</strong>
         Een opdracht in de klasse vertrouwelijk of bijzonder krijgt geen eigen transactie op een grootboek;
         ze telt alleen mee in een bewezen batch van haar organisatie.</p>

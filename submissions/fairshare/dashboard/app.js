@@ -207,7 +207,75 @@ async function loadConfig() {
     for (const link of document.querySelectorAll("a[data-capability]")) link.hidden = !portal?.capabilities[link.dataset.capability]?.available;
     updateAutoRefresh();
     renderDerived();
+    startQuick();
   }
+}
+// ── Home: the auction and the ledgers at a glance, read from those pages' own endpoints ──
+const QUICK_KINDS = {bid: "Bod", dispatch: "Vrijgave", settle: "Verrekening", offer: "Aanbod", cancel: "Annulering", delegate: "Delegatie"};
+const quickHeight = v => Number.isSafeInteger(v) && v >= 0 ? "blok " + num(v) : UNKNOWN;
+let quickTimer = null, quickBusy = false, quickAuctionHeight = null;
+async function quickRead(path) {
+  const response = await fetch(path, {cache: "no-store"});
+  if (!response.ok) throw Error("niet bereikbaar");
+  const data = await response.json();
+  if (!plainObject(data)) throw Error("onleesbaar");
+  return data;
+}
+function quickFailed(name, text) {
+  const status = $(`quick-${name}-status`);
+  setText(status, text); status.classList.add("bad");
+  replace(`quick-${name}-summary`);
+}
+async function quickAuction() {
+  const status = $("quick-auction-status");
+  try {
+    const data = await quickRead(portal.capabilities.auction.endpoint);
+    const part = name => plainObject(data[name]) ? data[name] : {};
+    const block = part("block"), totals = part("totals"), queue = part("queue");
+    const last = Array.isArray(data.transactions) && plainObject(data.transactions[0]) ? data.transactions[0] : null;
+    quickAuctionHeight = block.height;
+    setText(status, Number.isSafeInteger(block.height) ? `Blok ${num(block.height)} · elke ${num(block.target_ms)} ms een blok` : "Blokhoogte onbekend");
+    status.classList.remove("bad");
+    replace("quick-auction-summary", dl([
+      ["Afgeronde opdrachten", num(totals.settled)],
+      ["Verrekende credits", num(totals.credits)],
+      ["In de wachtrij", num(queue.pending)],
+      ["Laatste transactie", last ? `${QUICK_KINDS[last.kind] ?? "Transactie"} in ${quickHeight(last.height)}` : "Nog geen"],
+    ], "facts-list tight"));
+  } catch {
+    quickAuctionHeight = null;
+    quickFailed("auction", "De veiling is nu niet bereikbaar");
+  }
+}
+async function quickExplorer() {
+  const status = $("quick-explorer-status");
+  try {
+    const data = await quickRead(portal.capabilities.live.endpoint);
+    const chains = plainObject(data.chains) ? data.chains : {};
+    const rows = [["Marktgrootboek", quickHeight(chains.market?.height)], ["Auditgrootboek", quickHeight(chains.audit?.height)]];
+    if (portal.capabilities.auction?.available) rows.unshift(["Veilinggrootboek", quickHeight(quickAuctionHeight)]);
+    setText(status, `${rows.length} besloten grootboeken in deze sessie`);
+    status.classList.remove("bad");
+    replace("quick-explorer-summary", dl(rows, "facts-list tight"));
+  } catch {
+    quickFailed("explorer", "De grootboeken zijn nu niet bereikbaar");
+  }
+}
+async function quickTick() {
+  if (quickBusy || document.hidden || $("page-overzicht").hidden || !portal) return;
+  quickBusy = true;
+  try {
+    if (!$("quick-auction").hidden) await quickAuction();
+    if (!$("quick-explorer").hidden) await quickExplorer();
+  } finally { quickBusy = false; }
+}
+function startQuick() {
+  const caps = portal?.capabilities ?? {};
+  const auction = Boolean(caps.auction?.available), explorer = Boolean(caps.explorer?.available && caps.live?.available);
+  $("quick-auction").hidden = !auction; $("quick-explorer").hidden = !explorer;
+  $("quick-body").hidden = !(auction || explorer);
+  if ((auction || explorer) && quickTimer === null) quickTimer = setInterval(quickTick, 3000);
+  if (auction || explorer) quickTick();
 }
 async function loadModule(name) {
   const cap = portal?.capabilities[name];

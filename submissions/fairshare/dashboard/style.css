@@ -52,7 +52,7 @@ h1:focus,h3:focus,main:focus{outline:none}
 .mark{flex:none;display:block}
 .brand-text{display:grid;line-height:1.15;min-inline-size:0}
 .brand-name{font-size:var(--step-2);font-weight:700;letter-spacing:-.01em}
-.brand-logo{block-size:1.1em;inline-size:auto;vertical-align:-.15em}
+.brand-logo{block-size:1.25em;inline-size:auto;vertical-align:-.22em}
 .brand-product{font-weight:400}
 .brand-payoff{font:italic var(--step-0)/1.3 var(--serif);color:var(--muted)}
 .read-only{display:flex;align-items:center;gap:var(--s2);color:var(--muted);font-size:var(--step--1)}
@@ -518,6 +518,10 @@ select{font:inherit;font-size:var(--step--1);min-block-size:2.75rem;min-inline-s
 .module-section{padding-block:var(--s5) var(--s6)}
 .module-section .section-head{margin-block-end:var(--s4)}
 .module-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s4)}
+.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.quick-section:has(> #quick-body[hidden]){display:none}
+.quick-section .module-link{margin-block-start:auto;padding-block-start:var(--s3)}
+.quick-section .module-link .button{text-decoration:none}
 .module-card{border:1px solid var(--line);border-block-start:3px solid var(--navy);padding:var(--s4);display:flex;flex-direction:column;gap:var(--s2);min-inline-size:0}
 .module-card h3{font-size:var(--step-1)}
 .module-status{font-size:var(--step--1);font-weight:700;color:var(--navy)}
@@ -633,4 +637,3 @@ tr.is-target>:first-child{box-shadow:inset 4px 0 0 var(--focus)}
 .auction-pair h3{margin-block-end:var(--s2)}
 .auction-state{display:inline-flex;flex-direction:column;align-items:flex-start;gap:var(--s1)}
 .auction-raw{color:var(--muted);font-size:.75rem}
-.brand-logo{block-size:1.1em;inline-size:auto;vertical-align:-.15em}

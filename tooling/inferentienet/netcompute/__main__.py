@@ -87,6 +87,7 @@ def serve(
         hidden=hidden,
         home=home,
         hidden_pages=hidden_pages,
+        wording=wording,
         **extra,
     )
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)

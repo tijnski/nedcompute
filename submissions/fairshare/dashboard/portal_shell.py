@@ -63,7 +63,7 @@ def header(current_path, portalconfig=None):
     </div>
     <div class="wrap masthead-inner">
       <a class="brand" href="/">
-        <span class="brand-text"><span class="brand-name"><img class="brand-logo" src="/nedcompute-logo.svg" alt="NEDcompute" width="608" height="100"> <span class="brand-product">Inferentienetwerk</span></span>
+        <span class="brand-text"><span class="brand-name"><img class="brand-logo" src="/nedcompute-logo.svg" alt="NEDcompute" width="182" height="30"> <span class="brand-product">Inferentienetwerk</span></span>
         <span class="brand-payoff">Gedeelde rekenkracht, eigen zeggenschap</span></span>
       </a>
       <p class="read-only">{mode}</p>

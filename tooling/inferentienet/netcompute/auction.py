@@ -32,8 +32,8 @@ from contextlib import contextmanager
 from dataclasses import replace
 
 from ..block_market.state import METERED
-from ..onchain_market.chain import QUORUM, clock_ms
-from ..onchain_market.protocol import MarketRejected, digest, read_json
+from ..onchain_market.chain import QUORUM, clock_ms, transaction_profile, vote_profile
+from ..onchain_market.protocol import MarketRejected, canonical, digest, read_json
 
 CONTRACT = "netcompute-auction/v1"
 PREFIX = "nedcompute-veiling-"
@@ -54,6 +54,15 @@ FINAL = {"SETTLED", "EXPIRED", "CANCELLED", "REJECTED", "REFUNDED", "DISPUTED"}
 # conversation; the receipt is taken out again there (see ``without_receipts``).
 RECEIPT_RULE, RECEIPT_HEAD = "\n\n---\n\n", "**NEDcompute · Afgerond**"
 JOB_FIELDS = ("tier", "state", "submitted_ms", "allocation_height", "terminal_ms", "cost", "refund", "site")
+
+
+# What the ledger explorer may show of a transaction of this market: public figures only.
+EXPLORER_FIELDS = (
+    "job", "class", "task", "input", "output", "max_price", "site", "capacity", "price", "units",
+    "input_tokens", "output_tokens", "source", "native_receipt", "attempt",
+)  # fmt: skip
+# The signer is shown as a role, never as an account name.
+EXPLORER_ROLES = {"employee": "medewerker (synthetisch)", "provider": "aanbieder", "org_admin": "organisatiebeheer"}
 
 
 class Refused(Exception):
@@ -240,6 +249,62 @@ class Auction:
             if tx["kind"] != "settle" or digest(tx) != tx_id or type(height) is not int or height < 1:
                 return None
             return {"id": tx_id, "height": height, "kind": "settle"}
+
+    def explorer(self):
+        """This market's ledger in the shape of the portal's ledger explorer.
+
+        The newest certified blocks that hold a transaction; the empty blocks between them
+        are left out. Per transaction: its kind, the role that signed it and a few public
+        fields. No content, no prompt digests, no account names and no signed receipts.
+        """
+        genesis = self.seq.network.genesis
+        with self.seq.lock:
+            records = list(self.seq.recent)
+            height = self.seq.view.get("height")
+            roles = {name: actor.get("role") for name, actor in self.seq.state["actors"].items()}
+        blocks = []
+        for record in reversed(records):
+            header = record["block"]["header"]
+            transactions = []
+            for index, tx in enumerate(record["block"]["transactions"]):
+                payload = tx["payload"] if type(tx.get("payload")) is dict else {}
+                fields = {
+                    key: str(payload[key])[:80] for key in EXPLORER_FIELDS if type(payload.get(key)) in (str, int)
+                }
+                if type(payload.get("priority")) is str:
+                    fields["tier"] = payload["priority"][:80]
+                transactions.append(
+                    {
+                        "index": index,
+                        "kind": tx["kind"],
+                        "actor": EXPLORER_ROLES.get(roles.get(tx["actor"]), "deelnemer"),
+                        "bytes": len(canonical(tx)),
+                        "fields": fields,
+                    }
+                )
+            blocks.append(
+                {
+                    "height": header["height"],
+                    "time_ms": header["time_ms"],
+                    "hash": digest(header),
+                    "parent": header["parent"],
+                    "tx_root": header["tx_root"],
+                    "state_root": header["state_root"],
+                    "signers": sorted(record["votes"]),
+                    "transactions": transactions,
+                }
+            )
+        return {
+            "id": "auction",
+            "profile": genesis["version"],
+            "chain": self.seq.chain,
+            "height": height,
+            "quorum": QUORUM,
+            "validators": sorted(genesis["validators"]),
+            "vote_signatures": vote_profile(genesis),
+            "transaction_signatures": transaction_profile(genesis),
+            "blocks": blocks,
+        }
 
     def chat_footer(self, view, completion=None):
         """Short receipt for the text-only browser demo, with a genuine settlement reference.

@@ -33,7 +33,8 @@ MAX_BYTES = 8 * 1024 * 1024
 PAGES = ("/", "/organisaties", "/capaciteit", "/routering", "/verrekening", "/veiligheid", "/over")
 ASSETS = {"/app.js": "text/javascript", "/lib.js": "text/javascript", "/network.js": "text/javascript",
           "/views.js": "text/javascript", "/style.css": "text/css", "/favicon.svg": "image/svg+xml",
-          "/nedcompute-logo.svg": "image/svg+xml"}
+          "/nedcompute-logo.svg": "image/svg+xml", "/nedcompute-logo-white.svg": "image/svg+xml",
+          "/nedcompute-mark.svg": "image/svg+xml", "/nedcompute-mark-white.svg": "image/svg+xml"}
 UTC_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z")
 # Live demonstration profile: mounted only when a backend object is supplied to make_handler.
 LIVE_API = "/api/live/v1/"
@@ -491,6 +492,11 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                 return
             try:
                 value = getattr(live, method)(*arguments)
+                if method == "explorer" and auction is not None and isinstance(value, dict):
+                    ledger = auction.chain()
+                    if ledger is not None:
+                        # First: it is the ledger that an answer in the chat links to.
+                        value = {**value, "chains": [ledger, *(value.get("chains") or [])]}
                 # Only a job lookup may answer "unknown"; every other missing answer is a backend fault.
                 body = None if value is None and method == "job" else json.dumps(
                     live_view.project(value, shape), ensure_ascii=False, allow_nan=False).encode("utf-8")

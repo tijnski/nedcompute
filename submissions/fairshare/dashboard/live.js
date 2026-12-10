@@ -20,13 +20,14 @@ const PATH_LINES = {
   market: "verrekening per opdracht op de computemarkt, plus batchbewijs.",
   audit_only: "geen transactie per opdracht; alleen versleutelde registratie en een zero-knowledge-batchbewijs.",
 };
-const CHAIN_NAMES = {market: "marktgrootboek", audit: "auditgrootboek"};
+const CHAIN_NAMES = {market: "marktgrootboek", audit: "auditgrootboek", auction: "veilinggrootboek"};
 const PROOF_STATUS = {verified: ["Bewijs geverifieerd", "good"], pending: ["Bewijs in behandeling", "info"], none: ["Nog geen bewijs"]};
 const EXECUTION = {secure_loopback_mock: "gesimuleerde inferentie op deze machine"};
 const SETUP = {"dev-local-single-party": "lokale ontwikkelsetup van één partij"};
 const TX_KINDS = {bid: "Bod/reservering", dispatch: "Vrijgave voor uitvoering", settle: "Verrekening", offer: "Capaciteitsaanbod",
   delegate: "Delegatie", source: "Bronattestatie", batch: "Batchbewijs", disclose: "Vrijgave totalen", govern: "Bestuursbesluit",
-  blob: "Versleutelde kopie (alleen commitment)"};
+  blob: "Versleutelde kopie (alleen commitment)", cancel: "Annulering", dispute: "Betwisting", resolve: "Afhandeling van een geschil",
+  confirm_refund: "Bevestigde terugbetaling", restrict: "Beperking", revoke: "Intrekking"};
 const SUBMIT_ERRORS = {
   queue_full: "De wachtrij is vol. Wacht tot een lopende opdracht klaar is en probeer het dan opnieuw.",
   not_accepting: "Het netwerk neemt op dit moment geen nieuwe opdrachten aan.",
@@ -586,7 +587,7 @@ function explorer() {
     target = null;
   }
   function fromAddress() {
-    const match = /^#(market|audit)-([0-9]{1,15})$/.exec(location.hash);
+    const match = /^#(market|audit|auction)-([0-9]{1,15})$/.exec(location.hash);
     target = match ? {key: match[0].slice(1), chain: match[1], height: Number(match[2])} : null;
     settle();
   }

@@ -113,18 +113,11 @@ def patched_files(source):
                   '"mt-1.5 flex min-h-5 flex-wrap items-center gap-x-3 gap-y-0.5 self-stretch px-0.5 text-xs text-gray-400/90 max-md:mb-2 max-sm:gap-2": true,')
     result[path] = (old, new)
 
-    path = "src/lib/components/chat/NedcomputeComputeSlider.svelte"
     # The NEDcompute mark in place of the upstream chat logo and site icons. The upstream
     # PNG icons stay as they are: they are used only when the chat is installed as an app.
     mark, mark_white = ((ASSETS / name).read_text() for name in ("nedcompute-mark.svg", "nedcompute-mark-white.svg"))
-    for path, text in (
-        ("static/chatui/logo.svg", mark),
-        ("static/chatui/icon.svg", mark),
-        ("static/chatui/favicon.svg", mark),
-        ("static/chatui/favicon-dark.svg", mark_white),
-        ("static/chatui/favicon-dev.svg", mark),
-    ):
-        result[path] = (original(path), text)
+    for path in ("static/chatui/logo.svg", "static/chatui/icon.svg", "static/chatui/favicon.svg", "static/chatui/favicon-dev.svg"):
+        result[path] = (original(path), mark)
     result["static/chatui/logo-dark.svg"] = (None, mark_white)
     path = "src/lib/components/icons/Logo.svelte"
     old = original(path)

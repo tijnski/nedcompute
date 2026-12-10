@@ -2,6 +2,7 @@
 
 import sqlite3
 import time
+from collections import deque
 from contextlib import contextmanager, suppress
 from copy import deepcopy
 from threading import Condition, Event, RLock, Thread
@@ -34,6 +35,10 @@ class CadenceNetwork(Network):
             raise
 
 
+# Certified blocks with a transaction that stay in memory for a read-only view of the ledger.
+RECENT_BLOCKS = 48
+
+
 class Sequencer:
     def __init__(self, path, network, keys, *, interval_ms=500):
         self.network, self.keys = network, keys
@@ -45,6 +50,7 @@ class Sequencer:
         self.stop = Event()
         self.state = self.machine.initial_state(network.genesis)
         self.view = {"height": 0, "target_ms": interval_ms, "status": "starting"}
+        self.recent = deque(maxlen=RECENT_BLOCKS)
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=FULL")
@@ -115,6 +121,8 @@ class Sequencer:
                         "UPDATE outbox SET status='certified', height=? WHERE id=?",
                         (height, digest(tx)),
                     )
+                if block["transactions"]:
+                    self.recent.append(record)
                 self.record_tip(view, record)
             if tip and not records and view["height"] != tip:
                 recent = self.network.call(node, "history", max(0, tip - 2))

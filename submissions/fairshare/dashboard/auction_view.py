@@ -130,6 +130,14 @@ class AuctionView:
         except Exception:
             return 503, None
 
+    def chain(self):
+        """The auction's ledger for the explorer page, or None when the backend cannot give it."""
+        try:
+            value = self.backend.explorer()
+        except Exception:
+            return None
+        return value if isinstance(value, dict) else None
+
     def page(self, portalconfig=None):
         return page(portalconfig)
 
@@ -160,7 +168,9 @@ def page(portalconfig=None):
       <div class="wrap section">
         <h1>Veiling</h1>
         <p class="lead">Elke 500 ms sluit een blok. Elk blok is een veiling: het hoogste bod binnen de regels krijgt de rekenkracht, de rest wacht op het volgende blok.</p>
+        <section id="auction-notice" aria-label="Kanttekening bij deze demo">
         <p class="evidence-label auction-note"><strong>Synthetische demo:</strong> fictieve credits en lokale validators. De antwoorden zijn gesimuleerd, of komen van een demo-engine op gehuurde GPU's in of buiten de EU. Voer geen persoonsgegevens of vertrouwelijke informatie in.</p>
+        </section>
         <p class="sub">Zelf bieden: stel in de <a href="/chat">chatdemo</a> onder het tekstveld de snelheid in (Auto, Batch, Laag, Normaal of Spoed). Je bericht is dan een bod; het antwoord sluit af met wat de veiling besliste.</p>
         <div id="auction-status" role="status" aria-live="polite"></div>
         <noscript><p class="notice block bad">Deze pagina heeft JavaScript nodig om de veiling te tonen.</p></noscript>
@@ -179,6 +189,11 @@ def transaction_page(row, portalconfig=None, *, unavailable=False):
     Without a row the page says why: the lookup itself failed (``unavailable``), or this
     session's ledger does not hold the transaction.
     """
+    capabilities = (portalconfig or {}).get("capabilities") or {}
+    explorer = bool((capabilities.get("explorer") or {}).get("available"))
+    where = ("De pagina Verkenner toont dit grootboek naast de andere grootboeken van de demo."
+             if explorer else
+             "De pagina Verkenner toont de andere grootboeken van de demo; deze verrekening staat daar niet in.")  # fmt: skip
     if row:
         details = (
             '<p>Deze verrekening is door de lokale demovalidators gecertificeerd.</p>'
@@ -186,6 +201,10 @@ def transaction_page(row, portalconfig=None, *, unavailable=False):
             f'<dt>Blokhoogte</dt><dd>{row["height"]}</dd>'
             '<dt>Type</dt><dd>Verrekening (settle)</dd></dl>'
         )  # fmt: skip
+        if explorer:
+            # The explorer opens and marks this block of the auction's ledger.
+            details += (f'<p><a class="button" href="/verkenner#auction-{row["height"]}">'
+                        f'Bekijk blok {row["height"]} in de verkenner</a></p>')  # fmt: skip
     elif unavailable:
         details = '<p>De veiling is nu niet bereikbaar. Probeer het over een ogenblik opnieuw.</p>'
     else:
@@ -203,6 +222,6 @@ def transaction_page(row, portalconfig=None, *, unavailable=False):
 {header(PAGE, portalconfig)}
 <main id="main" tabindex="-1" class="wrap section">
 <h1>Blockchaintransactie</h1>{details}
-<p>Dit is het grootboek van de veiling in deze synthetische demo, met fictieve credits: geen productiebetalingen en geen vertrouwelijke inhoud. De pagina Verkenner toont de andere grootboeken van de demo; deze verrekening staat daar niet in.</p>
+<p>Dit is het grootboek van de veiling in deze synthetische demo, met fictieve credits: geen productiebetalingen en geen vertrouwelijke inhoud. {where}</p>
 <p><a href="/veiling">Naar de veiling</a> · <a href="/chat">Naar de chatdemo</a></p>
 </main>{footer(PAGE)}</body></html>""".encode("utf-8")
