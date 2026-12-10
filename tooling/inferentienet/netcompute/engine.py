@@ -8,9 +8,13 @@ the text instead, and changes nothing else:
   synthetic employee in the public class. The live session, the audited API and every
   other profile keep the mock backend, and the routing policy that excludes commercial
   hosts outside the EU is untouched;
-* the execution mode stays ``mock`` and the usage stays the token estimate. Receipts,
-  settlement and their checks are exactly those of the mock runtime: they do not attest
-  that a physical GPU did the work, and the charge is not the engine's measured tokens;
+* the execution mode stays ``mock``. Without a meter the usage stays the token estimate:
+  receipts, settlement and their checks are exactly those of the mock runtime, they do not
+  attest that a GPU did the work, and the charge is not the engine's measured tokens;
+* an engine may stand behind a meter (``meter.py``), a service on the engine's own host
+  that measures the tokens and signs a receipt with a key that stays there. That receipt
+  travels with the answer, and the block-driven market settles the job on the measured
+  tokens when the receipt verifies against the meter enrolled in its genesis;
 * what the engine measured travels with the answer as ``measurements.demo_engine``, so
   that a caller can say which text was real;
 * when no engine answers in time, the request gets the mock sentence. It never fails and
@@ -32,6 +36,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from ..block_market.state import METER_RECEIPT
 from ..onchain_market.protocol import digest
 from ..providers.backends import BackendResult, MockBackend
 
@@ -67,6 +72,9 @@ PAUSE_S = 20  # an engine that failed is left alone this long
 DEADLINES = {"kritiek": 5.0}
 SETTLE_S = 1.2  # what remains to be done after the engine: receipt and a block
 PROBE_S = 30  # how often a watched engine is asked whether it is there
+# The bounds of the gateways' parser, which a request with a brief in front must still meet.
+MAX_MESSAGES, MAX_TEXT, MAX_OUTPUT = 16, 16_000, 256
+RUNTIME_REF = re.compile(r"[0-9a-f]{32}\Z")
 
 
 def whole(text):
@@ -98,6 +106,8 @@ class Engine:
     last_ok: bool | None = None
     down_until: float = 0.0
     reachable: bool | None = None  # what the last probe found; None without a watch
+    # The public record of the meter in front of this engine: issuer and its two public keys.
+    meter: dict | None = None
 
     def public(self, now):
         """What a portal may show: no address, no credential."""
@@ -112,6 +122,7 @@ class Engine:
             "served": self.served,
             "failed": self.failed,
             "last_ms": self.last_ms,
+            "meter": self.meter["issuer"] if self.meter else None,
         }
 
 
@@ -129,6 +140,13 @@ def load(path):
                 raise EngineError("engine_must_be_loopback")
             if not row["bearer"] or not row["model"]:
                 raise EngineError("engine_incomplete")
+            meter = row.get("meter")
+            if meter is not None and (
+                type(meter) is not dict
+                or set(meter) != {"issuer", "ed25519", "mldsa65"}
+                or not all(type(value) is str and value for value in meter.values())
+            ):
+                raise EngineError("engine_meter_invalid")
             engines.append(
                 Engine(
                     id=str(row["id"])[:32],
@@ -140,6 +158,7 @@ def load(path):
                     sites=tuple(row.get("sites", ())),
                     tokens_per_s=float(row.get("tokens_per_s", 15.0)),
                     extra=dict(row.get("extra", {})),
+                    meter=meter,
                 )
             )
     except (OSError, KeyError, TypeError, ValueError) as error:
@@ -163,6 +182,8 @@ class DemoEngine:
         self.log = log or (lambda message: None)
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         self.stop = threading.Event()
+        # The ledger a meter signs its receipts for; the market that uses this engine names it.
+        self.ledger = None
         if watch:
             # A long-running service asks each engine now and then whether it is there, so that
             # a request never waits for one that is gone and a portal shows what is true.
@@ -193,6 +214,47 @@ class DemoEngine:
                     engine.down_until = 0.0 if found else time.monotonic() + PROBE_S + 10
             if self.stop.wait(PROBE_S):
                 return
+
+    # --- measured usage -----------------------------------------------------------------
+    def meters(self, sites):
+        """The roster a market's genesis enrolls: each meter may sign for each of ``sites``.
+
+        An engine serves its own sites first and the others as a reserve, so every meter is
+        enrolled for all of them.
+        """
+        return {
+            engine.meter["issuer"]: {
+                "ed25519": engine.meter["ed25519"],
+                "mldsa65": engine.meter["mldsa65"],
+                "model": engine.model,
+                "gpu": engine.gpu,
+                "sites": sorted(sites),
+            }
+            for engine in self.engines
+            if engine.meter
+        }
+
+    @staticmethod
+    def prepare(messages, priority, limit=MAX_OUTPUT):
+        """The request as the market should reserve it: with the brief, and room to settle.
+
+        The brief is part of what the engine reads, so it is part of the request that is
+        reserved and paid for. The ledger reserves a quarter of the request's bytes as input
+        tokens; an engine counts more, up to about twice that. An output token weighs ten
+        input tokens in every model of the catalogue, so a small margin on the output side
+        covers the difference and lets a measured count fit the reservation.
+        """
+        budget, tokens, brevity = BUDGETS.get(priority, DEFAULT)
+        brief = {"role": "system", "content": BRIEF + brevity}
+        size = sum(len(message["content"].encode("utf-8")) for message in messages)
+        if (
+            messages[0]["role"] != "system"
+            and len(messages) < MAX_MESSAGES
+            and size + len(brief["content"].encode("utf-8")) <= MAX_TEXT
+        ):
+            messages = [brief, *messages]
+            size += len(brief["content"].encode("utf-8"))
+        return messages, max(1, min(limit, MAX_OUTPUT, tokens + 4 + size // 40))
 
     # --- what the request's priority allows ---------------------------------------------
     @staticmethod
@@ -239,7 +301,8 @@ class DemoEngine:
         return self.mock.generate(request, timeout_s)
 
     def ask(self, engine, request, left, tokens, brevity):
-        limit = max(16, min(request.max_output_tokens, tokens, int((left - 0.8) * engine.tokens_per_s)))
+        # Never more than the request reserved: a measured count has to fit its reservation.
+        limit = min(request.max_output_tokens, max(16, min(tokens, int((left - 0.8) * engine.tokens_per_s))))
         messages = list(request.messages)
         if messages[0]["role"] != "system":
             messages.insert(0, {"role": "system", "content": BRIEF + brevity})
@@ -250,10 +313,14 @@ class DemoEngine:
             "temperature": 0.4,
             **engine.extra,
         }
+        headers = {"Authorization": "Bearer " + engine.bearer, "Content-Type": "application/json"}
+        # The runtime reference of a market job is the first 128 bits of its identity. A meter
+        # signs for that job on that ledger; without both there is nothing to sign for.
+        job = str(request.request_id).replace("-", "")
+        if engine.meter and self.ledger and RUNTIME_REF.fullmatch(job):
+            headers.update({"X-Meter-Job": job, "X-Meter-Ledger": "meter/" + self.ledger})
         outgoing = urllib.request.Request(
-            engine.base_url + "/chat/completions",
-            json.dumps(body).encode(),
-            {"Authorization": "Bearer " + engine.bearer, "Content-Type": "application/json"},
+            engine.base_url + "/chat/completions", json.dumps(body).encode(), headers
         )
         started = time.monotonic()
         try:
@@ -268,7 +335,8 @@ class DemoEngine:
             if choice.get("finish_reason") == "length":
                 text = whole(text)
             usage = reply.get("usage") or {}
-        except (OSError, ValueError, KeyError, TypeError, IndexError):
+            receipt = (reply.get("meter") or {}).get("wire") if engine.meter else None
+        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
             # Covers timeouts, refusals and a closed tunnel. The secret never reaches a log.
             with self.lock:
                 engine.failed += 1
@@ -301,7 +369,9 @@ class DemoEngine:
                     "prompt_tokens": usage.get("prompt_tokens"),
                     "completion_tokens": usage.get("completion_tokens"),
                     "elapsed_ms": elapsed,
-                }
+                },
+                # The meter's signed count, for the market to verify and settle on.
+                **({METER_RECEIPT: receipt} if type(receipt) is str else {}),
             },
             finish_reason=finish if finish in {"stop", "length"} else "stop",
         )

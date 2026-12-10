@@ -200,6 +200,8 @@ def front(gateway, auction):
             headers = {
                 "x-request-id": job["id"],
                 "x-nedcompute-provenance": "secure_mock",
+                # mock_token_estimate, or worker_metered_v1 when a meter's signed count was settled.
+                "x-nedcompute-usage-source": str((job.get("usage") or {}).get("source")),
                 "x-nedcompute-auction-job": job["id"],
                 "x-nedcompute-auction-block": str(job.get("allocation_height")),
             }

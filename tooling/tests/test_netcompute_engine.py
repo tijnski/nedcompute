@@ -103,6 +103,7 @@ def test_a_reachable_engine_writes_the_answer_and_the_accounting_stays_the_mock_
         "served": 1,
         "failed": 0,
         "last_ms": measured["elapsed_ms"],
+        "meter": None,  # no meter in front of this engine: the accounting stays the estimate
     }
 
 

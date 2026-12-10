@@ -24,6 +24,7 @@ const TX_KINDS = {bid: "Bod", allocate: "Toewijzing", dispatch: "Vrijgave voor u
   offer: "Capaciteitsaanbod", delegate: "Delegatie"};
 const PROVIDER_STATUS = {available: ["Beschikbaar", "good"], unavailable: ["Niet beschikbaar", "bad"]};
 const SOURCES = {configured_mock: "geconfigureerde mock"};
+const USAGE = {worker_metered_v1: ["Gemeten en ondertekend", "good"], mock_token_estimate: ["Schatting"]};
 const ENGINE_STATUS = {online: ["Bereikbaar", "good"], paused: ["Gepauzeerd na een fout", "warn"], offline: ["Niet bereikbaar", "bad"],
   unknown: ["Nog niet gebruikt", "info"]};
 const UNITS = [[86400000, "dag", "dagen"], [3600000, "uur", "uur"], [60000, "minuut", "minuten"], [1000, "seconde", "seconden"]];
@@ -184,19 +185,19 @@ function render(state) {
     })));
 
   rows($("auction-engines"), state.engines, "Geen demo-engine in deze sessie: alle antwoorden zijn gesimuleerd.", engines => table("Demo-engines achter de antwoorden",
-    ["Model", "GPU", "Staat in voor", "Status", "Antwoorden", "Mislukt", "Laatste antwoord"], engines.map(engine => {
+    ["Model", "GPU", "Staat in voor", "Status", "Antwoorden", "Mislukt", "Laatste antwoord", "Meter"], engines.map(engine => {
       const known = pick(ENGINE_STATUS, engine.status);
       const last = typeof engine.last_ms === "number" ? `${String(Math.round(engine.last_ms / 10) / 100).replace(".", ",")} s` : UNKNOWN;
       return [words(engine.label), words(engine.gpu), words(engine.sites), known ? tag(...known) : words(engine.status),
-        number(engine.served), number(engine.failed), last];
+        number(engine.served), number(engine.failed), last, text(engine.meter) ? el("code", engine.meter) : "geen"];
     })));
 
   rows($("auction-jobs"), state.jobs, "Nog geen opdrachten in deze sessie.", jobs => table("Recente opdrachten, nieuwste eerst",
-    ["Gevraagde prioriteit", "Bediende klasse", "Status", "Blok van toewijzing", "Kosten (credits)", "Terug (credits)", "Locatie"], jobs.map(job => {
-      const known = pick(JOB_STATES, job.state), raw = text(job.state);
+    ["Gevraagde prioriteit", "Bediende klasse", "Status", "Blok van toewijzing", "Kosten (credits)", "Terug (credits)", "Locatie", "Afrekening"], jobs.map(job => {
+      const known = pick(JOB_STATES, job.state), raw = text(job.state), usage = pick(USAGE, job.usage);
       const state = raw === null ? UNKNOWN : add(el("span", null, "auction-state"), tag(...(known ?? JOB_STATES.UNKNOWN)), el("code", raw, "auction-raw"));
       return [named(PRIORITIES, job.priority), named(PRIORITIES, job.tier), state, number(job.allocation_height), number(job.cost),
-        number(job.refund), words(job.site)];
+        number(job.refund), words(job.site), usage ? tag(...usage) : words(job.usage)];
     })));
 
   rows($("auction-transactions"), state.transactions, "Nog geen transacties in deze sessie.", transactions => table("Laatste transacties op het marktgrootboek",

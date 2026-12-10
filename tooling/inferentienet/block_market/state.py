@@ -1,6 +1,9 @@
 """Pure, replayable transitions for hierarchical holds and provider settlement."""
 
+import hashlib
+import re
 from collections import Counter
+from copy import deepcopy
 from fractions import Fraction
 
 from ..onchain_market import state as legacy
@@ -13,6 +16,7 @@ from ..onchain_market.protocol import (
     hex32,
     ident,
     integer,
+    read_json,
     require,
     verify_transaction,
 )
@@ -38,11 +42,55 @@ OPERATIONS = {"dispatch", "cancel", "settle", "dispute", "confirm_refund", "reso
 MAX_ACTORS = 1024
 MAX_LEDGER_BYTES = 4 * 1024 * 1024
 
+# How the usage of a settlement was established. The estimate is the mock runtime's: a
+# quarter of the request's bytes in, a quarter of the answer's bytes out. The measured
+# count is the one an enrolled meter read from its engine and signed for.
+ESTIMATED = "mock_token_estimate"
+METERED = "worker_metered_v1"
+METER_ISSUER = re.compile(r"meter-[a-z0-9][a-z0-9-]{0,31}\Z")
+MAX_METERS = 8
+MAX_METERED_INPUT = 32_000  # an engine counts more tokens than the estimate; the work bound decides
+METER_SKEW_MS = 5_000
+# Where an executing backend leaves the receipt of its meter, next to its other measurements.
+METER_RECEIPT = "meter_receipt"
+
 
 def encode_storage(value):
     # The 64 KiB signature-envelope limit protects wire frames. A certified
     # state or a block containing many such frames is not a signature envelope.
     return canonical(value, max_bytes=MAX_LEDGER_BYTES)
+
+
+def meter_key(issuer, row):
+    try:
+        return HybridPublicKey(issuer, bytes.fromhex(row["ed25519"]), bytes.fromhex(row["mldsa65"]))
+    except (ValueError, TypeError):
+        raise MarketRejected("invalid_meter_key") from None
+
+
+def meter_roster(genesis):
+    """The meters a genesis enrolls: who may sign measured usage, and for which sites.
+
+    A meter is the signing service next to an inference engine. Its key is generated and
+    kept on the engine's host; only this public record is enrolled.
+    """
+    roster = genesis["meters"]
+    sites = {row["site"] for row in genesis["actors"].values() if row["role"] == "provider"}
+    require(type(roster) is dict and 1 <= len(roster) <= MAX_METERS, "invalid_meter_roster")
+    for issuer, row in roster.items():
+        require(type(issuer) is str and METER_ISSUER.fullmatch(issuer) is not None, "invalid_meter_roster")
+        fields(row, "ed25519 mldsa65 model gpu sites")
+        meter_key(issuer, row)
+        require(
+            all(type(row[key]) is str and 1 <= len(row[key]) <= 64 for key in ("model", "gpu"))
+            and type(row["sites"]) is list
+            and bool(row["sites"])
+            and all(type(site) is str for site in row["sites"])
+            and row["sites"] == sorted(set(row["sites"]))
+            and set(row["sites"]) <= sites,
+            "invalid_meter_roster",
+        )
+    return deepcopy(roster)
 
 
 def initial_state(genesis):
@@ -62,8 +110,11 @@ def initial_state(genesis):
     for amount in genesis["allocations"].values():
         integer(amount, 1, MAX_CREDITS)
     integer(sum(genesis["allocations"].values()), 1, MAX_CREDITS)
+    # Optional and absent in a genesis without meters, so that its state roots are unchanged.
+    meters = {"meters": meter_roster(genesis)} if "meters" in genesis else {}
     return {
         **legacy.initial_state(genesis),
+        **meters,
         "height": 0,
         "time_ms": genesis["time_ms"],
         "logical_seq": {},
@@ -294,14 +345,73 @@ def receipt_claim(job, usage):
     }
 
 
+def metered(state, chain, job, wire, now):
+    """The measured tokens of a dispatched job, from the receipt of a meter enrolled for its site.
+
+    The receipt is bound to this ledger (its audience), to this job (the first 128 bits of
+    the job identity, which is the reference the executing runtime sees) and to the meter's
+    model. Every check here only gets easier as ``now`` advances, so a receipt that passes
+    when the provider prepares its settlement also passes in the block that carries it.
+    """
+    require(type(wire) is str and wire.isascii() and len(wire) <= 8192, "meter_receipt_required")
+    try:
+        issuer = read_json(wire)["issuer"]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        raise MarketRejected("invalid_meter_receipt") from None
+    row = state.get("meters", {}).get(issuer) if type(issuer) is str else None
+    require(row is not None and job["site"] in row["sites"], "meter_not_enrolled")
+    try:
+        sealed = verify_signature(
+            wire.encode("ascii"),
+            meter_key(issuer, row),
+            expected_kind="inference_receipt",
+            expected_issuer=issuer,
+            expected_audience="meter/" + chain,
+        )
+    except ValueError:
+        raise MarketRejected("invalid_meter_receipt") from None
+    claim = sealed["payload"]
+    fields(claim, "job model input_tokens output_tokens prompt result started_ms finished_ms")
+    require(
+        sealed["message_id"] == claim["job"] == job["job"][:32]
+        and sealed["sequence"] == 0
+        and claim["model"] == row["model"]
+        and sealed["issued_at"] * 1000 <= now + METER_SKEW_MS,
+        "invalid_meter_binding",
+    )
+    hex32(claim["prompt"])
+    hex32(claim["result"])
+    # Measured after the dispatch was certified, and not in the future.
+    started = integer(claim["started_ms"], max(0, job["dispatched_ms"] - METER_SKEW_MS), now + METER_SKEW_MS)
+    integer(claim["finished_ms"], started, now + METER_SKEW_MS)
+    inputs = integer(claim["input_tokens"], 1, MAX_METERED_INPUT)
+    outputs = integer(claim["output_tokens"], 0, job["output"])
+    return inputs, outputs
+
+
+def meter_digest(wire):
+    return hashlib.sha256(wire.encode("ascii")).hexdigest()
+
+
 def settle(state, world, chain, actor, job, data, now):
     require(actor["role"] == "provider" and actor["site"] == job.get("site"), "settlement_forbidden")
     require(job["state"] in {"DISPATCHED", "UNKNOWN", "DISPUTED"}, "invalid_settlement_state")
     require(data["attempt"] == job["job"], "wrong_attempt")
     hex32(data["native_receipt"])
-    require(data["source"] == "mock_token_estimate", "unsupported_usage_source")
-    inputs = integer(data["input_tokens"], 1, job["input"])
-    outputs = integer(data["output_tokens"], 0, job["output"])
+    require(data["source"] in (ESTIMATED, METERED), "unsupported_usage_source")
+    if data["source"] == METERED:
+        # The meter's count, not the estimate. It may exceed the estimated input of the
+        # reservation; the reserved work below still bounds what can be charged.
+        inputs, outputs = metered(state, chain, job, data["meter_wire"], now)
+        require(
+            data["meter"] == meter_digest(data["meter_wire"])
+            and data["input_tokens"] == inputs
+            and data["output_tokens"] == outputs,
+            "invalid_meter_binding",
+        )
+    else:
+        inputs = integer(data["input_tokens"], 1, job["input"])
+        outputs = integer(data["output_tokens"], 0, job["output"])
     admitted = integer(data["admitted_ms"], job["dispatched_ms"], now)
     started = integer(data["started_ms"], admitted, now)
     completed = integer(data["completed_ms"], started, now)
@@ -323,7 +433,9 @@ def settle(state, world, chain, actor, job, data, now):
         )
     except ValueError:
         raise MarketRejected("invalid_hybrid_receipt") from None
-    usage = {key: value for key, value in data.items() if key != "wire"}
+    # The meter's receipt travels with the transaction; the job keeps its digest, which the
+    # provider's own receipt signs for as part of the usage.
+    usage = {key: value for key, value in data.items() if key not in ("wire", "meter_wire")}
     require(
         envelope["message_id"] == job["job"]
         and envelope["sequence"] == 0
@@ -367,6 +479,8 @@ def job_operation(state, world, chain, actor, kind, args, now):
         "resolve": "action reference",
         "confirm_refund": "reference",
     }
+    if kind == "settle" and type(args) is dict and args.get("source") == METERED:
+        extra["settle"] += " meter meter_wire"
     fields(args, "job " + extra.get(kind, ""))
     job = state["jobs"].get(hex32(args["job"]))
     require(job, "unknown_job")

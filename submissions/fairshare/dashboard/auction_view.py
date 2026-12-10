@@ -39,10 +39,10 @@ STATE = {
     "providers": [{"site": TEXT, "organisation": TEXT, "capacity": INTEGER, "reserved": INTEGER, "status": TEXT,
                    "base_price": INTEGER, "source": TEXT}, 8],
     "jobs": [{"priority": TEXT, "tier": TEXT, "state": TEXT, "submitted_ms": INTEGER, "allocation_height": INTEGER,
-              "terminal_ms": INTEGER, "cost": INTEGER, "refund": INTEGER, "site": TEXT}, 12],
+              "terminal_ms": INTEGER, "cost": INTEGER, "refund": INTEGER, "site": TEXT, "usage": TEXT}, 12],
     "transactions": [{"kind": TEXT, "height": INTEGER, "id": TEXT}, 12],
     "engines": [{"label": TEXT, "gpu": TEXT, "sites": TEXT, "status": TEXT, "served": INTEGER,
-                 "failed": INTEGER, "last_ms": INTEGER}, 4],
+                 "failed": INTEGER, "last_ms": INTEGER, "meter": TEXT}, 4],
 }  # fmt: skip
 SECTIONS = (
     ("block", "Blokstatus", "Het laatste blok van het marktgrootboek van deze demo."),
@@ -53,8 +53,11 @@ SECTIONS = (
     ("providers", "Aanbieders", "De rekenlocaties die capaciteit aanbieden in deze demo."),
     ("engines", "Rekenkracht achter de antwoorden",
      "Een demo-engine op gehuurde GPU's buiten de EU schrijft de antwoorden, in de plaats van de rekenlocaties. "
-     "Is zij niet bereikbaar, dan is het antwoord gesimuleerd."),
-    ("jobs", "Recente opdrachten", "De nieuwste eerst. Alleen prioriteit, status en bedragen; geen inhoud."),
+     "Is zij niet bereikbaar, dan is het antwoord gesimuleerd. Staat er een meter bij, dan meet die op de GPU-host "
+     "de tokens en ondertekent ze met een eigen sleutel; het grootboek rekent dan af op die gemeten tokens."),
+    ("jobs", "Recente opdrachten",
+     "De nieuwste eerst. Alleen prioriteit, status en bedragen; geen inhoud. Afrekening zegt of de kosten "
+     "volgen uit gemeten tokens met een ondertekend bonnetje van de GPU-worker, of uit een schatting."),
     ("transactions", "Recente grootboektransacties", "De laatste transacties op het marktgrootboek."),
 )  # fmt: skip
 

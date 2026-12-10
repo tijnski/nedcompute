@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SITES = {"min-rc1": 40, "uvo-rc1": 25, "prov-dc1": 45, "gem-shared": 30}
 
 
-def configure(root, world, runtime, period_ms=None, budgets=None):
+def configure(root, world, runtime, period_ms=None, budgets=None, meters=None):
     config = root / "enrollment.json"
     if not config.exists():
         native_keys = {org: runtime.identity(org)[0].public_key for org in world.network.organisations}
@@ -37,6 +37,9 @@ def configure(root, world, runtime, period_ms=None, budgets=None):
         period = {} if period_ms is None else {"period_ms": period_ms}
         genesis, keys, validators = provision(world, receipt_keys=native_keys, **period)
         genesis.update(version=VERSION, policy=POLICY)
+        if meters:
+            # Public records of the meters that may sign measured usage; see state.meter_roster.
+            genesis["meters"] = meters
         genesis, validators = hybrid_votes(genesis, validators)
         genesis, keys = hybrid_transactions(genesis, keys)
         for actor in genesis["actors"].values():
@@ -127,7 +130,7 @@ def offer_payload(world, site_id, now, version=1, *, status="available", capacit
 
 
 @contextmanager
-def demo(root, *, interval_ms=500, port=0, serve=True, period_ms=None, budgets=None):
+def demo(root, *, interval_ms=500, port=0, serve=True, period_ms=None, budgets=None, meters=None):
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     require(not root.is_symlink() and not root.stat().st_mode & 0o077, "owner_only_state_required")
     world = load_world()
@@ -138,7 +141,7 @@ def demo(root, *, interval_ms=500, port=0, serve=True, period_ms=None, budgets=N
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         path = root / "runtime"
         runtime = ClusterState(path) if path.exists() else ClusterState.provision(path)
-        config = configure(root, world, runtime, period_ms, budgets)
+        config = configure(root, world, runtime, period_ms, budgets, meters)
 
         def keys(group):
             result = {}

@@ -64,18 +64,21 @@ SNAPSHOT = {
                    "status": "draining", "base_price": 55, "source": "measured"}],
     # Deliberately oldest first: the view serves the newest first.
     "jobs": [{"priority": "batch", "tier": "batch", "state": "EXPIRED", "submitted_ms": 1796849980000,
-              "allocation_height": None, "terminal_ms": 1796849985000, "cost": 0, "refund": 12, "site": None},
+              "allocation_height": None, "terminal_ms": 1796849985000, "cost": 0, "refund": 12, "site": None,
+              "usage": None},
              {"priority": "automatic", "tier": "laag", "state": "RESERVED", "submitted_ms": 1796849985000,
-              "allocation_height": 1228, "terminal_ms": None, "cost": None, "refund": None, "site": "prov-dc1"},
+              "allocation_height": 1228, "terminal_ms": None, "cost": None, "refund": None, "site": "prov-dc1",
+              "usage": "mock_token_estimate"},
              {"priority": "kritiek", "tier": "kritiek", "state": "SETTLED", "submitted_ms": 1796849990000,
-              "allocation_height": 1230, "terminal_ms": 1796849991200, "cost": 31, "refund": 97, "site": "min-rc1"}],
+              "allocation_height": 1230, "terminal_ms": 1796849991200, "cost": 31, "refund": 97, "site": "min-rc1",
+              "usage": "worker_metered_v1"}],
     "transactions": [{"kind": "settle", "height": 1232, "id": "9f3a61c0d2e4"},
                      {"kind": "allocate", "height": 1231, "id": "0b7c"},
                      {"kind": "govern", "height": 1229, "id": "77aa51e09c3b44d1"}],
     "engines": [{"label": "Qwen3-8B", "gpu": "RTX 5070 Ti", "sites": "min-rc1, prov-dc1", "status": "online",
-                 "served": 12, "failed": 1, "last_ms": 2460},
+                 "served": 12, "failed": 1, "last_ms": 2460, "meter": "meter-gpu0"},
                 {"label": "Qwen2.5-Coder-7B", "gpu": "RTX 5070 Ti", "sites": "uvo-rc1, gem-shared", "status": "paused",
-                 "served": 0, "failed": 2, "last_ms": None}],
+                 "served": 0, "failed": 2, "last_ms": None, "meter": None}],
 }  # fmt: skip
 SERVED_JOBS = list(reversed(SNAPSHOT["jobs"]))
 
@@ -407,12 +410,13 @@ def browser_checks():
                 ["ministerie", "min-rc1", "4000", "120", "Beschikbaar", "40", "geconfigureerde mock"],
                 ["provincie", "prov-dc1", "2500", "80", "draining", "55", "measured"]]  # fmt: skip
             assert cells(page, "engines") == [
-                ["Qwen3-8B", "RTX 5070 Ti", "min-rc1, prov-dc1", "Bereikbaar", "12", "1", "2,46 s"],
-                ["Qwen2.5-Coder-7B", "RTX 5070 Ti", "uvo-rc1, gem-shared", "Gepauzeerd na een fout", "0", "2", "onbekend"]]  # fmt: skip
+                ["Qwen3-8B", "RTX 5070 Ti", "min-rc1, prov-dc1", "Bereikbaar", "12", "1", "2,46 s", "meter-gpu0"],
+                ["Qwen2.5-Coder-7B", "RTX 5070 Ti", "uvo-rc1, gem-shared", "Gepauzeerd na een fout", "0", "2", "onbekend",
+                 "geen"]]  # fmt: skip
             assert cells(page, "jobs") == [
-                ["Spoed", "Spoed", "Verrekend SETTLED", "1230", "31", "97", "min-rc1"],
-                ["Automatisch", "Laag", "Gereserveerd RESERVED", "1228", "onbekend", "onbekend", "prov-dc1"],
-                ["Batch", "Batch", "Verlopen EXPIRED", "onbekend", "0", "12", "onbekend"]]  # fmt: skip
+                ["Spoed", "Spoed", "Verrekend SETTLED", "1230", "31", "97", "min-rc1", "Gemeten en ondertekend"],
+                ["Automatisch", "Laag", "Gereserveerd RESERVED", "1228", "onbekend", "onbekend", "prov-dc1", "Schatting"],
+                ["Batch", "Batch", "Verlopen EXPIRED", "onbekend", "0", "12", "onbekend", "onbekend"]]  # fmt: skip
             assert page.locator("#auction-jobs code.auction-raw").all_text_contents() == ["SETTLED", "RESERVED", "EXPIRED"]
             assert page.locator("main [title]").count() == 0
             assert cells(page, "transactions") == [["Verrekening", "1232", "9f3a61c0…"], ["Toewijzing", "1231", "0b7c"],
@@ -517,7 +521,7 @@ def browser_checks():
                                  ("Einde van de periode", "onbekend")):  # fmt: skip
                 expect(fact(employee, label)).to_have_text(value)
             assert cells(page, "providers")[0] == ["onbekend", "min-rc1", "onbekend", "120", "onbekend", "40", "onbekend"]
-            assert cells(page, "jobs") == [["onbekend"] * 7]
+            assert cells(page, "jobs") == [["onbekend"] * 8]  # every column, the settlement basis included
             expect(page.locator("#auction-transactions")).to_have_text("onbekend")
             assert not re.search(r"(?<![0-9,])0(?![0-9,])", page.locator("#auction-block, #auction-queue").nth(1).inner_text())
             fake.change(lambda snap: snap.update(providers=[], jobs=[], transactions=[], services=[]))

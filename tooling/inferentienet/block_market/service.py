@@ -14,11 +14,21 @@ from types import SimpleNamespace
 from ..confidential_audit.vault import VaultError
 from ..onchain_market.chain import clock_ms, transaction_profile, vote_profile
 from ..onchain_market.demo import SYNTHETIC_MESSAGES
+from ..onchain_market.market import accounting_units
 from ..onchain_market.protocol import MarketRejected, canonical, digest, integer, read_json, require
 from ..onchain_market.runtime import execute
 from .allocation import HOLDING, choices
 from .policy import MAX_BID, MAX_CREDITS, SERVICES, TARIFF, priority
-from .state import budget, dispatch_allowed, job_identity, receipt_claim
+from .state import (
+    METER_RECEIPT,
+    METERED,
+    budget,
+    dispatch_allowed,
+    job_identity,
+    meter_digest,
+    metered,
+    receipt_claim,
+)
 
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
@@ -349,6 +359,7 @@ class MarketService:
                 request,
                 runtime_ref=runtime_id,
             )
+            usage = self.measured(job, usage, response)
             site = self.world.network.sites[job["site"]]
             receiver = self.gateways[site.owner].local[site.id]
             with receiver.cv:
@@ -380,6 +391,34 @@ class MarketService:
                     # the outbox is full or the employee has been revoked.
                     pass
 
+    def measured(self, job, usage, response):
+        """The meter's count in the place of the estimate, when an enrolled meter signed for this job.
+
+        Without such a receipt, or when its count does not fit the work this job reserved,
+        the estimate stands: the job is settled either way, and its receipt says which.
+        """
+        wire = (response.get("measurements") or {}).get(METER_RECEIPT)
+        if type(wire) is not str:
+            return usage
+        try:
+            with self.seq.lock:
+                state = self.seq.state
+                current = state["jobs"][job["job"]]
+                inputs, outputs = metered(state, self.seq.chain, current, wire, clock_ms())
+                units = accounting_units(self.world.network.models[current["model_id"]], inputs, outputs)
+                integer(units, 1, current["work"])
+        except (ValueError, KeyError):
+            return usage
+        return {
+            **usage,
+            "units": units,
+            "input_tokens": inputs,
+            "output_tokens": outputs,
+            "source": METERED,
+            "meter": meter_digest(wire),
+            "meter_wire": wire,
+        }
+
     @staticmethod
     def lineage(state, account):
         while account:
@@ -396,7 +435,8 @@ class MarketService:
             sequence=0,
             issued_at=now,
             expires_at=now + 90,
-            payload=receipt_claim(job, usage),
+            # The provider signs for the usage and for the digest of its meter's receipt.
+            payload=receipt_claim(job, {key: value for key, value in usage.items() if key != "meter_wire"}),
         )
         tag = self.seq.enqueue("provider-" + site.id, "settle", {**usage, "wire": wire.decode("ascii")})
         self.seq.db.execute("UPDATE requests SET settlement=? WHERE id=?", (tag, handle))
@@ -468,6 +508,12 @@ class MarketService:
                     receipt_observed_ms=job["receipt"]["receipt_observed_ms"],
                     first_token_ms=None,
                     audit="native_hybrid_receipt_registered",
+                    # How the charged usage was established: the estimate or a meter's count.
+                    usage={
+                        key: job["receipt"][key]
+                        for key in ("source", "input_tokens", "output_tokens", "units", "meter")
+                        if key in job["receipt"]
+                    },
                 )
                 if completion and result:
                     try:

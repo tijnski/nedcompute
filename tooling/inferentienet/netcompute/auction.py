@@ -17,6 +17,11 @@ Everything stays synthetic and local. The answers are simulated; the credits are
 fictional. Requests through these models are settled in the market and receipted with a
 hybrid signature; they do not pass the Groth16 audit pipeline, which the audited model
 of the API does.
+
+With a demonstration engine (``engine.py``) a model on a rented GPU writes the answers.
+When that engine stands behind a meter (``meter.py``), the market's genesis enrolls the
+meter's public key and a job is settled on the tokens the meter measured and signed for,
+not on the estimate. The credits stay fictional either way.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import replace
 
+from ..block_market.state import METERED
 from ..onchain_market.chain import QUORUM, clock_ms
 from ..onchain_market.protocol import MarketRejected
 
@@ -81,6 +87,8 @@ class Auction:
         # gateways of this market only. Receipts and settlement stay the mock runtime's.
         self.engine = engine
         if engine is not None:
+            # A meter signs its receipts for this ledger and no other.
+            engine.ledger = service.seq.chain
             for gateway in service.gateways.values():
                 gateway.mock = engine
 
@@ -116,6 +124,9 @@ class Auction:
         Raises ``Refused`` when the market turns the request down or does not serve it
         within the waiting time; a bid that is still open then stays in the market.
         """
+        if self.engine is not None:
+            # The brief the engine reads is part of the request that is reserved and paid for.
+            messages, max_tokens = self.engine.prepare(messages, priority, max_tokens)
         body = {"model": "auto", "messages": messages, "max_tokens": max_tokens}
         if self.engine is not None:
             self.engine.hint(messages, priority)
@@ -161,6 +172,14 @@ class Auction:
                 f" · {engine['completion_tokens']} tokens{took}" if engine.get("completion_tokens") else ""
             )
             lead = f"Antwoord · {engine['model']} op een {engine['gpu']} ({engine['location']}){wrote}\n"
+        usage = view.get("usage") or {}
+        measured = usage.get("source") == METERED
+        if measured:
+            counted = f"{thousands(usage['input_tokens'])} tokens in, {thousands(usage['output_tokens'])} uit"
+            lead += (
+                f"Bonnetje · gemeten door de GPU-worker: {counted} · ondertekend met de sleutel van de"
+                " worker (hybride) en gecontroleerd door de validators\n"
+            )
         requested, tier = view.get("requested"), view.get("tier")
         service = self.services.get(tier)
         label = service.label if service else str(tier)
@@ -172,10 +191,12 @@ class Auction:
         if view.get("allocation_height") is not None:
             parts.append(f"toegewezen in blok {thousands(view['allocation_height'])}")
         if view.get("site"):
-            parts.append(f"uitgevoerd op {view['site']}")
+            # With an engine the site is the provider that is paid; the answer was written elsewhere.
+            parts.append(f"{'aanbieder' if engine else 'uitgevoerd op'} {view['site']}")
         if view.get("cost") is not None:
+            basis = " op de gemeten tokens" if measured else " op een schatting" if engine else ""
             parts.append(
-                f"{thousands(view['cost'])} {'credit' if view['cost'] == 1 else 'credits'} afgerekend"
+                f"{thousands(view['cost'])} {'credit' if view['cost'] == 1 else 'credits'} afgerekend{basis}"
             )
         account = self.account()
         parts.append(
@@ -195,7 +216,12 @@ class Auction:
                 state["jobs"].values(), key=lambda job: job.get("submitted_ms") or 0, reverse=True
             )[:12]
             jobs = [
-                {"priority": job.get("requested"), **{key: job.get(key) for key in JOB_FIELDS}}
+                {
+                    "priority": job.get("requested"),
+                    **{key: job.get(key) for key in JOB_FIELDS},
+                    # How the charged usage was established, once the job is settled.
+                    "usage": (job.get("receipt") or {}).get("source"),
+                }
                 for job in newest
             ]
             organisation = state["actors"][self.profile.actor].get("org")
@@ -296,21 +322,30 @@ def auction_profile(
     period_ms = period_days * 86_400_000
     # A public demonstration shares one employee among its visitors: room for a day of them.
     budgets = None if budget is None else {organisation: (budget + budget // 2, budget + budget // 4, budget)}
-    with demo(directory, interval_ms=interval_ms, serve=False, period_ms=period_ms, budgets=budgets) as (
-        _,
-        service,
-    ):
-        actor = f"worker-{organisation}-public"
-        profile = next(profile for profile in service.profiles.values() if profile.actor == actor)
-        engine = None
-        if engines is not None:
-            from .engine import DemoEngine, load
+    engine, meters = None, None
+    if engines is not None:
+        from ..block_market.__main__ import SITES
+        from .engine import DemoEngine, load
 
-            rows, location = load(engines)
-            engine = DemoEngine(rows, location, log=log, watch=True)
-            log(f"Demonstration engine: {len(rows)} engine(s) write the answers of the auction's requests.")
-        try:
+        rows, location = load(engines)
+        engine = DemoEngine(rows, location, log=log, watch=True)
+        log(f"Demonstration engine: {len(rows)} engine(s) write the answers of the auction's requests.")
+        # The public keys of the engines' meters go into the genesis of this market.
+        meters = engine.meters(SITES) or None
+        if meters:
+            log(f"Measured settlement: {len(meters)} meter(s) enrolled ({', '.join(sorted(meters))}).")
+    try:
+        with demo(
+            directory,
+            interval_ms=interval_ms,
+            serve=False,
+            period_ms=period_ms,
+            budgets=budgets,
+            meters=meters,
+        ) as (_, service):
+            actor = f"worker-{organisation}-public"
+            profile = next(profile for profile in service.profiles.values() if profile.actor == actor)
             yield Auction(service, profile, wait_s=wait_s, engine=engine)
-        finally:
-            if engine is not None:
-                engine.close()
+    finally:
+        if engine is not None:
+            engine.close()
