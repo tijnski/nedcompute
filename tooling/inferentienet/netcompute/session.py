@@ -26,6 +26,7 @@ import hashlib
 import os
 import queue
 import re
+import secrets
 import threading
 import time
 import uuid
@@ -210,9 +211,17 @@ class Job:
 class LiveSession:
     """Four gateways, two ledgers with four validators each, one prover, one job queue."""
 
-    def __init__(self, directory, binary, artifact_dir, *, curve="bls12-381", rows=64, log=None):
+    def __init__(self, directory, binary, artifact_dir, *, curve="bls12-381", rows=64, log=None, cloud=None):
+        """``cloud`` configures the EU cloud provider of the gateways, or leaves it out.
+
+        It names the operator's private provider file (``config``: fixed budgets and the
+        verified commercial assurances), the provider's API key (``key``) and a private
+        directory for the budget journal (``state``). Without it, or when the provider
+        cannot be set up, the gateways run exactly as before, without a cloud provider.
+        """
         self.directory, self.binary, self.artifact_dir = directory, binary, artifact_dir
         self.curve, self.rows, self.log = curve, rows, log or (lambda message: None)
+        self.cloud_options, self.cloud = cloud, None
         self.stack = ExitStack()
         self.stop = threading.Event()
         self.lock = threading.RLock()  # jobs and indexes
@@ -272,7 +281,7 @@ class LiveSession:
         self.audit_chain = self.stack.enter_context(
             Network(self.directory / "audit-chain", self.world, audit_genesis, audit_validators)
         )
-        self.urls, self.runtime = self.stack.enter_context(cluster(self.world, self.runtime_state))
+        self.urls, self.runtime = self._gateways()
         self.worker = self.stack.enter_context(prover.Worker(self.binary, self.artifact_dir))
         self.worker.call("load", circuit=self.manifest["circuit_id"], timeout_s=600)
         self.audits = deploy.install(
@@ -304,6 +313,88 @@ class LiveSession:
             thread.start()
             self.threads.append(thread)
         self.log("Live session ready.")
+
+    def _gateways(self):
+        """The four gateways, with the EU cloud provider when it is configured and can be set up.
+
+        Each start claims a new allocation of the fixed budgets in the operator's file: the
+        runtime refuses to reuse one, so that an old liability is never spent twice. The key
+        is in this process's environment only while the gateways read it. Whatever goes
+        wrong, the gateways still start, without the provider, and the log says why.
+        """
+        options = self.cloud_options
+        if options is not None:
+            stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+            allocation = f"nedcompute-{stamp}-{secrets.token_hex(2)}"
+            environment = {
+                "GREENPT_API_KEY": options["key"],
+                "ONEGOV_BUDGET_STATE_DIR": str(options["state"]),
+                "ONEGOV_ALLOCATION_ID": allocation,
+            }
+            os.environ.update(environment)
+            try:
+                gateways = self.stack.enter_context(
+                    cluster(
+                        self.world,
+                        self.runtime_state,
+                        execution_mode="live",
+                        provider_config=options["config"],
+                    )
+                )
+                model = next(gateway.live.model_id for gateway in gateways[1].values() if gateway.live)
+                self.cloud = {"allocation": allocation, "model": model}
+                self.log(f"EU cloud provider configured: {model}, allocation {allocation}.")
+                return gateways
+            except (ValueError, OSError, KeyError, TypeError) as error:
+                reason = str(error) if isinstance(error, ValueError) else type(error).__name__
+                self.log(f"EU cloud provider not configured ({reason[:96]}); the gateways run without it.")
+            finally:
+                for name in environment:
+                    os.environ.pop(name, None)
+        return self.stack.enter_context(cluster(self.world, self.runtime_state))
+
+    def cloud_check(self, organisation="gemeenten"):
+        """Send the one fixed synthetic question to the EU cloud provider through a gateway.
+
+        The request is the only one the provider adapter permits, is never repeated, and its
+        outcome is read from the gateway's own record of the attempt. Returns counts and
+        timing, never the question or the answer.
+        """
+        from ..providers.backends import DEMO_MESSAGES
+
+        gateway = self.runtime[organisation]
+        request, attempt = str(uuid.uuid4()), str(uuid.uuid4())
+        try:
+            request_json(
+                self.urls[organisation] + "/v1/chat/completions",
+                {"model": gateway.live.model_id, "messages": DEMO_MESSAGES, "max_tokens": 64},
+                {
+                    "Authorization": "Bearer " + self.runtime_state.workload_token(organisation, "openbaar"),
+                    "X-Data-Class": "openbaar",
+                    "X-Demo-Profile": "greenpt-public",
+                    "X-Request-Id": request,
+                    "X-Attempt-Id": attempt,
+                },
+                timeout=40,
+            )
+        except (OSError, ValueError):
+            pass  # never sent again; the gateway's record of the attempt decides
+        with gateway.cloud.cv:
+            record = gateway.cloud.attempts.get(attempt)
+            result = record.result if record else None
+        self._checkpoint()
+        if result is None:
+            return {"state": "not_dispatched"}
+        return {
+            "state": result.state,
+            "reason": result.reason_code,
+            "http_status": result.http_status,
+            "model": gateway.live.model_id,
+            "input_tokens": result.input_tokens_actual,
+            "output_tokens": result.output_tokens_actual,
+            "usage_source": result.usage_source,
+            "elapsed_ms": round(result.elapsed_s * 1000),
+        }
 
     def _checkpoint(self):
         """Have the four audit nodes attest the runtime's receipt log up to this receipt.

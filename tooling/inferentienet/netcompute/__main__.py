@@ -110,6 +110,22 @@ def walkthrough(session, log, timeout=120):
     return ok
 
 
+def cloud_options(args, log):
+    """The EU cloud provider's options from the command line, or None. The key is never logged."""
+    if not args.greenpt_config:
+        return None
+    from ..secure_runtime.cluster import read_private
+
+    try:
+        key = read_private(args.greenpt_key_file).decode("ascii").strip()
+        if not key:
+            raise ValueError("empty key")
+    except (OSError, ValueError):
+        log("GreenPT EU not configured: the key file is missing, empty or not private.")
+        return None
+    return {"config": args.greenpt_config, "key": key, "state": args.greenpt_state_dir}
+
+
 def write_api_key(path, key):
     """Atomically hand a session key to a local UI without putting it in logs."""
     path = Path(path).absolute()
@@ -172,6 +188,19 @@ def main():
         help="omit private inference-administration routes from the public demo portal",
     )
     parser.add_argument(
+        "--greenpt-config",
+        type=Path,
+        help="private provider file (fixed budgets, verified assurances) to configure GreenPT EU"
+        " in the gateways; needs --greenpt-key-file and --greenpt-state-dir",
+    )
+    parser.add_argument("--greenpt-key-file", type=Path, help="private file with the GreenPT API key")
+    parser.add_argument("--greenpt-state-dir", type=Path, help="private directory for the budget journal")
+    parser.add_argument(
+        "--greenpt-check",
+        action="store_true",
+        help="after start, send the one fixed synthetic question to GreenPT EU and log the outcome",
+    )
+    parser.add_argument(
         "--hide-section",
         action="append",
         default=[],
@@ -189,6 +218,11 @@ def main():
         parser.error("--api-key-file requires --api")
     if args.demo_engines and not args.auction:
         parser.error("--demo-engines requires --auction")
+    greenpt = (args.greenpt_config, args.greenpt_key_file, args.greenpt_state_dir)
+    if any(greenpt) and not all(greenpt):
+        parser.error("--greenpt-config, --greenpt-key-file and --greenpt-state-dir go together")
+    if args.greenpt_check and not all(greenpt):
+        parser.error("--greenpt-check requires the GreenPT options")
 
     def log(text):
         print(text, file=sys.stderr, flush=True)
@@ -202,9 +236,18 @@ def main():
         with (
             ExitStack() as stack,
             LiveSession(
-                scratch / "run", binary, artifacts, curve=args.curve, rows=args.rows, log=log
+                scratch / "run",
+                binary,
+                artifacts,
+                curve=args.curve,
+                rows=args.rows,
+                log=log,
+                cloud=cloud_options(args, log),
             ) as session,
         ):
+            if args.greenpt_check and session.cloud:
+                # Counts and timing only; neither the question nor the answer is logged.
+                log(f"GreenPT EU check: {session.cloud_check()}")
             if args.selftest:
                 if not walkthrough(session, log):
                     raise SystemExit("NetCompute live selftest failed")

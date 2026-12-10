@@ -92,6 +92,17 @@ The engines write the answer text of the auction's requests. With a meter in the
 - **Switching releases.** `config/deploy-release.sh <release id>` on this host backs up the engine file and the agents, points `backend/current` at the unpacked release, restarts the network agent and waits until the chat answers (about thirty seconds). `config/deploy-release.sh --rollback <release id> <backup directory>` restores the engine file and the agent of that backup with an older release.
 - **Without the engines.** Remove `--demo-engines` and its value from the network agent's arguments, `bootout` and `bootstrap` the agent, and `bootout` the tunnel agent.
 
+### GreenPT EU
+
+| Component | Location |
+|---|---|
+| API key | `config/greenpt.key`, mode 600, one line; never in the repository, a log or the agent's arguments |
+| Provider file | `config/greenpt-providers.yaml`, mode 600: a copy of `data/providers.yaml` with the owner's cap (EUR 20: EUR 5 per gateway), `verified_commercial_properties: [eu_jurisdiction, zdr]` and the reference of the owner's confirmation |
+| Budget journal | `data/greenpt-budget/`, mode 700: one claimed allocation per gateway and start, never removed |
+| Network agent arguments | `--greenpt-config`, `--greenpt-key-file`, `--greenpt-state-dir`, `--greenpt-check` |
+
+At every start the four gateways check the model and the price at `https://api.eu.greenpt.ai/v1` and claim a new allocation; with `--greenpt-check` the service then sends the one fixed synthetic question once and writes counts and timing to `backend/state/network.log` ("GreenPT EU check: ..."). If anything fails, the log says "EU cloud provider not configured (...)" and the site runs without the provider. To run without GreenPT, take the four options out of the agent's arguments and restart it. Changing the cap means editing the provider file; the sum of the four budgets may not exceed `account_budget_eur`.
+
 ### Sections this host leaves out
 
 The network agent is started with `--hide-section network`: the public home page does not show the section "Het netwerk volgens deze snapshot" (the route map with the organisations and the EU cloud provider). The owner asked for that on 10 December 2026. The section stays in the document, marked hidden, so the page's scripts keep working; it is not displayed and not read out. Take the option out of the agent's arguments and restart the agent to show it again. A name that is not a section of the page stops the service at start.

@@ -70,6 +70,10 @@ def main():
         help="also start the block-driven market: priority models in the API, /veiling in the portal",
     )
     parser.add_argument("--auction-budget", type=int, help="credit limit of the auction's employee")
+    parser.add_argument("--greenpt-config", type=Path, help="private GreenPT provider file")
+    parser.add_argument("--greenpt-key-file", type=Path, help="private file with the GreenPT API key")
+    parser.add_argument("--greenpt-state-dir", type=Path, help="private directory for the budget journal")
+    parser.add_argument("--greenpt-check", action="store_true", help="one fixed synthetic call at start")
     parser.add_argument(
         "--hide-section",
         action="append",
@@ -146,6 +150,19 @@ def main():
                         else []
                     ),
                     *(part for name in args.hide_section for part in ("--hide-section", name)),
+                    *(
+                        [
+                            "--greenpt-config",
+                            str(args.greenpt_config),
+                            "--greenpt-key-file",
+                            str(args.greenpt_key_file),
+                            "--greenpt-state-dir",
+                            str(args.greenpt_state_dir),
+                        ]
+                        if args.greenpt_config
+                        else []
+                    ),
+                    *(["--greenpt-check"] if args.greenpt_check else []),
                 ],
                 cwd=args.repo,
                 env=environment,

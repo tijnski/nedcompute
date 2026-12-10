@@ -183,6 +183,17 @@ The owner pointed at the portal's "Cryptografisch bewijs" section on the demo ho
 - The public security page, read in a browser from another machine: the three cards show the recorded evidence and a fourth lists the recomputed hashes, all matching; "Niet beschikbaar" is gone; the statement that no quantum-safe status is given is still there.
 - The evidence on the page was recorded on the development machine (Apple M3 Pro, Python 3.15.2, OpenSSL 3.5.7 command line) from a clean checkout of the deployed commit, with the JUnit report of that commit's gate: 114 focused tests and the full suite passed, none skipped.
 
+## Sixth follow-up: GreenPT EU configured in the live gateways, and the network map left out
+
+Two further instructions from the owner on 10 December.
+
+- **The network map is off the public site.** `--hide-section network` on the launcher: the portal serves its page with the section "Het netwerk volgens deze snapshot" marked hidden. It stays in the document for the scripts that fill it. A name that is no section of the page stops the service at start.
+- **GreenPT EU.** The owner supplied an API key, a cap of EUR 20 of existing credit, and confirmed EU jurisdiction and zero data retention for the provider (recorded as `owner-confirmed-2026-12-10` in the private provider file on the demo host). `--greenpt-config`, `--greenpt-key-file` and `--greenpt-state-dir` start the live session's four gateways with the existing GreenPT adapter (#2) under fixed budgets of EUR 5 each; `--greenpt-check` sends the one fixed synthetic question once after start and logs counts and timing.
+  - The key is read from a private file, is in the process environment only while the gateways read it, and is in no log, commit or document.
+  - Each start of the service claims a new allocation of those budgets, because the adapter refuses to reuse one. The owner was told and agreed. The cap therefore bounds one run of the service, not the day.
+  - If the provider cannot be set up (no budget, no assurance, unreachable, a price above the configured ceiling, an unreadable key), the gateways start as before without it and the log says why.
+  - Unchanged: the adapter still permits only its one fixed synthetic question; no page of the public site can send anything to GreenPT; the demo's job paths, the chat and the audited API do not use it.
+
 ## Review of the follow-up commits
 
 A further review read the follow-up commits for bugs and ran the affected tests. Its findings, with what was done:

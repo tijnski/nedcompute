@@ -93,3 +93,4 @@ Owner's instruction: the "Cryptografisch bewijs" section showed three unavailabl
 - Remaining limits are in `docs/integration/RELEASE_CANDIDATE.md` (fifth follow-up).
 - **Integrator note, `tooling/inferentienet/runtime_admission.py` (starter runtime):** new method `ReceiverRuntime.widen`, additive; nothing calls it except the auction with a demonstration engine.
 - **Integrator note, `submissions/fairshare/dashboard/server.py` (portal backend):** `make_handler(..., hidden=())` and `without_sections`: a deployment may ship named sections of the page hidden. Default unchanged. Used on the demo host for the network map, at the owner's request.
+- GreenPT EU in the live profile (owner's key, cap and assurances, 10 December): `netcompute/session.py` and `__main__.py` start the gateways with the existing adapter of the runtime workstream (#2, unchanged) and can send its one fixed synthetic question; `tooling/tests/test_netcompute_cloud.py` uses a transport double only.
