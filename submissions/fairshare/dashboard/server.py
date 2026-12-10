@@ -210,7 +210,70 @@ def portal_configuration(source, market=None, audit=None, *, live=False):
 
 
 SECTION_TAG = re.compile(rb"<section\b[^>]*>")
+SECTION_EDGE = re.compile(rb"<section\b|</section>")
 SECTION_NAME = re.compile(r"[a-z][a-z0-9-]{0,40}")
+HOME = b'id="page-overzicht"'
+HOME_GUIDE = b'aria-labelledby="guide-title"'
+
+
+def find_section(page, name):
+    """The opening tag of the one section with this id, or labelled by this name's heading."""
+    wanted = (f'id="{name}"'.encode(), f'aria-labelledby="{name}-title"'.encode())
+    found = [
+        match
+        for match in SECTION_TAG.finditer(page)
+        if any(mark in match.group(0) for mark in wanted) and b'class="page"' not in match.group(0)
+    ]
+    if not SECTION_NAME.fullmatch(name) or len(found) != 1:
+        raise ValueError("Unknown page section: " + repr(name))
+    return found[0]
+
+
+def section_end(page, tag):
+    """Where the section that opens with ``tag`` closes, sections inside it included."""
+    depth = 1
+    for edge in SECTION_EDGE.finditer(page, tag.end()):
+        depth += 1 if edge.group(0) != b"</section>" else -1
+        if depth == 0:
+            return edge.end()
+    raise ValueError("Unclosed page section")
+
+
+def leave_out_links(page, tag):
+    """Hide the list items of a page's own table of contents that point at this section."""
+    identifier = re.search(rb'\bid="([^"]+)"', tag.group(0))
+    if identifier:
+        link = b'<li><a href="#' + identifier.group(1) + b'">'
+        page = page.replace(link, link.replace(b"<li>", b"<li hidden>"))
+    return page
+
+
+def with_sections_on_home(page, moved):
+    """The page with the named sections moved to the home page: a deployment may put them first.
+
+    A moved section keeps its markup and its ids, so the scripts that fill it do not notice.
+    It is placed in front of the home page's guide to the other pages, in the order given.
+    The link to it in the table of contents of the page it came from is left out. A section
+    that is already on the home page, or a name that is not exactly one section, is refused.
+    """
+    for name in moved:
+        tag = find_section(page, name)
+        home = next(match for match in SECTION_TAG.finditer(page) if HOME in match.group(0))
+        if home.end() <= tag.start() < section_end(page, home):
+            raise ValueError("Section is already on the home page: " + repr(name))
+        page = leave_out_links(page, tag)
+        tag = find_section(page, name)
+        block = page[tag.start() : section_end(page, tag)]
+        page = page[: tag.start()] + page[tag.start() + len(block) :]
+        home = next(match for match in SECTION_TAG.finditer(page) if HOME in match.group(0))
+        guides = [
+            match.start()
+            for match in SECTION_TAG.finditer(page, home.end(), section_end(page, home))
+            if HOME_GUIDE in match.group(0)
+        ]
+        at = guides[0] if guides else section_end(page, home) - len(b"</section>")
+        page = page[:at] + block + b"\n\n    " + page[at:]
+    return page
 
 
 def without_sections(page, hidden):
@@ -224,33 +287,25 @@ def without_sections(page, hidden):
     A link to the section in a page's own table of contents is left out with it.
     """
     for name in hidden:
-        wanted = (f'id="{name}"'.encode(), f'aria-labelledby="{name}-title"'.encode())
-        found = [
-            match
-            for match in SECTION_TAG.finditer(page)
-            if any(mark in match.group(0) for mark in wanted) and b'class="page"' not in match.group(0)
-        ]
-        if not SECTION_NAME.fullmatch(name) or len(found) != 1:
-            raise ValueError("Unknown page section: " + repr(name))
-        tag = found[0].group(0)
-        page = page[: found[0].start()] + tag[:-1] + b" hidden>" + page[found[0].end() :]
-        # The list items of a page's own table of contents that point at the section go with it.
-        identifier = re.search(rb'\bid="([^"]+)"', tag)
-        if identifier:
-            link = b'<li><a href="#' + identifier.group(1) + b'">'
-            page = page.replace(link, link.replace(b"<li>", b"<li hidden>"))
+        tag = find_section(page, name)
+        page = page[: tag.start()] + tag.group(0)[:-1] + b" hidden>" + page[tag.end() :]
+        page = leave_out_links(page, tag)
     return page
 
 
 def make_handler(source, endpoint, evaluation=None, security=None, *, market=None, audit=None, live=None,
-                 compute=None, compute_token=None, inference=None, auction=None, hidden=()):
+                 compute=None, compute_token=None, inference=None, auction=None, hidden=(), home=()):
     import auction_view
     import audit_view
     import live_view
     import market_view
 
-    hidden = tuple(hidden)
-    without_sections((ROOT / "index.html").read_bytes(), hidden)  # refuse an unknown name at start
+    hidden, home = tuple(hidden), tuple(home)
+
+    def arranged(page):
+        return without_sections(with_sections_on_home(page, home), hidden)
+
+    arranged((ROOT / "index.html").read_bytes())  # refuse an unknown name at start
 
     if compute is not None and (not compute_token or len(compute_token) < 32 or not compute_token.isascii()):
         raise ValueError("A local compute demo requires a bearer token")
@@ -475,7 +530,7 @@ def make_handler(source, endpoint, evaluation=None, security=None, *, market=Non
                     return
                 raw = (ROOT / name).read_bytes()
                 if name == "index.html":
-                    raw = without_sections(raw, hidden)
+                    raw = arranged(raw)
                 self.send_bytes(200, raw, kind + "; charset=utf-8")
 
         def read_only(self):

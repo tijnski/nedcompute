@@ -498,6 +498,23 @@ def test_a_deployment_can_leave_a_section_of_the_page_out(session):
     contents = '<li><a href="#comparison">'
     without = home(hidden=["comparison"])
     assert contents in shown and contents not in without and '<li hidden><a href="#comparison">' in without
+    # A section of another page can be shown on the home page instead: same markup and ids, in
+    # front of the home page's guide to the other pages, and no longer linked where it was.
+    moved = home(home=["security"], hidden=["network"])
+    evidence = moved.index('<section id="security-evidence"')
+    assert moved.index('id="page-overzicht"') < evidence < moved.index('aria-labelledby="guide-title"')
+    assert moved.count('<section id="security-evidence"') == 1 and moved.count("<section") == shown.count(
+        "<section"
+    )
+    assert moved.count("</section>") == shown.count("</section>") and 'id="security-output"' in moved
+    assert '<li hidden><a href="#security-evidence">' in moved
+    safety = moved[moved.index('id="page-veiligheid"') : moved.index('id="page-over"')]
+    assert (
+        'id="security-evidence"' not in safety and 'id="boundary"' in safety and 'id="operations"' in safety
+    )
+    for wrong in ("status", "page-veiligheid", "geen"):
+        with pytest.raises(ValueError, match="(?i)section"):
+            serve(session, home=[wrong])  # already on the home page, a whole page, or no section
     for wrong in ("netwerk", "page-overzicht", "Network", "title"):
         with pytest.raises(ValueError, match="Unknown page section"):
             serve(session, hidden=[wrong])  # no section, a whole page, or not a name: refused at start

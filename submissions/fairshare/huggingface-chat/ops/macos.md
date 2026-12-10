@@ -113,6 +113,10 @@ The network agent is started with `--hide-section network --hide-section ladder 
 
 A section is named by its id or by the heading that labels it. It stays in the document, marked hidden, so the page's scripts keep working; it is not displayed and not read out. Labels on the data itself are not touched: an attempt that a gateway executed with the mock runtime still says so. Take an option out of the agent's arguments and restart the agent to show that section again. A name that is not a section of the page stops the service at start.
 
+### Sections this host shows on the home page
+
+The network agent is started with `--home-section security`: the section "Cryptografisch bewijs" of the Veiligheid page (the reported hybrid profile and the recorded evidence) is on the home page instead, in front of the guide to the other pages. The owner asked for that on 10 December 2026. The section keeps its markup and its ids; its link in the table of contents of the Veiligheid page is left out. A section that is already on the home page, a whole page, or a name that is no section stops the service at start.
+
 ### Security evidence
 
 The portal's security page shows recorded cryptographic test evidence only when the network agent is started with `--security-evidence-dir <directory>` (on this host `config/security-evidence`). Record the directory on a machine that can run the full gate, from a clean checkout of the deployed commit, and copy it over:

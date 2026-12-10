@@ -31,7 +31,14 @@ from .session import LiveSession
 
 
 def serve(
-    session, port=0, organisation="gemeenten", gateway=None, auction=None, security_evidence=None, hidden=()
+    session,
+    port=0,
+    organisation="gemeenten",
+    gateway=None,
+    auction=None,
+    security_evidence=None,
+    hidden=(),
+    home=(),
 ):
     """Mount the session on the existing portal. Returns the server and its URL.
 
@@ -42,7 +49,8 @@ def serve(
     ``security_evidence``, a directory of recorded cryptographic test evidence, the portal
     shows that evidence after recomputing the hashes its manifests list; evidence that does
     not match is refused and shown as refused. ``hidden`` names sections of the portal's
-    page that this deployment leaves out.
+    page that this deployment leaves out, ``home`` sections of other pages that it shows on
+    the home page instead.
     """
     dashboard = DATA_DIR.parent / "submissions" / "fairshare" / "dashboard"
     sys.path.insert(0, str(dashboard))
@@ -73,6 +81,7 @@ def serve(
         live=session,
         inference=inference,
         hidden=hidden,
+        home=home,
         **extra,
     )
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
@@ -201,6 +210,13 @@ def main():
         help="after start, send the one fixed synthetic question to GreenPT EU and log the outcome",
     )
     parser.add_argument(
+        "--home-section",
+        action="append",
+        default=[],
+        metavar="ID",
+        help="move a section of another page of the portal to its home page (repeatable), e.g. security",
+    )
+    parser.add_argument(
         "--hide-section",
         action="append",
         default=[],
@@ -284,6 +300,7 @@ def main():
                 auction=auction,
                 security_evidence=args.security_evidence_dir,
                 hidden=args.hide_section,
+                home=args.home_section,
             )
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
